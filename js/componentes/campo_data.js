@@ -3,8 +3,10 @@
  * onde a pessoa está digitando.
  * - Digitar no meio de uma data completa troca o algarismo seguinte (como sobrescrever): mudar o dia de 28 para 29
  *   não empurra o ano para fora.
- * - Apagar no meio só volta o cursor (pulando a barra), sem desarrumar a data: depois, digita-se por cima. No fim do
- *   campo, apaga normalmente. Pelo "beforeinput": no teclado do Android, a tecla Apagar nem sempre chega como tecla.
+ * - Apagar apaga o algarismo antes do cursor, também no meio (28/11/2026: só voltar o cursor parecia que o campo não
+ *   deixava editar). Logo depois de uma barra, apaga o algarismo antes dela (senão a barra voltava e nada mudava).
+ *   Pelo "beforeinput": no teclado do Android, a tecla Apagar nem sempre chega como tecla.
+ * Apagar o dia e digitar outro dá certo: "28/11/1953", apaga 28, digita 15 → "15/11/1953".
  */
 
 /** @param {string} digitos Até 8 algarismos. @return {string} "dd/mm/aaaa" (parcial enquanto digita). */
@@ -36,6 +38,22 @@ function posicaoDepoisDe(texto, algarismos) {
 }
 
 /**
+ * Onde fica o cursor depois de N algarismos, sem pular a barra seguinte (depois de apagar, o cursor fica onde estava).
+ * @param {string} texto
+ * @param {number} algarismos
+ * @return {number}
+ */
+function posicaoAntes(texto, algarismos) {
+  let vistos = 0;
+  for (let i = 0; i < texto.length && vistos < algarismos; i++) {
+    if (/\d/.test(texto[i]) && ++vistos === algarismos) {
+      return i + 1;
+    }
+  }
+  return algarismos <= 0 ? 0 : texto.length;
+}
+
+/**
  * Liga a máscara num campo de texto.
  * @param {?HTMLInputElement} campo
  */
@@ -45,20 +63,21 @@ export function ligarCampoData(campo) {
   }
   campo.addEventListener('beforeinput', (e) => {
     const pos = campo.selectionStart;
-    if (e.inputType !== 'deleteContentBackward' || pos !== campo.selectionEnd || pos === 0) {
-      return; // com um trecho selecionado, ou no começo, o navegador faz o de sempre
+    if (e.inputType !== 'deleteContentBackward' || pos !== campo.selectionEnd || pos < 2 ||
+        campo.value[pos - 1] !== '/') {
+      return; // o navegador apaga como sempre; o "input" abaixo arruma as barras e o cursor
     }
-    if (pos < campo.value.length) {
-      e.preventDefault(); // no meio: só volta o cursor
-      const volta = campo.value[pos - 1] === '/' ? 2 : 1;
-      campo.setSelectionRange(Math.max(pos - volta, 0), Math.max(pos - volta, 0));
-    } else if (campo.value[pos - 1] === '/') {
-      e.preventDefault(); // no fim, logo depois da barra: leva a barra e o algarismo antes dela
-      campo.value = campo.value.slice(0, pos - 2);
-      campo.setSelectionRange(campo.value.length, campo.value.length);
-    }
+    // Logo depois de uma barra: apaga o algarismo antes dela.
+    e.preventDefault();
+    const digitos = campo.value.replace(/\D/g, '');
+    const antes = campo.value.slice(0, pos - 1).replace(/\D/g, '').length; // algarismos antes da barra
+    const sem = digitos.slice(0, antes - 1) + digitos.slice(antes);
+    campo.value = formatar(sem);
+    const cursor = posicaoAntes(campo.value, antes - 1);
+    campo.setSelectionRange(cursor, cursor);
   });
-  campo.addEventListener('input', () => {
+  campo.addEventListener('input', (e) => {
+    const apagando = Boolean(e && /^delete/.test(e.inputType || ''));
     const pos = campo.selectionStart === null ? campo.value.length : campo.selectionStart;
     const antesDoCursor = campo.value.slice(0, pos).replace(/\D/g, '').length;
     let digitos = campo.value.replace(/\D/g, '');
@@ -71,7 +90,9 @@ export function ligarCampoData(campo) {
     if (novo !== campo.value) {
       campo.value = novo;
     }
-    const cursor = Math.min(posicaoDepoisDe(novo, Math.min(antesDoCursor, digitos.length)), novo.length);
+    // Digitando, o cursor pula a barra seguinte; apagando, fica onde estava.
+    const n = Math.min(antesDoCursor, digitos.length);
+    const cursor = Math.min(apagando ? posicaoAntes(novo, n) : posicaoDepoisDe(novo, n), novo.length);
     if (document.activeElement === campo) {
       campo.setSelectionRange(cursor, cursor);
     }

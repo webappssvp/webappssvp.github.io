@@ -124,11 +124,13 @@ export function selo(a, quem) {
   if (!a) {
     return '';
   }
-  const quando = a.em === 0 ? 'Hoje' : a.em === 1 ? 'Amanhã' : 'Aniversário';
+  // Na tela, sempre "🕯️ Aniversário" (28/11/2026); o de hoje se destaca pelo fundo vermelho. O leitor de tela ouve
+  // também "hoje" ou "amanhã", que a cor não diz.
+  const quando = a.em === 0 ? ' hoje' : a.em === 1 ? ' amanhã' : '';
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
     '\'': '&#39;'}[c]));
   return `<span class="selo-aniversario${a.em === 0 ? ' e-hoje' : ''}">` +
-    `<span class="aniversario-quando"><span aria-hidden="true">🕯️</span> ${quem ? esc(quem) + ': ' : ''}` +
-    `${quando === 'Aniversário' ? '' : '<span class="visualmente-escondido">Aniversário </span>'}${quando}</span>` +
+    `<span class="aniversario-quando"><span aria-hidden="true">🕯️</span> ${quem ? esc(quem) + ': aniversário' :
+      'Aniversário'}${quando ? `<span class="visualmente-escondido">${quando}</span>` : ''}</span>` +
     `<span class="aniversario-data">${esc(a.dia)} ${esc(a.semana || '')}</span></span>`;
 }

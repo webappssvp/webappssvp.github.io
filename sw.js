@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.30.2';
+const VERSAO = 'ssvp-casca-v0.30.3';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,8 +17,8 @@ const VERSAO = 'ssvp-casca-v0.30.2';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Ao corrigir a data de nascimento, o cursor fica onde você está digitando, e trocar o dia ou o mês não desarruma o resto da data.",
-  "Na vela do aniversário, a data e o dia da semana ficam juntos na segunda linha."
+  "Corrigido: a data de nascimento pode ser apagada e digitada de novo em qualquer parte do campo.",
+  "A vela mostra a palavra \"Aniversário\", com a data e o dia da semana embaixo. O de hoje tem fundo vermelho."
 ];
 const NECESSARIA = false;
 
@@ -30,6 +30,10 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.30.2", "necessaria": false, "novidades": [
+    "Ao corrigir a data de nascimento, o cursor fica onde você está digitando, e trocar o dia ou o mês não desarruma o resto da data.",
+    "Na vela do aniversário, a data e o dia da semana ficam juntos na segunda linha."
+  ]},
   {"versao": "0.30.1", "necessaria": false, "novidades": [
     "A marca \"exemplo\" fica em cinza, em minúsculas e no fim de cada cartão. A vela do aniversário fica em vermelho."
   ]},
