@@ -533,6 +533,9 @@ function cartaoTrecho(t, i) {
   return `<li class="trecho" data-trecho="${esc(t.id)}">
     <div class="trecho-topo"><span>Trecho ${i + 1}</span><span>${minSeg(t.ms)} · ${esc(hora(t.ini))}</span></div>
     ${t.url ? `<audio controls preload="metadata" src="${t.url}"></audio>` : '<p class="detalhe-nota">Áudio sendo guardado…</p>'}
+    ${t.kb ? `<p class="detalhe-nota">Diagnóstico: ${t.kb} KB · ${t.duracaoReal ? minSeg(t.duracaoReal * 1000) + ' de áudio · ' : ''}${
+  t.pico === -1 ? '⚠️ o celular não conseguiu abrir este áudio' : t.pico === undefined ? '' :
+    'volume máximo ' + t.pico + '%' + (t.pico < 3 ? ' · ⚠️ parece silêncio: o microfone pode ter sido cortado' : '')}</p>` : ''}
     <div class="trecho-acoes">
       <button type="button" class="chip-escolha" data-parte="relato" aria-pressed="${t.parte === 'relato'}">${t.parte === 'relato' ? '✓ ' : ''}Relato</button>
       <button type="button" class="chip-escolha" data-parte="combinados" aria-pressed="${t.parte === 'combinados'}">${t.parte === 'combinados' ? '✓ ' : ''}Combinados</button>
@@ -818,7 +821,25 @@ async function montarAudios() {
   for (const t of visita.trechos) {
     const pedacos = (await lerPedacos(t.id)).sort((a, b) => a.n - b.n);
     if (t.url) { URL.revokeObjectURL(t.url); }
-    t.url = pedacos.length ? URL.createObjectURL(new Blob(pedacos.map((p) => p.dados), {type: t.tipo})) : '';
+    const blob = pedacos.length ? new Blob(pedacos.map((p) => p.dados), {type: t.tipo}) : null;
+    t.url = blob ? URL.createObjectURL(blob) : '';
+    t.kb = blob ? Math.round(blob.size / 1024) : 0;
+    // Diagnóstico (28/11/2026): o volume mais alto do trecho. Perto de zero, o microfone gravou silêncio.
+    if (blob && t.pico === undefined) {
+      try {
+        const ctx = S.ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+        let pico = 0;
+        for (let c = 0; c < audio.numberOfChannels; c++) {
+          const d = audio.getChannelData(c);
+          for (let i = 0; i < d.length; i += 4) { const v = Math.abs(d[i]); if (v > pico) { pico = v; } }
+        }
+        t.pico = Math.round(pico * 100);
+        t.duracaoReal = audio.duration;
+      } catch (e) {
+        t.pico = -1; // não deu para abrir o áudio
+      }
+    }
   }
   // Trecho sem nenhum áudio (parou antes de 1 segundo): sai da lista.
   visita.trechos = visita.trechos.filter((t) => t.url);
