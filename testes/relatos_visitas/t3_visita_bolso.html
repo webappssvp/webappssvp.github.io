@@ -255,7 +255,7 @@ const lerPedacos = (id) => tx(['pedacos'], 'readonly', (x) => x.objectStore('ped
 // Só conferências de teste e relatos inventados: no teste, a chave do Gemini é a do plano gratuito.
 const CC_TESTE = {cm: 'SP', cc: 'SUD'};
 const CHAVE_SESSAO = 'teste_visita_bolso_sessao';
-const ESPERA_TRANSCRICAO_MS = 120000;
+const ESPERA_TRANSCRICAO_MS = 300000; // 5 minutos (era 2: o modelo com raciocínio passava disso)
 const SEGUNDOS_POR_PEDACO = 110; // o script aceita até 120
 const conta = {url: '', conferencias: null, erro: '', entrando: false,
   sessao: (() => { try { return JSON.parse(sessionStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { return null; } })()};
@@ -436,9 +436,23 @@ async function transcreverTrechos() {
         visita.situacao = 'Transcrevendo o trecho ' + (i + 1) + ' de ' + faltam.length +
           (wavs.length > 1 ? ' (parte ' + (j + 1) + ' de ' + wavs.length + ')' : '') + '…';
         desenhar();
-        const r = await chamarCC('transcrever', {token: conta.sessao.token, id_conferencia: conta.sessao.id_conferencia,
-          id_visita: visita.id, parte: (visita.partes = (visita.partes || 0) + 1), audio_base64: emBase64(wavs[j])},
-        ESPERA_TRANSCRICAO_MS);
+        // Os segundos de espera aparecem na mensagem (sem redesenhar a tela, que pararia o áudio tocando).
+        const base = visita.situacao;
+        const desde = Date.now();
+        const relogio = setInterval(() => {
+          const caixa = document.querySelector('.relato-situacao');
+          if (caixa) { caixa.textContent = base + ' ' + Math.round((Date.now() - desde) / 1000) + ' s'; }
+        }, 1000);
+        const tamanhoKb = Math.round(wavs[j].length / 1024);
+        let r;
+        try {
+          r = await chamarCC('transcrever', {token: conta.sessao.token, id_conferencia: conta.sessao.id_conferencia,
+            id_visita: visita.id, parte: (visita.partes = (visita.partes || 0) + 1), audio_base64: emBase64(wavs[j])},
+          ESPERA_TRANSCRICAO_MS);
+        } finally {
+          clearInterval(relogio);
+        }
+        visita.tempos = (visita.tempos || []).concat(Math.round((Date.now() - desde) / 1000) + ' s para ' + tamanhoKb + ' KB');
         if (r.texto) { doTrecho.push(r.texto); }
       }
       // O trecho inteiro saiu: entra no texto e não é mandado de novo numa nova tentativa.
@@ -446,8 +460,9 @@ async function transcreverTrechos() {
       t.transcrito = true;
     }
     preencher();
-    visita.situacao = 'Transcrito em ' + Math.round((Date.now() - inicio) / 1000) + ' s. Revise o relato e os combinados ' +
-      'antes de salvar a visita.';
+    visita.situacao = 'Transcrito em ' + Math.round((Date.now() - inicio) / 1000) + ' s (' + (visita.tempos || []).join(', ') +
+      '). Revise o relato e os combinados antes de salvar a visita.';
+    visita.tempos = [];
   } catch (erro) {
     preencher();
     visita.limite = /^LIMITE_/.test(erro.codigo || '');
