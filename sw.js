@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.30.4';
+const VERSAO = 'ssvp-casca-v0.30.5';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,7 +17,7 @@ const VERSAO = 'ssvp-casca-v0.30.4';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "\"O que mudou\" mostra as últimas 10 versões, com a nova em destaque."
+  "Nenhuma mudança nas telas: esta versão serve para conferir a nova lista do \"O que mudou\"."
 ];
 const NECESSARIA = false;
 
@@ -29,6 +29,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.30.4", "necessaria": false, "novidades": [
+    "\"O que mudou\" mostra as últimas 10 versões, com a nova em destaque."
+  ]},
   {"versao": "0.30.3", "necessaria": false, "novidades": [
     "Corrigido: a data de nascimento pode ser apagada e digitada de novo em qualquer parte do campo.",
     "A vela mostra a palavra \"Aniversário\", com a data e o dia da semana embaixo. O de hoje tem fundo vermelho."
@@ -58,10 +61,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.27.2", "necessaria": false, "novidades": [
     "Ao ditar um e-mail, o app escreve tudo junto e em minúsculas, entende \"arroba\", \"ponto\", \"traço\", \"underline\" e \"mais\", e completa finais como \"@gmail.com\"."
-  ]},
-  {"versao": "0.27.0", "necessaria": false, "novidades": [
-    "O aviso de versão nova mostra o que mudou e se a atualização é necessária ou pode esperar.",
-    "Os avisos rápidos não ficam mais escondidos atrás do aviso de versão nova."
   ]}
 ];
 
