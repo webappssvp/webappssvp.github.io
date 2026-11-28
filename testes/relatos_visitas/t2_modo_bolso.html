@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <title>T2 Modo Bolso</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --painel: #111b2d;
+      --linha: rgba(255, 255, 255, 0.12);
+      --texto: #e7ecf7;
+      --apagado: #a6b4cf;
+      --azul: #5aa7ff;
+      --azul-forte: #1668c7;
+      --verde: #4ade80;
+      --amarelo: #fbbf24;
+      --vermelho: #f87171;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--texto); }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 17px; line-height: 1.45; }
+    main { max-width: 40rem; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px 40px; }
+    a.voltar { display: inline-flex; align-items: center; min-height: 48px; color: var(--azul); font-weight: 700; text-decoration: none; }
+    h1 { margin: 4px 0 6px; font-size: 1.6rem; line-height: 1.2; }
+    h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    p { margin: 0 0 10px; }
+    .caixa { margin: 14px 0; padding: 14px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; }
+    .aviso { border-left: 4px solid var(--amarelo); }
+    ol, ul { margin: 0; padding-left: 1.25rem; }
+    li + li { margin-top: 5px; }
+    label { display: block; margin-bottom: 6px; font-weight: 700; }
+    select {
+      width: 100%; min-height: 50px; padding: 0 12px; font: inherit; color: var(--texto);
+      background: #0b1220; border: 1px solid var(--linha); border-radius: 10px;
+    }
+    button {
+      width: 100%; min-height: 54px; padding: 8px 14px; font: inherit; font-weight: 700; color: var(--texto);
+      background: #1d2b45; border: 1px solid var(--linha); border-radius: 12px; cursor: pointer;
+    }
+    button.principal { min-height: 64px; margin-top: 12px; background: var(--azul-forte); color: #fff; font-size: 1.15rem; }
+    button.perigo { color: var(--vermelho); }
+    button + button { margin-top: 8px; }
+    button:disabled { opacity: 0.55; }
+    #msg { min-height: 1.4em; margin: 10px 0 0; color: var(--amarelo); font-weight: 700; }
+    .linha { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--linha); }
+    .linha:first-of-type { border-top: 0; }
+    .linha span:last-child { font-weight: 700; text-align: right; }
+    .ok { color: var(--verde); }
+    .alerta { color: var(--amarelo); }
+    .ruim { color: var(--vermelho); }
+    audio { display: block; width: 100%; margin: 4px 0 10px; }
+    details { margin-top: 8px; }
+    summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+    .eventos { max-height: 16rem; overflow: auto; font-size: 0.85rem; color: var(--apagado); }
+
+    /* O modo bolso: tela toda preta, um único botão. */
+    #bolso {
+      position: fixed; inset: 0; z-index: 10; display: none; background: #000; color: #6b7280;
+      touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    body.no-bolso { overflow: hidden; }
+    body.no-bolso #bolso { display: block; }
+    /* O botão de sair fica embaixo: com a entrada do fone no topo, essa parte vai para o fundo do bolso. */
+    #parado { display: flex; height: 100%; flex-direction: column; justify-content: flex-end; gap: 10px;
+      padding: 24px 24px calc(28px + env(safe-area-inset-bottom)); }
+    #textoParado { display: none; margin: 0 0 auto; padding-top: 22vh; text-align: center; font-size: 1.15rem; line-height: 1.5; }
+    #bolso.mostra-parado #textoParado { display: block; }
+    #parado button { background: #0a0a0a; color: #8b95a5; border-color: #1f2937; }
+    #confirmar { display: none; }
+    #tituloConfirmar { margin: 0 0 12px; text-align: center; color: #9ca3af; font-weight: 700; }
+    #bolso.confirmando #confirmar { display: block; }
+    #bolso.confirmando #btnTerminar { display: none; }
+    #bolso.guardando #btnTerminar, #bolso.guardando #confirmar { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="voltar" href="./index.html">‹ Relatos de Visitas</a>
+    <h1>T2: Modo Bolso</h1>
+
+    <section class="caixa aviso">
+      <strong>Use só relatos fictícios.</strong> Neste teste, o áudio fica no celular sem criptografia e nada é enviado.
+    </section>
+
+    <section class="caixa">
+      <h2>Como testar</h2>
+      <ol>
+        <li>Conecte o fone e toque em <strong>Testar a voz</strong>.</li>
+        <li>Ligue o <strong>modo avião</strong> e, se usar Bluetooth, ligue o Bluetooth de novo. Não recarregue a página.</li>
+        <li>Toque em <strong>Iniciar Modo Bolso</strong> e guarde o celular com a tela para fora e a entrada do fone para cima.</li>
+        <li>Para <strong>pausar ou continuar</strong>, encoste o dedo na tela, segure 1 segundo e solte.</li>
+        <li>Para terminar, tire o celular do bolso e toque em <strong>Sair do Modo Bolso</strong>, na parte de baixo da tela.</li>
+      </ol>
+    </section>
+
+    <section class="caixa">
+      <label for="cenario">Onde vai o celular?</label>
+      <select id="cenario">
+        <option>Bolso da calça</option>
+        <option>Bolso da camisa</option>
+        <option>Bolsa</option>
+        <option>Na mão</option>
+      </select>
+      <label for="fone" style="margin-top:12px">Qual fone?</label>
+      <select id="fone">
+        <option>Com fio</option>
+        <option>Bluetooth</option>
+        <option>Sem fone</option>
+      </select>
+      <label for="voz" style="margin-top:12px">Voz dos avisos</label>
+      <select id="voz">
+        <option value="dora">Feminina (Dora)</option>
+        <option value="alex">Masculina (Alex)</option>
+      </select>
+      <div style="margin-top:12px"><button type="button" id="btnTestar">🔊 Testar a voz</button></div>
+      <button type="button" class="principal" id="btnIniciar">Iniciar Modo Bolso</button>
+      <p id="msg" role="status"></p>
+    </section>
+
+    <section id="relatorio" aria-label="Resultados"></section>
+    <section class="caixa">
+      <button type="button" id="btnCopiar">Copiar todos os resultados</button>
+      <button type="button" class="perigo" id="btnApagar">Apagar todos os testes</button>
+    </section>
+  </main>
+
+  <div id="bolso" aria-label="Modo Bolso. Segure um segundo e solte para pausar ou continuar.">
+    <div id="parado">
+      <p id="textoParado"></p>
+      <button type="button" id="btnTerminar">Sair do Modo Bolso</button>
+      <div id="confirmar">
+        <p id="tituloConfirmar">Terminar e guardar o relato?</p>
+        <button type="button" id="btnSimTerminar">Sim, terminar</button>
+        <button type="button" id="btnNaoTerminar">Voltar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+'use strict';
+
+/*
+ * T2 Modo Bolso (23/11/2026): mede, em celulares reais, se a gravação sobrevive com o aparelho guardado.
+ * Fala, depois bipe, e só então o microfone grava. Cada "Gravando" é um trecho (arquivo completo), salvo a cada 5 s.
+ * Teste isolado: banco próprio, sem criptografia e sem envio. Só para relatos fictícios.
+ */
+const CONFIG = {
+  pedacoMs: 5000,
+  bitsPorSegundo: 24000,
+  toqueMinMs: 800,
+  toqueMaxMs: 2500,
+  moverMaxPx: 28,
+  dedoMaxPx: 70,
+  lembreteMs: 30000,
+  limiteMs: 10 * 60 * 1000,
+  avisoLimiteMs: 9 * 60 * 1000,
+  semAudioMs: 15000,
+  parouAppMs: 4000,
+  bateriaFraca: 0.15,
+};
+const FALAS = ['gravando', 'pausado', 'parou', 'um_minuto', 'bateria', 'guardado'];
+const NOMES_TOQUE = {rapido: 'rápido demais', longo: 'longo demais', moveu: 'dedo escorregou', dedos: 'vários dedos',
+  grande: 'contato grande', ocupado: 'durante uma fala'};
+
+const $ = (id) => document.getElementById(id);
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+const vibrar = (p) => { try { if (navigator.vibrate) { navigator.vibrate(p); } } catch (e) { /* sem vibração */ } };
+
+const S = {
+  estado: 'fora', // fora, mudando, gravando, pausado, falhou, terminando
+  ctx: null, sons: {}, cacheSons: {}, stream: null, rec: null, relato: null, trecho: null, fila: Promise.resolve(),
+  aoParar: null, parandoRec: false, avisando: false, wake: null, bateria: null, avisouBateria: false, avisouLimite: false,
+  lembrete: 0, vigia: 0, ultimoTique: 0, ultimoPedaco: 0, escondidaEm: 0, mudoTimer: 0,
+  toque: null, ativos: new Set(), urls: [],
+};
+
+// ---------------------------------------------------------------------------
+// Banco (separado do app)
+// ---------------------------------------------------------------------------
+let banco = null;
+function abrirBanco() {
+  if (banco) { return Promise.resolve(banco); }
+  return new Promise((ok, erro) => {
+    const p = indexedDB.open('teste_modo_bolso', 1);
+    p.onupgradeneeded = () => {
+      p.result.createObjectStore('relatos', {keyPath: 'id'});
+      p.result.createObjectStore('pedacos', {keyPath: 'k', autoIncrement: true}).createIndex('relato', 'relato');
+    };
+    p.onsuccess = () => { banco = p.result; ok(banco); };
+    p.onerror = () => erro(p.error);
+  });
+}
+async function tx(stores, modo, fazer) {
+  const b = await abrirBanco();
+  return new Promise((ok, erro) => {
+    const t = b.transaction(stores, modo);
+    let saida;
+    const r = fazer(t);
+    if (r) { r.onsuccess = () => { saida = r.result; }; }
+    t.oncomplete = () => ok(saida);
+    t.onerror = () => erro(t.error);
+    t.onabort = () => erro(t.error);
+  });
+}
+const gravarRelato = () => tx(['relatos'], 'readwrite', (t) => t.objectStore('relatos').put(S.relato));
+const lerRelatos = () => tx(['relatos'], 'readonly', (t) => t.objectStore('relatos').getAll());
+const lerPedacos = (id) => tx(['pedacos'], 'readonly', (t) => t.objectStore('pedacos').index('relato').getAll(id));
+
+function evento(tipo, det) {
+  if (!S.relato) { return; }
+  S.relato.eventos.push({t: Date.now(), tipo, det: det || ''});
+  S.fila = S.fila.then(gravarRelato).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
+// Falas e bipes
+// ---------------------------------------------------------------------------
+async function prepararSom() {
+  if (!S.ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    S.ctx = new C();
+  }
+  if (S.ctx.state !== 'running') { await Promise.race([S.ctx.resume(), esperar(500)]); }
+  const voz = $('voz').value;
+  const sons = {};
+  await Promise.all(FALAS.map(async (n) => {
+    const chave = voz + '/' + n;
+    if (!S.cacheSons[chave]) {
+      const r = await fetch('./falas/' + chave + '.wav');
+      if (!r.ok) { throw new Error('Não achei a fala ' + chave); }
+      const dados = await r.arrayBuffer();
+      S.cacheSons[chave] = await new Promise((ok, erro) => S.ctx.decodeAudioData(dados, ok, erro));
+    }
+    sons[n] = S.cacheSons[chave];
+  }));
+  S.sons = sons;
+}
+async function falar(nome) {
+  const som = S.sons[nome];
+  if (!som) { return; }
+  if (S.ctx.state !== 'running') { await Promise.race([S.ctx.resume(), esperar(500)]); }
+  await new Promise((ok) => {
+    const f = S.ctx.createBufferSource();
+    f.buffer = som;
+    f.connect(S.ctx.destination);
+    const fim = setTimeout(ok, som.duration * 1000 + 300); // contexto suspenso não trava o fluxo
+    f.onended = () => { clearTimeout(fim); ok(); };
+    f.start();
+  });
+}
+async function bipe(hz, ms) {
+  if (S.ctx.state !== 'running') { await Promise.race([S.ctx.resume(), esperar(500)]); }
+  const o = S.ctx.createOscillator();
+  const g = S.ctx.createGain();
+  const t = S.ctx.currentTime;
+  o.frequency.value = hz;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.012);
+  g.gain.setValueAtTime(0.5, t + Math.max(0.02, ms / 1000 - 0.03));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+  o.connect(g).connect(S.ctx.destination);
+  o.start(t);
+  o.stop(t + ms / 1000 + 0.01);
+  await esperar(ms + 70); // o fim do bipe não entra na gravação
+}
+
+// ---------------------------------------------------------------------------
+// Microfone e gravador
+// ---------------------------------------------------------------------------
+function tipoDeAudio() {
+  if (typeof MediaRecorder === 'undefined') { return ''; }
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+}
+async function ligarMicrofone() {
+  if (S.stream && S.stream.getAudioTracks().some((t) => t.readyState === 'live')) { return; }
+  // Sem cancelamento de eco: o Android não entra em "modo chamada", que pode mudar a saída de som.
+  S.stream = await navigator.mediaDevices.getUserMedia({
+    audio: {echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1},
+  });
+  const trilha = S.stream.getAudioTracks()[0];
+  evento('microfone', trilha.label || 'ligado');
+  trilha.addEventListener('ended', () => { if (trilha.readyState === 'ended') { falhar('o microfone foi desligado'); } });
+  trilha.addEventListener('mute', () => {
+    evento('microfone_mudo', '');
+    clearTimeout(S.mudoTimer);
+    S.mudoTimer = setTimeout(() => { if (trilha.muted) { falhar('microfone mudo (chamada ou outro app)'); } }, 3000);
+  });
+  trilha.addEventListener('unmute', () => { clearTimeout(S.mudoTimer); evento('microfone_voltou', ''); });
+}
+function salvarPedaco(blob, trecho) {
+  const salvar = async () => {
+    const dados = await blob.arrayBuffer();
+    await tx(['pedacos'], 'readwrite', (t) => t.objectStore('pedacos').add({relato: S.relato.id, trecho: trecho.n,
+      n: trecho.pedacos, tipo: blob.type || S.relato.tipo, dados, em: Date.now()}));
+    trecho.pedacos++;
+    trecho.bytes += dados.byteLength;
+    trecho.ultimo = Date.now();
+    await gravarRelato();
+  };
+  S.fila = S.fila.then(salvar).catch((e) => {
+    evento('erro_ao_salvar', e && e.name);
+    falhar('não consegui salvar no celular');
+  });
+}
+function gravar() {
+  const tipo = tipoDeAudio();
+  const op = {audioBitsPerSecond: CONFIG.bitsPorSegundo};
+  if (tipo) { op.mimeType = tipo; }
+  const rec = new MediaRecorder(S.stream, op);
+  const trecho = {n: S.relato.trechos.length + 1, ini: Date.now(), fim: 0, ultimo: Date.now(), pedacos: 0, bytes: 0, ms: 0};
+  S.relato.tipo = rec.mimeType || tipo;
+  S.relato.trechos.push(trecho);
+  S.trecho = trecho;
+  S.parandoRec = false;
+  rec.ondataavailable = (e) => {
+    if (e.data && e.data.size) {
+      S.ultimoPedaco = Date.now();
+      salvarPedaco(e.data, trecho);
+    }
+  };
+  rec.onerror = (e) => { evento('erro_do_gravador', e.error && e.error.name); falhar('erro do gravador'); };
+  rec.onstop = () => {
+    trecho.fim = Date.now();
+    trecho.ms = trecho.fim - trecho.ini;
+    const a = S.aoParar;
+    S.aoParar = null;
+    if (a) { a(); } else if (!S.parandoRec && S.estado === 'gravando') { falhar('o gravador parou sozinho'); }
+  };
+  S.rec = rec;
+  S.ultimoPedaco = Date.now();
+  rec.start(CONFIG.pedacoMs);
+}
+function pararGravador() {
+  const rec = S.rec;
+  S.rec = null;
+  if (!rec || rec.state === 'inactive') { return Promise.resolve(); }
+  S.parandoRec = true;
+  return new Promise((ok) => {
+    const fim = setTimeout(ok, 2000);
+    S.aoParar = () => { clearTimeout(fim); ok(); };
+    try { rec.stop(); } catch (e) { clearTimeout(fim); ok(); }
+  }).then(() => S.fila);
+}
+
+// ---------------------------------------------------------------------------
+// Fluxo
+// ---------------------------------------------------------------------------
+function mostrarParado(texto) {
+  $('textoParado').textContent = texto;
+  $('bolso').classList.remove('confirmando');
+  $('bolso').classList.toggle('mostra-parado', Boolean(texto));
+}
+function agendarLembrete(nome) {
+  clearInterval(S.lembrete);
+  S.lembrete = setInterval(async () => {
+    if ((S.estado === 'pausado' || S.estado === 'falhou') && !S.avisando) {
+      S.avisando = true;
+      if (nome === 'parou') { await bipe(300, 500); }
+      await falar(nome);
+      S.avisando = false;
+    }
+  }, CONFIG.lembreteMs);
+}
+async function iniciarTrecho() {
+  S.estado = 'mudando';
+  clearInterval(S.lembrete);
+  mostrarParado('');
+  try {
+    await ligarMicrofone();
+    vibrar(60);
+    await falar('gravando');
+    await bipe(880, 130);
+    gravar();
+    S.estado = 'gravando';
+    evento('gravando', 'trecho ' + S.trecho.n);
+  } catch (e) {
+    S.estado = 'gravando'; // falhar() só age a partir daqui
+    evento('nao_comecou', e && (e.name + ': ' + e.message));
+    S.rec = null;
+    await falhar('não consegui gravar');
+  }
+}
+async function pausar(motivo) {
+  S.estado = 'mudando';
+  await pararGravador();
+  await gravarRelato().catch(() => {});
+  vibrar([80, 40, 80]);
+  await bipe(330, 650);
+  await falar('pausado');
+  S.estado = 'pausado';
+  evento('pausado', motivo || 'toque');
+  mostrarParado(''); // as falas no fone já dizem o que aconteceu
+  agendarLembrete('pausado');
+}
+async function falhar(motivo) {
+  if (S.estado !== 'gravando') { return; }
+  S.estado = 'mudando';
+  evento('gravacao_parou', motivo);
+  S.relato.interrupcoes++;
+  await pararGravador();
+  await gravarRelato().catch(() => {});
+  vibrar([200, 80, 200]);
+  await bipe(300, 700);
+  await falar('parou');
+  S.estado = 'falhou';
+  mostrarParado('');
+  agendarLembrete('parou');
+}
+async function avisarGravando(nome) {
+  if (S.estado !== 'gravando' || !S.rec || S.avisando) { return; }
+  S.avisando = true;
+  const rec = S.rec;
+  try {
+    if (rec.state === 'recording') { rec.pause(); }
+    await falar(nome);
+    await bipe(880, 130);
+    if (rec.state === 'paused') { rec.resume(); }
+    S.ultimoPedaco = Date.now();
+  } catch (e) {
+    evento('erro_no_aviso', e && e.name);
+  }
+  S.avisando = false;
+}
+function tempoGravado() {
+  return S.relato.trechos.reduce((soma, t) => soma + (t.fim ? t.ms : Date.now() - t.ini), 0);
+}
+async function pedirTelaLigada() {
+  if (!('wakeLock' in navigator)) {
+    if (S.relato) { S.relato.telaLigada = 'não disponível'; }
+    return;
+  }
+  try {
+    S.wake = await navigator.wakeLock.request('screen');
+    if (S.relato && S.relato.telaLigada !== 'caiu') { S.relato.telaLigada = 'ok'; }
+    S.wake.addEventListener('release', () => {
+      if (S.estado !== 'fora' && S.estado !== 'terminando') { evento('tela_pode_apagar', ''); }
+    });
+  } catch (e) {
+    if (S.relato) { S.relato.telaLigada = 'recusada'; }
+    evento('tela_ligada_recusada', e && e.name);
+  }
+}
+function vigiar() {
+  const agora = Date.now();
+  const salto = agora - S.ultimoTique;
+  S.ultimoTique = agora;
+  if (salto > CONFIG.parouAppMs) {
+    S.relato.parouMs += salto;
+    evento('app_ficou_parado', Math.round(salto / 1000) + ' s');
+    return;
+  }
+  if (S.estado !== 'gravando' || S.avisando) { return; }
+  if (!document.hidden && agora - S.ultimoPedaco > CONFIG.semAudioMs) {
+    falhar('sem áudio há 15 segundos');
+    return;
+  }
+  const total = tempoGravado();
+  if (total >= CONFIG.limiteMs) {
+    pausar('limite de 10 minutos');
+  } else if (total >= CONFIG.avisoLimiteMs && !S.avisouLimite) {
+    S.avisouLimite = true;
+    avisarGravando('um_minuto');
+  } else if (S.bateria && !S.bateria.charging && S.bateria.level <= CONFIG.bateriaFraca && !S.avisouBateria) {
+    S.avisouBateria = true;
+    evento('bateria_fraca', Math.round(S.bateria.level * 100) + '%');
+    avisarGravando('bateria');
+  }
+}
+async function iniciarModo() {
+  const botao = $('btnIniciar');
+  botao.disabled = true;
+  $('msg').textContent = '';
+  try {
+    if (!window.isSecureContext || !navigator.mediaDevices || !tipoDeAudio()) {
+      throw new Error('Este navegador não grava áudio nesta página.');
+    }
+    await prepararSom();
+    S.stream = null;
+    if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
+    S.relato = {id: 'R' + Date.now(), inicio: Date.now(), fim: 0, situacao: 'aberto', cenario: $('cenario').value,
+      fone: $('fone').value, voz: $('voz').value, aparelho: navigator.userAgent, tipo: '', trechos: [], eventos: [], interrupcoes: 0,
+      parouMs: 0, telaLigada: '', bateriaIni: null, bateriaFim: null, online: navigator.onLine,
+      toques: {aceitos: 0, rapido: 0, longo: 0, moveu: 0, dedos: 0, grande: 0, ocupado: 0}};
+    await ligarMicrofone();
+    if (navigator.getBattery) {
+      S.bateria = await navigator.getBattery().catch(() => null);
+      if (S.bateria) { S.relato.bateriaIni = Math.round(S.bateria.level * 100); }
+    }
+    await gravarRelato();
+    S.avisouBateria = false;
+    S.avisouLimite = false;
+    // Sem tela cheia (24/11/2026): o Chrome mostra um aviso para sair dela por cima do botão Sair, sem como esconder.
+    document.body.classList.add('no-bolso');
+    await pedirTelaLigada();
+    S.ultimoTique = Date.now();
+    S.vigia = setInterval(vigiar, 1000);
+    await iniciarTrecho();
+  } catch (e) {
+    S.relato = null;
+    desligar();
+    $('msg').textContent = e.name === 'NotAllowedError' ? 'O microfone não foi autorizado.' : (e.message || 'Não foi possível iniciar.');
+  }
+  botao.disabled = false;
+}
+function desligar() {
+  clearInterval(S.lembrete);
+  clearInterval(S.vigia);
+  clearTimeout(S.mudoTimer);
+  if (S.stream) { S.stream.getTracks().forEach((t) => t.stop()); }
+  S.stream = null;
+  S.rec = null;
+  S.estado = 'fora';
+  if (S.wake) { S.wake.release().catch(() => {}); }
+  S.wake = null;
+  document.body.classList.remove('no-bolso');
+  $('bolso').classList.remove('guardando');
+  mostrarParado('');
+}
+async function terminar() {
+  // Pode sair gravando: espera a fala ou a troca em andamento e guarda o trecho aberto.
+  const desde = Date.now();
+  while (S.estado === 'mudando' && Date.now() - desde < 6000) { await esperar(100); }
+  if (!['gravando', 'pausado', 'falhou'].includes(S.estado)) { return; }
+  S.estado = 'terminando';
+  clearInterval(S.lembrete);
+  $('bolso').classList.add('guardando');
+  mostrarParado('Guardando…');
+  await pararGravador();
+  await S.fila;
+  S.relato.fim = Date.now();
+  S.relato.situacao = 'terminado';
+  if (S.bateria) { S.relato.bateriaFim = Math.round(S.bateria.level * 100); }
+  evento('terminado', '');
+  await S.fila;
+  await gravarRelato();
+  vibrar(250);
+  await falar('guardado');
+  S.relato = null;
+  desligar();
+  await desenharRelatorio();
+  $('relatorio').scrollIntoView({block: 'start'});
+}
+
+// ---------------------------------------------------------------------------
+// A tela como botão
+// ---------------------------------------------------------------------------
+function ignorar(motivo) {
+  if (S.relato) {
+    S.relato.toques[motivo]++;
+    S.fila = S.fila.then(gravarRelato).catch(() => {});
+  }
+}
+function largura(e) { return Math.max(e.width || 0, e.height || 0); }
+
+$('bolso').addEventListener('contextmenu', (e) => e.preventDefault());
+$('bolso').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) { return; }
+  S.ativos.add(e.pointerId);
+  if (S.ativos.size > 1) {
+    if (S.toque) { S.toque.ruim = 'dedos'; } else { ignorar('dedos'); }
+    return;
+  }
+  S.toque = {id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), ruim: '', avisado: 0};
+  if (e.pointerType === 'touch' && largura(e) > CONFIG.dedoMaxPx) { S.toque.ruim = 'grande'; }
+  const toque = S.toque;
+  // Passou o tempo: um sinal discreto de que já pode soltar.
+  toque.avisado = setTimeout(() => {
+    if (S.toque === toque && !toque.ruim && S.estado !== 'mudando') {
+      vibrar(25);
+      if (S.ctx) { bipe(1200, 28); }
+    }
+  }, CONFIG.toqueMinMs);
+});
+$('bolso').addEventListener('pointermove', (e) => {
+  const t = S.toque;
+  if (t && t.id === e.pointerId && !t.ruim) {
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > CONFIG.moverMaxPx) { t.ruim = 'moveu'; }
+    if (e.pointerType === 'touch' && largura(e) > CONFIG.dedoMaxPx) { t.ruim = 'grande'; }
+  }
+});
+function soltar(e, cancelado) {
+  S.ativos.delete(e.pointerId);
+  const t = S.toque;
+  if (!t || t.id !== e.pointerId) { return; }
+  S.toque = null;
+  clearTimeout(t.avisado);
+  const ms = performance.now() - t.t;
+  let motivo = t.ruim || (cancelado ? 'moveu' : '');
+  if (!motivo && ms < CONFIG.toqueMinMs) { motivo = 'rapido'; }
+  if (!motivo && ms > CONFIG.toqueMaxMs) { motivo = 'longo'; }
+  if (!motivo && (S.estado === 'mudando' || S.estado === 'terminando' || S.avisando)) { motivo = 'ocupado'; }
+  if (motivo) { ignorar(motivo); return; }
+  S.relato.toques.aceitos++;
+  if (S.estado === 'gravando') {
+    pausar('toque');
+  } else if (S.estado === 'pausado' || S.estado === 'falhou') {
+    iniciarTrecho();
+  }
+}
+$('bolso').addEventListener('pointerup', (e) => soltar(e, false));
+$('bolso').addEventListener('pointercancel', (e) => soltar(e, true));
+
+$('btnTerminar').addEventListener('click', () => $('bolso').classList.add('confirmando'));
+$('btnNaoTerminar').addEventListener('click', () => $('bolso').classList.remove('confirmando'));
+$('btnSimTerminar').addEventListener('click', terminar);
+
+document.addEventListener('visibilitychange', () => {
+  if (S.estado === 'fora') { return; }
+  if (document.hidden) {
+    S.escondidaEm = Date.now();
+    evento('tela_saiu', S.estado);
+  } else {
+    const s = S.escondidaEm ? Math.round((Date.now() - S.escondidaEm) / 1000) : 0;
+    evento('tela_voltou', s + ' s fora');
+    S.escondidaEm = 0;
+    S.ultimoPedaco = Math.max(S.ultimoPedaco, Date.now() - CONFIG.pedacoMs);
+    pedirTelaLigada();
+    if (S.ctx && S.ctx.state !== 'running') { S.ctx.resume().catch(() => {}); }
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (S.relato) {
+    S.relato.eventos.push({t: Date.now(), tipo: 'pagina_fechando', det: S.estado});
+    gravarRelato().catch(() => {});
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Resultados
+// ---------------------------------------------------------------------------
+const min = (ms) => {
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+const quando = (t) => new Date(t).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+const hora = (t) => new Date(t).toLocaleTimeString('pt-BR');
+const duracaoDoTrecho = (t) => (t.fim ? t.ms : Math.max(0, (t.ultimo || t.ini) - t.ini));
+
+function resumo(r) {
+  const gravado = r.trechos.reduce((s, t) => s + duracaoDoTrecho(t), 0);
+  const bytes = r.trechos.reduce((s, t) => s + t.bytes, 0);
+  const ignorados = ['rapido', 'longo', 'moveu', 'dedos', 'grande', 'ocupado'].reduce((s, k) => s + r.toques[k], 0);
+  const saiu = r.eventos.filter((e) => e.tipo === 'tela_saiu').length;
+  const parou = r.eventos.filter((e) => e.tipo === 'app_ficou_parado').length;
+  const fechou = r.situacao !== 'terminado';
+  const passou = !fechou && !r.interrupcoes && !parou && r.trechos.length > 0;
+  return {gravado, bytes, ignorados, saiu, parou, fechou, passou};
+}
+function textoDoRelato(r) {
+  const x = resumo(r);
+  const linhas = [
+    'Teste ' + quando(r.inicio) + ' | ' + r.cenario + ' | fone: ' + r.fone + ' | voz: ' + (r.voz || '?'),
+    'Resultado: ' + (x.fechou ? 'INTERROMPIDO (app fechado)' : x.passou ? 'passou' : 'com interrupção'),
+    'Gravado: ' + min(x.gravado) + ' em ' + r.trechos.length + ' trecho(s), ' + Math.round(x.bytes / 1024) + ' KB, ' + r.tipo,
+    'Toques aceitos: ' + r.toques.aceitos + ' | ignorados: ' + x.ignorados + ' (' +
+      Object.keys(NOMES_TOQUE).filter((k) => r.toques[k]).map((k) => NOMES_TOQUE[k] + ' ' + r.toques[k]).join(', ') + ')',
+    'Interrupções: ' + r.interrupcoes + ' | app parado: ' + parou(r) + ' | saiu da tela: ' + x.saiu,
+    'Tela ligada: ' + (r.telaLigada || '?') + ' | bateria: ' + (r.bateriaIni === null ? 'não disponível' : r.bateriaIni + '% -> ' + (r.bateriaFim === null ? '?' : r.bateriaFim + '%')),
+    'Sem internet ao iniciar: ' + (r.online ? 'não' : 'sim'),
+    'Aparelho: ' + r.aparelho,
+    'Eventos:',
+  ].concat(r.eventos.map((e) => '  ' + hora(e.t) + ' ' + e.tipo + (e.det ? ' (' + e.det + ')' : '')));
+  return linhas.join('\n');
+}
+function parou(r) {
+  const n = r.eventos.filter((e) => e.tipo === 'app_ficou_parado').length;
+  return n + (n ? ' vez(es), ' + Math.round(r.parouMs / 1000) + ' s' : '');
+}
+async function desenharRelatorio() {
+  S.urls.forEach((u) => URL.revokeObjectURL(u));
+  S.urls = [];
+  const relatos = (await lerRelatos()).filter((r) => !S.relato || r.id !== S.relato.id).sort((a, b) => b.inicio - a.inicio);
+  if (!relatos.length) {
+    $('relatorio').innerHTML = '<div class="caixa"><h2>Resultados</h2><p>Nenhum teste ainda.</p></div>';
+    return;
+  }
+  const partes = [];
+  for (const r of relatos) {
+    const x = resumo(r);
+    const pedacos = await lerPedacos(r.id);
+    const audios = r.trechos.map((t) => {
+      const doTrecho = pedacos.filter((p) => p.trecho === t.n).sort((a, b) => a.n - b.n);
+      if (!doTrecho.length) {
+        return `<p class="ruim">Trecho ${t.n}: nenhum áudio salvo.</p>`;
+      }
+      const url = URL.createObjectURL(new Blob(doTrecho.map((p) => p.dados), {type: doTrecho[0].tipo || r.tipo}));
+      S.urls.push(url);
+      return `<div>Trecho ${t.n} (${min(duracaoDoTrecho(t))})</div><audio controls preload="metadata" src="${url}"></audio>`;
+    }).join('');
+    const classe = x.fechou ? 'ruim' : x.passou ? 'ok' : 'alerta';
+    const situacao = x.fechou ? 'Interrompido: o app fechou' : x.passou ? 'Passou' : 'Com interrupção';
+    partes.push(`<article class="caixa">
+      <h2>${esc(quando(r.inicio))} · ${esc(r.cenario)} · ${esc(r.fone)}</h2>
+      <p class="${classe}"><strong>${esc(situacao)}</strong></p>
+      <div class="linha"><span>Voz</span><span>${esc(r.voz === 'alex' ? 'Masculina (Alex)' : r.voz === 'dora' ? 'Feminina (Dora)' : '?')}</span></div>
+      <div class="linha"><span>Gravado</span><span>${min(x.gravado)} em ${r.trechos.length} trecho(s)</span></div>
+      <div class="linha"><span>Tamanho</span><span>${Math.round(x.bytes / 1024)} KB</span></div>
+      <div class="linha"><span>Toques aceitos</span><span>${r.toques.aceitos}</span></div>
+      <div class="linha"><span>Toques ignorados</span><span>${x.ignorados}</span></div>
+      <div class="linha"><span>Interrupções</span><span>${r.interrupcoes}</span></div>
+      <div class="linha"><span>App parado</span><span>${esc(parou(r))}</span></div>
+      <div class="linha"><span>Saiu da tela</span><span>${x.saiu} vez(es)</span></div>
+      <div class="linha"><span>Bateria</span><span>${r.bateriaIni === null ? 'não disponível' : esc(r.bateriaIni + '% → ' + (r.bateriaFim === null ? '?' : r.bateriaFim + '%'))}</span></div>
+      <div style="margin-top:10px">${audios || '<p class="ruim">Nenhum trecho gravado.</p>'}</div>
+      <details><summary>Ver eventos</summary><div class="eventos">${r.eventos.map((e) =>
+    `<div>${esc(hora(e.t))} ${esc(e.tipo)}${e.det ? ' (' + esc(e.det) + ')' : ''}</div>`).join('')}</div></details>
+    </article>`);
+  }
+  $('relatorio').innerHTML = '<h2 style="margin-top:20px">Resultados</h2>' + partes.join('');
+}
+
+$('btnTestar').addEventListener('click', async () => {
+  const b = $('btnTestar');
+  b.disabled = true;
+  $('msg').textContent = '';
+  try {
+    await prepararSom();
+    await falar('gravando');
+    await bipe(880, 130);
+    await esperar(350);
+    await bipe(330, 650);
+    await falar('pausado');
+    $('msg').textContent = 'Ouviu "Gravando", os bipes e "Pausado"?';
+  } catch (e) {
+    $('msg').textContent = 'Não consegui tocar as falas: ' + (e.message || e.name);
+  }
+  b.disabled = false;
+});
+try {
+  const guardada = localStorage.getItem('teste_modo_bolso_voz');
+  if (guardada === 'dora' || guardada === 'alex') { $('voz').value = guardada; }
+} catch (e) { /* sem memória da escolha */ }
+$('voz').addEventListener('change', () => {
+  try { localStorage.setItem('teste_modo_bolso_voz', $('voz').value); } catch (e) { /* só nesta abertura */ }
+  $('msg').textContent = '';
+});
+$('btnIniciar').addEventListener('click', iniciarModo);
+$('btnCopiar').addEventListener('click', async () => {
+  const relatos = (await lerRelatos()).sort((a, b) => b.inicio - a.inicio);
+  const texto = relatos.map(textoDoRelato).join('\n\n') || 'Nenhum teste.';
+  try {
+    await navigator.clipboard.writeText(texto);
+    $('msg').textContent = 'Resultados copiados.';
+  } catch (e) {
+    $('msg').textContent = 'Não consegui copiar neste navegador.';
+  }
+});
+$('btnApagar').addEventListener('click', async () => {
+  if (!window.confirm('Apagar todos os testes e áudios deste celular?')) { return; }
+  await tx(['relatos', 'pedacos'], 'readwrite', (t) => {
+    t.objectStore('relatos').clear();
+    t.objectStore('pedacos').clear();
+  });
+  await desenharRelatorio();
+  $('msg').textContent = 'Testes apagados.';
+});
+
+desenharRelatorio().catch(() => {
+  $('relatorio').innerHTML = '<div class="caixa"><p class="ruim">Não consegui abrir os resultados guardados.</p></div>';
+});
+</script>
+</body>
+</html>
