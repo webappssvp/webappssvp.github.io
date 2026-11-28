@@ -2083,11 +2083,73 @@ body.tema-claro .header-version-pill.versao-espera {
   padding-left: 1.1rem;
 }
 
-/* Versões puladas (28/11/2026): um título por versão, da mais nova para a mais antiga */
+/* "O que mudou" (28/11/2026): as últimas 10 versões, da mais nova para a mais antiga; a nova em destaque */
+.aviso-versao-historico {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.aviso-versao-historico > li {
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid var(--md-border-soft);
+  border-radius: 0.4rem;
+}
+
+.aviso-versao-historico > li.historico-nova {
+  padding: 0.55rem 0.7rem;
+  border-left: 5px solid var(--ssvp-blue);
+  background: rgba(0, 100, 182, 0.14);
+}
+
+.aviso-versao-historico > li.historico-pulada {
+  border-left-color: var(--ssvp-blue);
+}
+
+.aviso-versao-historico > li.historico-antes,
+.aviso-versao-historico > li.historico-sua {
+  color: var(--md-on-surface-variant);
+}
+
 .aviso-versao-detalhes h3 {
-  margin: 0.4rem 0 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.2rem;
   font-size: 0.9rem;
   color: var(--md-on-surface-variant);
+}
+
+.aviso-versao-historico > li.historico-nova h3 {
+  font-size: 1rem;
+  color: var(--md-on-surface);
+}
+
+.historico-rotulo {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--ssvp-blue);
+  color: #ffffff;
+}
+
+.historico-pulada .historico-rotulo {
+  background: rgba(0, 100, 182, 0.25);
+  color: var(--md-on-surface);
+}
+
+.historico-sua .historico-rotulo {
+  background: rgba(128, 128, 128, 0.2);
+  color: var(--md-on-surface-variant);
+}
+
+.aviso-versao-historico ul {
+  margin: 0;
 }
 
 .aviso-versao-detalhes li + li {

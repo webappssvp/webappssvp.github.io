@@ -423,14 +423,18 @@ function desenharAvisoVersao() {
   const {versao, grupos, necessaria} = estadoAtualizacao.info;
   const aberto = faixa.classList.contains('expandido');
   const cor = necessaria ? 'versao-necessaria' : 'versao-espera';
-  const lista = grupos.length ? grupos : [{versao, novidades: ['Correções e melhorias.']}];
-  // Pulou versões (28/11/2026): o que mudou em cada uma, da mais nova para a mais antiga.
-  const varias = lista.length > 1;
-  const titulo = varias && estadoAtualizacao.atual ? 'O que muda desde a v' + esc(estadoAtualizacao.atual) :
-    'O que muda' + (versao ? ' na v' + esc(versao) : '');
+  const lista = grupos.length ? grupos : [{versao, tipo: 'nova', novidades: ['Correções e melhorias.']}];
+  // As últimas 10 versões (28/11/2026), a nova primeiro e em destaque; as que a pessoa pulou também são novas para
+  // ela; a que está rodando leva "a sua".
+  const titulo = 'O que mudou';
+  const ROTULO = {nova: 'Nova', pulada: 'Nova para você', sua: 'A sua até agora'};
   const itens = (g) => `<ul>${(g.novidades.length ? g.novidades : ['Correções e melhorias.'])
       .map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const corpo = varias ? lista.map((g) => `<h3>Na v${esc(g.versao)}</h3>${itens(g)}`).join('') : itens(lista[0]);
+  const corpo = `<ol class="aviso-versao-historico">${lista.map((g) => `
+        <li class="historico-${g.tipo || 'antes'}">
+          <h3>v${esc(g.versao)}${ROTULO[g.tipo] ? ` <span class="historico-rotulo">${ROTULO[g.tipo]}</span>` : ''}</h3>
+          ${itens(g)}
+        </li>`).join('')}</ol>`;
   faixa.classList.toggle('necessaria', necessaria);
   faixa.innerHTML = `
     <div class="aviso-versao-detalhes" id="avisoVersaoDetalhes" aria-hidden="${!aberto}">
@@ -498,10 +502,14 @@ function compararVersoes(a, b) {
   return 0;
 }
 
+/** Quantas versões o "O que mudou" mostra (a nova e as anteriores guardadas no sw.js). */
+const VERSOES_NO_HISTORICO = 10;
+
 /**
  * O que a versão nova diz de si, vindo do service worker que espera (ou do sw.js do site).
- * Com as anteriores (sw.js a partir da v0.29.1), junta as versões que a pessoa pulou desde a que está rodando; a
- * atualização é necessária se alguma delas era (28/11/2026).
+ * Com as anteriores (sw.js a partir da v0.29.1), monta a lista das últimas versões (28/11/2026): a nova primeiro
+ * (tipo "nova"), as que a pessoa pulou desde a que está rodando ("pulada"), a que está rodando ("sua") e as de antes
+ * ("antes"). A atualização é necessária se a nova ou alguma pulada era.
  * @param {!Object} dados {versao, novidades?, necessaria?, anteriores?: [{versao, novidades, necessaria}]}
  */
 function guardarInfoDaVersaoNova(dados) {
@@ -509,14 +517,19 @@ function guardarInfoDaVersaoNova(dados) {
   const textos = (lista) => (Array.isArray(lista) ? lista.map(String).filter(Boolean).slice(0, 8) : []);
   const versao = String(dados.versao || '');
   const atual = estadoAtualizacao.atual;
-  const puladas = atual && Array.isArray(dados.anteriores) ? dados.anteriores.filter((v) => v && v.versao &&
-    compararVersoes(v.versao, atual) > 0 && compararVersoes(v.versao, versao) < 0).slice(0, 6) : [];
-  const grupos = [{versao, novidades: textos(dados.novidades)}]
-      .concat(puladas.map((v) => ({versao: String(v.versao), novidades: textos(v.novidades)})))
-      .filter((g, i) => i === 0 || g.novidades.length);
+  const anteriores = Array.isArray(dados.anteriores) ? dados.anteriores.filter((v) => v && v.versao &&
+    compararVersoes(v.versao, versao) < 0) : [];
+  const tipoDe = (v) => (!atual ? 'antes' : compararVersoes(v, atual) > 0 ? 'pulada' :
+    compararVersoes(v, atual) === 0 ? 'sua' : 'antes');
+  const grupos = [{versao, tipo: 'nova', novidades: textos(dados.novidades)}]
+      .concat(anteriores.map((v) => ({versao: String(v.versao), tipo: tipoDe(String(v.versao)),
+        novidades: textos(v.novidades)})))
+      .filter((g, i) => i === 0 || g.novidades.length)
+      .slice(0, VERSOES_NO_HISTORICO);
+  const puladas = anteriores.filter((v) => tipoDe(String(v.versao)) === 'pulada');
   estadoAtualizacao.info = {
     versao,
-    grupos: grupos.length === 1 && !grupos[0].novidades.length ? [] : grupos,
+    grupos,
     necessaria: dados.necessaria === true || puladas.some((v) => v.necessaria === true),
   };
   desenharAvisoVersao();
