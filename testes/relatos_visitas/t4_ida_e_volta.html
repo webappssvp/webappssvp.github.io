@@ -453,16 +453,24 @@ async function transcreverTrechos() {
       visita.situacao = 'Todos os trechos já foram transcritos. Revise o relato e os combinados.';
       return;
     }
-    for (let i = 0; i < faltam.length; i++) {
-      const t = faltam[i];
-      visita.situacao = 'Preparando o trecho ' + (i + 1) + ' de ' + faltam.length + '…';
-      desenhar();
-      const wavs = await pedacosWav(t);
+    // Todos os pedaços preparados antes: assim se sabe qual é o último, que traz o relato, os combinados e o resumo
+    // numa chamada só (0.13.0).
+    visita.situacao = 'Preparando o áudio…';
+    desenhar();
+    const preparados = [];
+    for (const t of faltam) { preparados.push({t, wavs: await pedacosWav(t)}); }
+    const total = preparados.reduce((s, p) => s + p.wavs.length, 0);
+    let feitos = 0;
+    let completo = null; // a resposta do último pedaço, com o relato, os combinados e o resumo
+    for (let i = 0; i < preparados.length; i++) {
+      const {t, wavs} = preparados[i];
       const doTrecho = [];
       for (let j = 0; j < wavs.length; j++) {
         parte++;
-        visita.situacao = 'Transcrevendo o trecho ' + (i + 1) + ' de ' + faltam.length +
-          (wavs.length > 1 ? ' (parte ' + (j + 1) + ' de ' + wavs.length + ')' : '') + '…';
+        feitos++;
+        const ultimo = feitos === total;
+        visita.situacao = 'Transcrevendo o trecho ' + (i + 1) + ' de ' + preparados.length +
+          (wavs.length > 1 ? ' (parte ' + (j + 1) + ' de ' + wavs.length + ')' : '') + (ultimo ? ' e fazendo o resumo' : '') + '…';
         desenhar();
         // Os segundos de espera aparecem na mensagem (sem redesenhar a tela, que pararia o áudio tocando).
         const base = visita.situacao;
@@ -473,24 +481,41 @@ async function transcreverTrechos() {
         }, 1000);
         const tamanhoKb = Math.round(wavs[j].length / 1024);
         let r;
+        const pedido = {token: conta.sessao.token, id_conferencia: conta.sessao.id_conferencia, id_visita: visita.id,
+          parte: (visita.partes = (visita.partes || 0) + 1), audio_base64: emBase64(wavs[j])};
+        if (ultimo) {
+          // O texto já transcrito vai junto: o Gemini monta o relato inteiro, separa os combinados e faz o resumo.
+          Object.assign(pedido, {ultimo: true, anteriores: textos.relato.concat(doTrecho).join('\n\n'),
+            combinados_marcados: textos.combinados.join(' ')});
+        }
         try {
-          r = await chamarCC('transcrever', {token: conta.sessao.token, id_conferencia: conta.sessao.id_conferencia,
-            id_visita: visita.id, parte: (visita.partes = (visita.partes || 0) + 1), audio_base64: emBase64(wavs[j])},
-          ESPERA_TRANSCRICAO_MS);
+          r = await chamarCC('transcrever', pedido, ESPERA_TRANSCRICAO_MS);
         } finally {
           clearInterval(relogio);
         }
         visita.tempos = (visita.tempos || []).concat(Math.round((Date.now() - desde) / 1000) + ' s para ' + tamanhoKb + ' KB');
         if (r.texto) { doTrecho.push(r.texto); }
+        if (r.aviso) { visita.avisos = (visita.avisos || []).concat(r.aviso); }
+        if (ultimo && r.relato !== undefined) { completo = r; }
       }
       // O trecho inteiro saiu: entra no texto e não é mandado de novo numa nova tentativa.
       textos[t.parte === 'combinados' ? 'combinados' : 'relato'].push(...doTrecho);
       t.transcrito = true;
     }
-    preencher();
-    visita.situacao = 'Transcrito em ' + Math.round((Date.now() - inicio) / 1000) + ' s (' + (visita.tempos || []).join(', ') +
-      '). Revise o relato e os combinados antes de salvar a visita.';
+    if (completo) {
+      // O Gemini devolveu o relato sem os combinados, os combinados e o resumo: entram nos campos (junto do que já havia).
+      $('vis_relato').value = [$('vis_relato').value.trim(), completo.relato].filter(Boolean).join('\n\n');
+      $('vis_combinados').value = [$('vis_combinados').value.trim(), completo.combinados].filter(Boolean).join(' ');
+      if (completo.resumo) { $('vis_resumo').value = completo.resumo; }
+    } else {
+      preencher(); // resposta sem o formato: o corte pela palavra "combinamos", como antes
+    }
+    visita.situacao = 'Transcrito' + (completo && completo.resumo ? ' e resumido' : '') + ' em ' +
+      Math.round((Date.now() - inicio) / 1000) + ' s (' + (visita.tempos || []).join(', ') + '). ' +
+      ((visita.avisos || []).length ? visita.avisos.join(' ') + ' ' : '') +
+      'Revise o relato, os combinados e o resumo antes de salvar a visita.';
     visita.tempos = [];
+    visita.avisos = [];
   } catch (erro) {
     preencher();
     visita.limite = /^LIMITE_/.test(erro.codigo || '');
@@ -647,7 +672,7 @@ function cartaoRelato() {
       <textarea id="vis_resumo" class="form-input form-textarea" rows="2" maxlength="400"
         placeholder="Duas frases: como a família está e o que lembrar. É o que o celular lê na próxima ida.">${esc(visita.resumo || '')}</textarea></div>
     <button type="button" class="btn-secundario bolso-botao" data-acao="resumir" ${visita.resumindo ? 'disabled' : ''}>${
-  visita.resumindo ? '⏳ Resumindo…' : '✨ Gerar resumo'}</button>
+  visita.resumindo ? '⏳ Resumindo…' : visita.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>
   </section>`;
 }
 
