@@ -91,13 +91,16 @@
     #bolso.confirmando #btnSairBolso { display: none; }
     #bolsoConfirmar p { margin: 0 0 4px; text-align: center; color: #9ca3af; font-weight: 700; }
 
-    /* T4: título do card de deslocamento com o botão do Modo Bolso e o "?" */
-    .deslocamento-topo { display: flex; align-items: center; gap: 0.5rem; }
-    .deslocamento-topo .detalhe-titulo { flex: 1 1 auto; margin: 0; }
-    .btn-bolso { min-height: 44px; padding: 0 0.9rem; border: 0; border-radius: 0.75rem; background: var(--ssvp-blue);
-      color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-    .deslocamento-topo .pergunta-ajuda { flex: 0 0 44px; height: 44px; }
-    .explica-bolso { margin-top: 0.7rem; }
+    /* T4: a faixa fixa do alto tem o próximo passo, o Modo Bolso e o "?" (29/11/2026) */
+    .faixa-linha { display: flex; align-items: stretch; gap: 0.45rem; }
+    .faixa-linha .btn-toque { flex: 1 1 auto; min-width: 0; }
+    .faixa-linha .btn-bolso { flex: 0 0 auto; padding: 0 0.8rem; border: 0; border-radius: 0.75rem; background: var(--ssvp-blue);
+      color: #fff; font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+    .faixa-linha .pergunta-ajuda { flex: 0 0 2.75rem; }
+    .faixa-explica { margin: 0.5rem 0 0; max-height: 55vh; max-height: 55dvh; overflow-y: auto; padding: 0.7rem 0.8rem;
+      background: var(--md-surface-3); border: 1px solid var(--md-border-strong); border-radius: 0.8rem; }
+    .faixa-explica.pergunta-explica { margin-top: 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--md-border-strong); }
+    .faixa-explica .btn-link-texto { margin-top: 0.3rem; }
 
     /* T4: o tocador do resumo da família (Antes de bater na porta) */
     .tocador { margin-top: 0.4rem; border: 1px solid var(--md-border-soft); border-radius: 0.8rem; overflow: hidden; }
@@ -537,10 +540,17 @@ async function resumirRelato() {
 // ---------------------------------------------------------------------------
 function desenharBarra() {
   const n = visita.toques.filter(Boolean).length;
-  // A faixa fixa: o próximo toque, com a hora do anterior. Some quando o deslocamento termina.
-  $('faixaDeslocamento').innerHTML = n === 4 ? '' :
-    `<button type="button" class="btn-toque" data-acao="toque">${esc(TOQUES[n])}${n ?
-      `<small>${esc(TOQUES[n - 1])} às ${esc(hora(visita.toques[n - 1]))}</small>` : ''}</button>`;
+  // A faixa fixa: o próximo toque (com a hora do anterior), o Modo Bolso e o "?". Some quando o deslocamento termina.
+  $('faixaDeslocamento').innerHTML = n === 4 ? '' : `
+    <div class="faixa-linha">
+      <button type="button" class="btn-toque" data-acao="toque">${esc(TOQUES[n])}${n ?
+    `<small>${esc(TOQUES[n - 1])} às ${esc(hora(visita.toques[n - 1]))}</small>` : ''}</button>
+      <button type="button" class="btn-bolso" data-acao="bolso">Modo Bolso</button>
+      <button type="button" class="pergunta-ajuda" data-acao="explica-bolso" aria-expanded="${Boolean(visita.explicaAberta)}"
+        aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
+    </div>
+    ${visita.explicaAberta ? `<div class="pergunta-explica visivel faixa-explica" id="explicaBolso">${EXPLICA_BOLSO}
+      <button type="button" class="btn-link-texto" data-acao="explica-bolso">Fechar</button></div>` : ''}`;
   $('barraTela').innerHTML = `
     <button type="button" class="barra-tela-botao barra-tela-voltar" aria-label="Voltar"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/></svg></button>
     <div class="barra-tela-textos"><h1 class="barra-tela-titulo">Visita · Família 01</h1></div>
@@ -554,7 +564,7 @@ const EXPLICA_BOLSO = `
     o resumo da família e registra a chegada; na volta, grava o relato da visita, sem tirar o celular do bolso.</p>
   <h3>Como usar</h3>
   <ol>
-    <li>Ainda em casa, ponha o fone e toque em <strong>🎒 Modo Bolso</strong>. O início fica registrado.</li>
+    <li>Ainda em casa, ponha o fone e toque em <strong>Modo Bolso</strong>, no alto da tela. O início fica registrado.</li>
     <li>No caminho, o celular lê o resumo da família e das últimas visitas. No fone: 1 toque pausa, 2 toques vão para a
       próxima parte, 3 toques voltam para a anterior.</li>
     <li>Segure a <strong>faixa do alto da tela</strong> até sentir uma vibração curta e solte: na ida, registra a
@@ -571,13 +581,7 @@ const EXPLICA_BOLSO = `
 function cartaoToques() {
   const n = visita.toques.filter(Boolean).length;
   return `<section class="md-card detalhe-secao" id="cartaoDeslocamento">
-    <div class="deslocamento-topo">
-      <h2 class="detalhe-titulo">Deslocamento</h2>
-      ${n < 4 ? '<button type="button" class="btn-bolso" data-acao="bolso">🎒 Modo Bolso</button>' : ''}
-      <button type="button" class="pergunta-ajuda" data-acao="explica-bolso" aria-expanded="${Boolean(visita.explicaAberta)}"
-        aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
-    </div>
-    <div class="pergunta-explica explica-bolso${visita.explicaAberta ? ' visivel' : ''}" id="explicaBolso">${EXPLICA_BOLSO}</div>
+    <h2 class="detalhe-titulo">Deslocamento</h2>
     ${n === 4 ? '<button type="button" class="btn-toque completo" disabled>✓ Deslocamento completo</button>' : ''}
     <ol class="visita-horarios">${TOQUES.map((t, i) => `
       <li class="${visita.toques[i] ? 'feito' : ''}"><span>${esc(t)}</span> <strong>${visita.toques[i] ? esc(hora(visita.toques[i])) : '—'}</strong></li>`).join('')}
