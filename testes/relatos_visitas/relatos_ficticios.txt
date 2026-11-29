@@ -1,0 +1,48 @@
+RELATOS FICTÍCIOS PARA TESTAR A TRANSCRIÇÃO (T3 Visita com Modo Bolso)
+Tudo aqui é inventado: nomes, famílias e situações. Não use nada de famílias reais.
+
+COMO TESTAR O ENVIO AO MESMO TEMPO
+1. Em cada celular, abra o T3 e entre com uma conta de demonstração diferente
+   (por exemplo: presidente, vice e confrade da mesma conferência de teste).
+2. Toque nos passos do deslocamento até "Saída da casa da família" e responda "Sim" em "Iniciar o Modo Bolso?".
+3. Cada pessoa lê um relato diferente (Relato 1, 2 e 3), em voz normal, com o celular perto da boca ou no bolso.
+4. Saia do Modo Bolso em cada celular.
+5. Contem "um, dois, três" e toquem em "Transcrever agora" nos três celulares juntos.
+6. Anotem o tempo que cada um mostra no fim ("... s para ... KB").
+7. Enquanto os três esperam, use um quarto celular (ou o computador) no app normal:
+   abra Pessoas e atualize a lista. Ele deve continuar respondendo.
+8. Confiram se o relato e os combinados saíram separados nos campos.
+
+-----------------------------------------------------------------------
+RELATO 1 (cerca de 1 minuto)
+-----------------------------------------------------------------------
+Visitamos hoje a família Exemplo Um, na casa de número dez. Quem nos recebeu foi dona Teresa, que estava
+preparando o almoço. Ela contou que o neto Pedro começou a ir à escola de manhã e está gostando muito da
+professora. O marido, seu Antônio, continua procurando trabalho como pedreiro e fez dois bicos na semana
+passada. A geladeira estava quase vazia, e ela disse que o gás deve acabar até o fim do mês. Conversamos sobre
+o curso de costura da paróquia, e ela ficou animada em participar. No fim, rezamos juntos um Pai-Nosso e uma
+Ave-Maria.
+Combinamos: levar a cesta básica na sexta-feira, ver com o Conselho o vale-gás e trazer a ficha de inscrição do
+curso de costura na próxima visita.
+
+-----------------------------------------------------------------------
+RELATO 2 (cerca de 1 minuto)
+-----------------------------------------------------------------------
+Fomos à casa da família Exemplo Dois, no fim da tarde. A senhora Lúcia estava sozinha com as duas filhas
+pequenas, Ana e Clara. Ela contou que a filha mais nova teve febre durante a semana e já está melhor, depois de
+passar no posto de saúde. O aluguel está atrasado há um mês, e o dono da casa pediu para ela conversar com ele
+até o dia quinze. A senhora Lúcia está fazendo faxinas duas vezes por semana e quer arrumar mais clientes.
+Falamos da importância de não desanimar e lemos juntos um trecho do Evangelho do domingo.
+Combinamos: perguntar na paróquia se alguém precisa de faxineira, levar leite e fraldas na próxima visita e
+voltar na terça-feira que vem.
+
+-----------------------------------------------------------------------
+RELATO 3 (cerca de 1 minuto)
+-----------------------------------------------------------------------
+Visitamos o senhor Joaquim, da família Exemplo Três, que mora sozinho desde que a esposa faleceu. Ele estava
+sentado na porta, ouvindo rádio. Disse que tem dormido mal e que sente falta de conversar com alguém. Os
+remédios de pressão estão acabando, e ele não conseguiu marcar consulta no posto porque não sabe usar o
+aplicativo no celular. A casa estava arrumada, mas a lâmpada da cozinha queimou. Ficamos um bom tempo ouvindo
+as histórias dele sobre a época em que trabalhava na feira. No fim, ele pediu que rezássemos pela esposa.
+Combinamos: ajudar a marcar a consulta pelo aplicativo, trocar a lâmpada da cozinha e convidar o senhor Joaquim
+para o grupo de idosos da paróquia.
