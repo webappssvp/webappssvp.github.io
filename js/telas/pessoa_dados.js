@@ -11,6 +11,7 @@
 
 import * as db from '../core/db.js';
 import * as cofre from '../core/cofre.js';
+import {listarVarias} from '../core/listar_varias.js';
 import {podeSincronizar} from '../core/preferencias.js';
 import {chamarComSessao, sessaoAtual} from '../componentes/barra_conexao.js';
 import {avisar} from '../casca.js';
@@ -195,7 +196,7 @@ async function sincronizar(cf, chamar, contatos) {
   // Sem "apenas_ativas": uma desativação também é mudança. Nada é decifrado se nada mudou.
   const abas = ['pessoas', 'pessoas_papeis', 'pessoas_cargos', 'pessoas_enderecos', 'familias_pessoas',
     'familias_enderecos', 'familias', 'visitas'];
-  const respostas = await Promise.all(abas.map((aba) => chamar('listar', {aba, desde})));
+  const respostas = await listarVarias(chamar, abas.map((aba) => ({aba, desde})));
   const afetadas = new Set();
   respostas.slice(0, 5).forEach((r) => r.registros.forEach((x) => afetadas.add(String(x.id_pessoa))));
   const familias = new Set(respostas[5].registros.map((x) => String(x.id_familia).toUpperCase()));
@@ -351,7 +352,9 @@ export function baixarTudo(cf, chamar, contatos) {
   if (!baixando[cf]) {
     baixando[cf] = baixar(cf, chamar, contatos).finally(() => {
       delete baixando[cf];
+      avisarMudou();
     });
+    avisarMudou(); // a tela mostra "guardando para usar sem internet" também quando começa sozinho
   }
   return baixando[cf];
 }
@@ -361,18 +364,18 @@ async function baixar(cf, chamar, contatos) {
   if (!cofre.aberto(cf)) {
     throw new Error('Digite a senha para guardar os dados no celular.');
   }
-  const listar = (aba, decifrar = []) => chamar('listar', {aba, filtros: {apenas_ativas: true}, decifrar});
-  const respostas = await Promise.all([
+  const listar = (aba, decifrar = []) => ({aba, filtros: {apenas_ativas: true}, decifrar});
+  const respostas = await listarVarias(chamar, [
     listar('pessoas', contatos ? CIFRADOS_PESSOA : []),
     listar('pessoas_papeis'),
     listar('pessoas_cargos'),
     listar('pessoas_enderecos', camposDecifrados(contatos, false)),
     listar('familias_pessoas', contatos ? ['detalhes_vinculo'] : []),
     listar('familias_enderecos', camposDecifrados(contatos, true)),
-    chamar('listar', {aba: 'familias'}), // com as encerradas (a tela Famílias tem o filtro "Encerradas")
+    {aba: 'familias'}, // com as encerradas (a tela Famílias tem o filtro "Encerradas")
     // Visitas dos últimos 2 meses: relato e combinados decifrados só para quem tem CONTATOS_VER.
-    chamar('listar', {aba: 'visitas', filtros: {apenas_ativas: true, data_visita_desde: desdeVisitas()},
-      decifrar: contatos ? CIFRADOS_VISITA : []}),
+    {aba: 'visitas', filtros: {apenas_ativas: true, data_visita_desde: desdeVisitas()},
+      decifrar: contatos ? CIFRADOS_VISITA : []},
     listar('visitas_participantes'),
     listar('visitas_auxilios'),
   ]);

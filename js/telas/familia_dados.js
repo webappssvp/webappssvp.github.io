@@ -8,6 +8,7 @@
 
 import * as db from '../core/db.js';
 import * as cofre from '../core/cofre.js';
+import {listarVarias} from '../core/listar_varias.js';
 
 /**
  * "mudou": {detail: {conferencia}} a lista de famílias foi atualizada; "pessoas": a lista de pessoas foi atualizada.
@@ -128,13 +129,15 @@ export function aplicarLinhas(porId, linhas) {
  * @param {string} cf
  * @param {function(string, !Object): !Promise<!Object>} chamar
  * @param {boolean} completo
+ * @param {(function(!Array<!Object>): !Promise<!Array<!Object>>)=} trazer Busca as listas junto com as de outra tela
+ *     (pedirJunto, em js/core/listar_varias.js).
  * @return {!Promise<{familias: !Array<!Object>, mudou: boolean}>}
  */
-export function atualizarLista(cf, chamar, completo) {
+export function atualizarLista(cf, chamar, completo, trazer) {
   if (buscando[cf] && !completo) {
     return buscando[cf];
   }
-  const busca = baixarLista(cf, chamar, completo).finally(() => {
+  const busca = baixarLista(cf, trazer || ((pedidos) => listarVarias(chamar, pedidos)), completo).finally(() => {
     if (buscando[cf] === busca) {
       delete buscando[cf];
     }
@@ -145,19 +148,18 @@ export function atualizarLista(cf, chamar, completo) {
 
 /**
  * @param {string} cf
- * @param {function(string, !Object): !Promise<!Object>} chamar
+ * @param {function(!Array<!Object>): !Promise<!Array<!Object>>} trazer
  * @param {boolean} completo
  * @return {!Promise<{familias: !Array<!Object>, mudou: boolean}>}
  */
-async function baixarLista(cf, chamar, completo) {
+async function baixarLista(cf, trazer, completo) {
   // Sem nenhuma família guardada no celular, baixa tudo (19/11/2026; como na lista de pessoas): a marca "desde"
   // pode ter sobrado de uma lista apagada.
   const guardadas = completo ? [] : await db.listar(db.STORES.FAMILIAS, cf);
   const desde = completo || !guardadas.length ? null : await db.lerConfig(chaveDesdeFamilias(cf));
   // Famílias encerradas também vêm (filtro "Encerradas"); vínculos e endereços, só os ativos.
-  const pedir = (aba, soAtivas) => chamar('listar', desde ? {aba, desde} :
-    {aba, filtros: soAtivas ? {apenas_ativas: true} : {}});
-  const respostas = await Promise.all([pedir('familias', false), pedir('familias_pessoas', true),
+  const pedir = (aba, soAtivas) => (desde ? {aba, desde} : {aba, filtros: soAtivas ? {apenas_ativas: true} : {}});
+  const respostas = await trazer([pedir('familias', false), pedir('familias_pessoas', true),
     pedir('familias_enderecos', true), pedir('visitas', true)]);
   const [familias, moradores, enderecos, visitas] = respostas.map((r) => r.registros);
   const linhas = {familias, moradores, enderecos, visitas};

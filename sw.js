@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.31.1';
+const VERSAO = 'ssvp-casca-v0.31.2';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,18 +17,22 @@ const VERSAO = 'ssvp-casca-v0.31.1';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Excluir a visita em andamento agora é um botão vermelho, abaixo do Continuar, em Visitas e na família. O app pergunta antes de excluir."
+  "Ao entrar e ao abrir o app, os dados são buscados com menos pedidos ao servidor.",
+  "Na tela Pessoas, a espera aparece num lugar só: primeiro a lista, depois os dados para usar sem internet."
 ];
 const NECESSARIA = false;
 
 /**
  * Versões anteriores, a mais nova primeiro (28/11/2026): quem pulou versões vê o que mudou em cada uma, e a
  * atualização é necessária se alguma delas era. Ao publicar, a versão de agora (VERSAO, NOVIDADES e NECESSARIA) entra
- * no topo desta lista. No máximo 10 versões: passou disso, sai a mais antiga (a lista fica abaixo de 3 KB). Versões
+ * no topo desta lista. No máximo 10 versões: passou disso, sai a mais antiga que não seja necessária. Versões
  * sem nada que o vicentino perceba ficam de fora. JSON: o app também lê este trecho, e o "];" do fim fica sozinho na
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.31.1", "necessaria": false, "novidades": [
+    "Excluir a visita em andamento agora é um botão vermelho, abaixo do Continuar, em Visitas e na família. O app pergunta antes de excluir."
+  ]},
   {"versao": "0.31.0", "necessaria": false, "novidades": [
     "Modo Bolso: o celular fica guardado do começo ao fim da visita. Segurando a faixa do alto da tela, você registra a chegada e a saída e grava o relato na volta. Na casa da família, ele não fala nem grava.",
     "Na ida, o celular lê no fone o resumo da família e das últimas visitas, com os botões do fone para pausar, avançar e voltar.",
@@ -60,9 +64,6 @@ const ANTERIORES = [
   {"versao": "0.29.1", "necessaria": false, "novidades": [
     "Se você pulou alguma atualização, o aviso de versão nova mostra o que mudou em todas elas, não só na última."
   ]},
-  {"versao": "0.29.0", "necessaria": false, "novidades": [
-    "Nova tela Consolidação, no Menu, para a Diretoria da conferência e para quem tem cargo num conselho: os números do mês, com o que precisa de atenção primeiro."
-  ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -93,6 +94,7 @@ const ARQUIVOS = [
   './js/core/cargos.js',
   './js/core/aniversarios.js',
   './js/core/audios.js',
+  './js/core/listar_varias.js',
   './js/componentes/modo_bolso.js',
   './js/componentes/resumo_falado.js',
   './js/componentes/transcricao.js',

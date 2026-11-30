@@ -23,6 +23,7 @@ import {textoDoEstado} from '../componentes/icone_sync.js';
 import {botaoDoItem, guardadosDaLista} from '../componentes/folha_item.js';
 import {acaoSincronizar} from '../componentes/painel_sync.js';
 import * as db from '../core/db.js';
+import {pedirJunto} from '../core/listar_varias.js';
 import * as aniversarios from '../core/aniversarios.js';
 import {vibrar} from '../core/preferencias.js';
 import * as sync from '../core/sync.js';
@@ -145,6 +146,7 @@ async function lerGuardados() {
 // Começou ou terminou de guardar os dados para usar sem internet.
 eventosDados.addEventListener('mudou', () => {
   desenharOffline();
+  desenharLista(); // a mensagem única: buscando, depois guardando
   lerGuardados();
 });
 eventosDados.addEventListener('guardados', () => lerGuardados());
@@ -280,6 +282,7 @@ async function atualizar(opcoes = {}) {
   estado.carregando = true;
   estado.erro = '';
   desenharLista();
+  desenharOffline();
   try {
     // Visitante e benfeitor (21/11/2026): o que este celular guardou antes do resumo é trocado uma vez, com internet.
     const trocarPeloResumo = !estado.veMoradores && navigator.onLine && !(await db.lerConfig(chaveResumoMoradores(id)));
@@ -291,8 +294,12 @@ async function atualizar(opcoes = {}) {
     const guardadas = opcoes.completo ? [] : await db.listar(db.STORES.PESSOAS, id);
     const desde = opcoes.completo || !guardadas.length ? null : await db.lerConfig(chaveDesdeLista(id));
     // Só o que mudou vem sem "apenas_ativas": uma desativação também é mudança.
-    const listar = (aba) => chamarComSessao('listar', desde ? {aba, desde} : {aba, filtros: {apenas_ativas: true}});
-    const respostas = await Promise.all([listar('pessoas'), listar('pessoas_papeis'), listar('pessoas_cargos')]);
+    const listar = (aba) => (desde ? {aba, desde} : {aba, filtros: {apenas_ativas: true}});
+    // Pessoas e famílias num pedido só (30/11/2026). Se a das famílias falhar, fica a guardada.
+    const trazer = pedirJunto(chamarComSessao, 2);
+    const familias = navigator.onLine ? atualizarLista(id, (acao, dados) => chamarComSessao(acao, dados),
+        Boolean(opcoes.completo), trazer).then(() => true, () => false) : Promise.resolve(false);
+    const respostas = await trazer([listar('pessoas'), listar('pessoas_papeis'), listar('pessoas_cargos')]);
     if (estado.conferencia !== id) {
       return;
     }
@@ -319,10 +326,9 @@ async function atualizar(opcoes = {}) {
     if (mudou || opcoes.completo) {
       aniversarios.atualizar(id, chamarComSessao, true);
     }
-    if (navigator.onLine) {
-      // Quem é responsável vem da lista de famílias; se falhar, fica a guardada.
-      atualizarLista(id, (acao, dados) => chamarComSessao(acao, dados), Boolean(opcoes.completo)).then(() =>
-        (trocarPeloResumo ? db.salvarConfig(chaveResumoMoradores(id), new Date().toISOString()) : 0)).catch(() => 0);
+    if (trocarPeloResumo) {
+      familias.then((deu) => (deu ? db.salvarConfig(chaveResumoMoradores(id), new Date().toISOString()) : 0))
+          .catch(() => 0);
     }
     atualizarGuardados(Boolean(opcoes.completo) && cofre.aberto(id)); // a cópia para usar sem internet também
   } catch (erro) {
@@ -331,6 +337,7 @@ async function atualizar(opcoes = {}) {
     estado.carregando = false;
     if (estado.conferencia === id) {
       desenharLista();
+      desenharOffline();
       if (!estado.erro) {
         buscarAcessos(true);
       }
@@ -628,7 +635,7 @@ function desenharLista() {
   const lista = visiveis();
   area.querySelector('#situacaoPessoas').innerHTML = situacao(lista.length);
   area.querySelector('#situacaoPessoas').className = 'pessoas-situacao' + (estado.erro ? ' com-erro' : '');
-  barraOcupada(estado.carregando);
+  barraOcupada(estado.carregando || estaBaixando(estado.conferencia));
   const estados = sync.estadosPorPessoa(estado.fila, estado.conferencia);
   const ligadas = ligacoes();
   const motivos = {};
@@ -658,9 +665,11 @@ async function desenharOffline() {
   }
   let texto;
   let botao = '';
-  if (estaBaixando(cf)) {
-    texto = esc('Guardando os dados para usar sem internet') + CARD_BAIXANDO;
-  } else if (baixados) {
+  if (estado.carregando || estaBaixando(cf)) {
+    caixa.innerHTML = ''; // a espera aparece num lugar só: a linha da situação (30/11/2026)
+    return;
+  }
+  if (baixados) {
     const d = new Date(baixados);
     const hoje = new Date().toDateString() === d.toDateString();
     texto = esc('Para usar sem internet: dados de ' + (hoje ? 'hoje' : d.toLocaleDateString('pt-BR')) + ' às ' +
@@ -735,7 +744,10 @@ async function enviarSenhaOffline(e) {
 function avisarAqui(texto) {
   const caixa = areaAtual && areaAtual.querySelector('#offlinePessoas');
   if (caixa) {
-    caixa.querySelector('.pessoas-offline-linha').textContent = texto;
+    const linha = caixa.querySelector('.pessoas-offline-linha');
+    if (linha) {
+      linha.textContent = texto;
+    }
   }
 }
 
@@ -747,8 +759,11 @@ function situacao(n) {
     }
     return estado.carregando ? 'Buscando as pessoas da conferência' + CARD_BAIXANDO : '';
   }
+  // Uma espera só, do começo ao fim: primeiro a lista, depois os dados para usar sem internet (30/11/2026).
+  const espera = estado.carregando ? esc(' · atualizando') + CARD_BAIXANDO : estaBaixando(estado.conferencia) ?
+    esc(' · guardando para usar sem internet') + CARD_BAIXANDO : '';
   if (!estado.lista.atualizado_em) {
-    return esc(n === 1 ? '1 pessoa' : n + ' pessoas') + (estado.carregando ? esc(' · atualizando') + CARD_BAIXANDO : '');
+    return esc(n === 1 ? '1 pessoa' : n + ' pessoas') + espera;
   }
   const quando = new Date(estado.lista.atualizado_em);
   const hoje = new Date().toDateString() === quando.toDateString();
@@ -763,7 +778,7 @@ function situacao(n) {
   if (estado.erro) {
     return esc(contagem + ' · lista guardada no celular, de ' + data + '. ' + estado.erro);
   }
-  return esc(contagem + ' · atualizada ' + data) + (estado.carregando ? esc(' · atualizando') + CARD_BAIXANDO : '');
+  return esc(contagem + (espera ? '' : ' · atualizada ' + data)) + espera;
 }
 
 /** @param {string} nome @return {string} Até duas iniciais. */
