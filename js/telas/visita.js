@@ -25,7 +25,7 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {lerEmVozAlta} from '../core/voz.js';
 import {vibrar} from '../core/preferencias.js';
-import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, dia, guardarFamilia,
+import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, desdeVisitas, dia, guardarFamilia,
   lerFamiliaGuardada} from './familia_dados.js';
 import * as completar from './visita_completar.js';
 import * as audios from '../core/audios.js';
@@ -50,8 +50,8 @@ const EXPLICA_BOLSO = `
   <h3>Como usar</h3>
   <ol>
     <li>Ainda em casa, ponha o fone e toque em <strong>Modo Bolso</strong>. O início fica registrado.</li>
-    <li>No caminho, o celular lê o resumo da família e das últimas visitas. No fone: 1 toque pausa, 2 toques vão para a
-      próxima parte, 3 toques voltam para a anterior.</li>
+    <li>No caminho, o celular lê o resumo da família e, de cada visita, os combinados e o resumo. No fone: 1 toque pausa
+      ou continua, 2 toques vão para a próxima parte, 3 toques voltam para a anterior. Ele fala cada comando.</li>
     <li>Segure a <strong>faixa do alto da tela</strong> até sentir uma vibração curta e solte: na ida, registra a
       <strong>chegada</strong>; na casa da família, registra a <strong>saída</strong>. Dá para fazer por cima do tecido.</li>
     <li>Da chegada à saída, o celular <strong>não fala e não grava</strong>.</li>
@@ -61,7 +61,8 @@ const EXPLICA_BOLSO = `
     <li>Na volta, fale tudo seguido: como foi a visita e o que ficou combinado. Segurar a faixa pausa e continua.</li>
     <li>Em casa, tire o celular do bolso e toque em <strong>Sair do Modo Bolso</strong>: dá para registrar o término.</li>
   </ol>
-  <p>Sem fone, o resumo sai pelo alto-falante e outras pessoas ouvem: use o fone na rua. O áudio fica no celular,
+  <p><strong>Dirigindo:</strong> ouça o resumo antes de sair e não toque no celular nem no fone com o carro andando.</p>
+  <p>Sem fone, o Modo Bolso não lê o resumo, para outras pessoas não ouvirem. O áudio fica no celular,
     protegido pela sua senha. Ouça os trechos no cartão Relato e escreva (ou dite) o relato antes de salvar.</p>`;
 /** Colunas de visitas_participantes de cada toque. */
 const COLUNAS_TOQUES = ['hora_saida_ida', 'hora_chegada_familia', 'hora_saida_familia', 'hora_chegada_volta'];
@@ -196,7 +197,7 @@ export function renderizar(area, sessao, id) {
     estado.explicaAberta = false;
   }
   Object.assign(estado, {cf: sessao.id_conferencia, id, sessao, d: null, rascunho: null, erro: '', carregando: true,
-    salvando: false, escolhaAudio: false});
+    salvando: false, escolhaAudio: false, perguntaFone: false});
   carregar();
   return textoParaOuvir;
 }
@@ -240,6 +241,8 @@ async function carregar() {
       estado.d = await buscarDetalheFamilia(id, (acao, dados) => chamarComSessao(acao, dados), veRelato());
       guardarFamilia(cf, id, estado.d).catch(() => {});
     }
+    const naLista = (await db.listar(db.STORES.FAMILIAS, cf)).find((f) => String(f.id) === String(id));
+    estado.ultimaNaLista = naLista ? naLista.ultima_visita || '' : null; // null: a lista não está no celular
     estado.rascunho = await lerRascunho() || rascunhoNovo();
     estado.rascunho.trechos = estado.rascunho.trechos || [];
     estado.rascunho.id = estado.rascunho.id || 'V' + Date.now();
@@ -293,6 +296,9 @@ function meioDaUltimaVisita() {
   return eu ? eu.meio_transporte : '';
 }
 
+/** @param {string} t @return {string} Com ponto no fim (para a voz não emendar as frases). */
+const ponto = (t) => String(t).trim().replace(/[.!?…]?$/, (f) => f || '.');
+
 /** @param {string} id @return {string} */
 const nomeDe = (id) => (id === estado.sessao.perfil.id_pessoa ? estado.sessao.perfil.nome_exibicao :
   ((estado.membros.find((m) => m.id === id) || {}).nome || 'Vicentino'));
@@ -320,6 +326,20 @@ const diaLongo = (data) => new Date(data + 'T12:00').toLocaleDateString('pt-BR',
  * combinados. Sem CONTATOS_VER (visitante, benfeitor): só o nome, a situação e a data da última visita.
  * @return {!Array<{titulo: string, texto: string}>}
  */
+/**
+ * O que dizer quando não há visita guardada no celular (só ficam as dos últimos 2 meses; 30/11/2026: antes dizia
+ * "primeira visita" a quem foi visitado há mais tempo).
+ * @return {string}
+ */
+function semVisitaGuardada() {
+  if (!estado.ultimaNaLista) {
+    return estado.ultimaNaLista === '' ? 'Primeira visita registrada no app para esta família.' :
+      'Nenhuma visita nos últimos 2 meses.';
+  }
+  return estado.ultimaNaLista < desdeVisitas() ? 'Última visita há mais de 2 meses.' :
+    'Última visita em ' + diaLongo(estado.ultimaNaLista) + '.';
+}
+
 function montarPartes() {
   const d = estado.d;
   if (!d) {
@@ -332,7 +352,7 @@ function montarPartes() {
   const visitas = (d.visitas || []).filter((v) => v.situacao === 'REA');
   if (!veRelato()) {
     return [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') + '. ' +
-      (visitas[0] ? 'Última visita em ' + diaLongo(visitas[0].data) + '.' : 'Primeira visita registrada no app.')}];
+      (visitas[0] ? 'Última visita em ' + diaLongo(visitas[0].data) + '.' : semVisitaGuardada())}];
   }
   const moradores = (d.moradores || []).slice().sort((a, b) => (a.id_vinculo === 'TIT' ? -1 : 0) - (b.id_vinculo === 'TIT' ? -1 : 0))
       .map((m) => {
@@ -342,13 +362,13 @@ function montarPartes() {
       }).filter(Boolean);
   const partes = [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') +
     '. ' + (moradores.length ? 'Moram na casa: ' + moradores.join('; ') + '.' : '') +
-    (visitas.length ? '' : ' Primeira visita registrada no app para esta família.')}];
+    (visitas.length ? '' : ' ' + semVisitaGuardada())}];
   visitas.slice(0, 5).forEach((v, i) => {
     const quem = (v.participantes || []).map((p) => nomeDe(p.id_pessoa)).filter(Boolean).join(' e ');
     const titulo = (i === 0 ? 'Última visita' : 'Visita') + ', ' + diaLongo(v.data);
-    partes.push({titulo, texto: 'Em ' + diaLongo(v.data) + (quem ? ', com ' + quem : '') + '. ' +
-      (v.resumo || v.relato || 'Sem relato.') + ' ' + (v.combinados ? 'Combinamos: ' + v.combinados + '.' :
-      'Nada anotado como combinado.')});
+    // Os combinados primeiro; depois, só o resumo: o relato nunca é lido aqui (decisões de 30/11/2026).
+    partes.push({titulo, texto: (v.combinados ? 'Combinamos: ' + ponto(v.combinados) : 'Nada anotado como combinado.') +
+      (quem ? ' Com ' + quem + '.' : '') + ' ' + (v.resumo ? ponto(v.resumo) : 'Visita sem resumo.')});
   });
   return partes;
 }
@@ -385,6 +405,12 @@ function desenharFaixa() {
       <button type="button" class="btn-ajuda-redonda" data-faixa="explica" aria-expanded="${estado.explicaAberta}"
         aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
     </div>
+    ${estado.perguntaFone ? `<div class="faixa-explica" role="alertdialog" aria-labelledby="perguntaFone">
+      <h3 id="perguntaFone">Está com fone de ouvido?</h3>
+      <p>No caminho, o celular lê o resumo da família. Sem fone, outras pessoas ouviriam: ele não lê.</p>
+      <div class="detalhe-acoes"><button type="button" class="btn-submit" data-faixa="com-fone">Sim, com fone</button>
+        <button type="button" class="btn-secundario" data-faixa="sem-fone">Não, sem fone</button>
+        <button type="button" class="btn-link-texto" data-faixa="fone-cancelar">Cancelar</button></div></div>` : ''}
     ${estado.explicaAberta ? `<div class="faixa-explica" id="explicaBolso">${EXPLICA_BOLSO}
       <button type="button" class="btn-link-texto" data-faixa="explica">Fechar</button></div>` : ''}`;
   if (!faixa.dataset.ligada) {
@@ -398,12 +424,37 @@ function desenharFaixa() {
         estado.explicaAberta = !estado.explicaAberta;
         desenharFaixa();
       } else if (b.dataset.faixa === 'bolso') {
+        pedirBolso();
+      } else if (b.dataset.faixa === 'fone-cancelar') {
+        estado.perguntaFone = false;
+        desenharFaixa();
+      } else if (b.dataset.faixa === 'com-fone' || b.dataset.faixa === 'sem-fone') {
+        estado.perguntaFone = false;
+        estado.rascunho.fone = b.dataset.faixa === 'com-fone' ? 'SIM' : 'NÃO';
+        desenharFaixa();
         entrarNoBolso(false);
       } else {
         acao(areaAtual, 'toque');
       }
     });
   }
+}
+
+/** O botão Modo Bolso: na ida, pergunta uma vez por visita se está com fone (o navegador não sabe dizer). */
+function pedirBolso() {
+  const r = estado.rascunho;
+  if (veRelato() && !r.toques[1] && !r.fone) {
+    vibrar();
+    estado.perguntaFone = true;
+    estado.explicaAberta = false;
+    desenharFaixa();
+    const botao = document.querySelector('[data-faixa="com-fone"]');
+    if (botao) {
+      botao.focus();
+    }
+    return;
+  }
+  entrarNoBolso(false);
 }
 
 /** Abre o Modo Bolso nesta visita. @param {boolean} gravar Depois da saída, já começar a gravar (botão de gravar). */
@@ -416,7 +467,7 @@ function entrarNoBolso(gravar) {
   modoBolso.entrar({
     cf: estado.cf,
     idFamilia: estado.id,
-    lerResumo: veRelato(),
+    lerResumo: veRelato() && r.fone === 'SIM',
     gravarAoEntrar: gravar,
     passo: () => r.toques.findIndex((t) => !t),
     registrarPasso: async (i) => {
@@ -663,7 +714,7 @@ function formulario() {
       </div>
       <p class="detalhe-nota">${veRelato() ? 'A família e as últimas visitas, para chegar com tudo fresco na memória. No ' +
         'Modo Bolso, o celular lê no fone.' : (ultima ? 'Última visita em ' + esc(diaCurto(ultima.data)) + '.' :
-    'Primeira visita registrada no app para esta família.')}</p>
+    esc(semVisitaGuardada()))}</p>
       ${resumo.htmlTocador()}
       <p class="origens">${botaoRegraCurto('oracao_antes')}</p>
     </section>
@@ -772,6 +823,9 @@ function cartaoToques() {
       <ol class="visita-horarios">${TOQUES_CURTOS.map((t, i) => `
         <li class="${r.toques[i] ? 'feito' : ''}"><span>${esc(t)}</span> <strong>${r.toques[i] ? esc(hora(r.toques[i])) : '—'}</strong></li>`).join('')}
       </ol>
+      ${r.fone && !r.toques[1] ? `<p class="detalhe-nota">${r.fone === 'SIM' ? 'Com fone: o Modo Bolso lê o resumo na ida.' :
+    'Sem fone: o Modo Bolso não lê o resumo.'} <button type="button" class="btn-link-texto" data-visita="mudar-fone">
+        Mudar</button></p>` : ''}
       ${n ? '<button type="button" class="btn-link-texto" data-visita="desfazer-toque">Desfazer o último</button>' : ''}
       <fieldset class="form-conjunto"><legend class="form-label">Vou de</legend>
         <div class="visita-chips">${estado.meios.map((m) => `
@@ -997,6 +1051,11 @@ async function acao(area, qual) {
   if (qual === 'desfazer-toque') {
     const i = r.toques.findIndex((t) => !t);
     r.toques[(i < 0 ? 4 : i) - 1] = null;
+    mudar(area);
+    return;
+  }
+  if (qual === 'mudar-fone') {
+    r.fone = r.fone === 'SIM' ? 'NÃO' : 'SIM';
     mudar(area);
     return;
   }

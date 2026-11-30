@@ -23,7 +23,7 @@ import {avisar} from '../casca.js';
 
 const CONFIG = {pedacoMs: 5000, bits: 24000, toqueMinMs: 700, toqueMaxMs: 2500, resumoMs: 3000, resumoMaxMs: 8000,
   moverMaxPx: 28, lembreteMs: 30000, esperaGravarMs: 3000};
-const FALAS = ['gravando', 'pausado', 'parou', 'guardado'];
+const FALAS = ['gravando', 'pausado', 'parou', 'guardado', 'pausa', 'continua', 'proxima', 'anterior', 'inicio', 'fim'];
 const CHEGADA = 1;
 const SAIDA = 2;
 const TERMINO = 3;
@@ -97,7 +97,7 @@ function montar() {
     }, CONFIG.toqueMinMs);
     // Na ida, a segunda vibração: soltar agora lê o resumo de novo.
     t.aviso2 = setTimeout(() => {
-      if (S.toque === t && !t.ruim && S.estado === 'ida') {
+      if (S.toque === t && !t.ruim && S.estado === 'ida' && S.op.lerResumo) {
         vibrar([40, 60, 40]);
       }
     }, CONFIG.resumoMs);
@@ -121,7 +121,7 @@ function montar() {
     if (cancelado || t.ruim || S.estado === 'mudando') {
       return;
     }
-    if (S.estado === 'ida' && ms >= CONFIG.resumoMs && ms <= CONFIG.resumoMaxMs) {
+    if (S.estado === 'ida' && S.op.lerResumo && ms >= CONFIG.resumoMs && ms <= CONFIG.resumoMaxMs) {
       resumo.lerDesde(resumo.leitor.parte);
       return;
     }
@@ -164,7 +164,7 @@ function mostrarZona() {
     texto = 'Segure para pausar';
   } else if (S.estado === 'ida') {
     texto = 'Segure para registrar a chegada';
-    dica = 'segure um instante e solte · uns 3 segundos: ouvir o resumo de novo';
+    dica = 'segure um instante e solte' + (S.op.lerResumo ? ' · uns 3 segundos: ouvir o resumo de novo' : '');
   } else if (S.estado === 'visita') {
     texto = 'Segure para registrar a saída';
     dica = 'em silêncio · nada é gravado aqui';
@@ -197,10 +197,11 @@ async function prepararSom() {
   }));
 }
 
+/** @param {string} nome @return {!Promise<boolean>} false se a fala não está pronta. */
 async function falar(nome) {
   const som = S.sons[nome];
   if (!som || !S.ctx) {
-    return;
+    return false;
   }
   if (S.ctx.state !== 'running') {
     await Promise.race([S.ctx.resume(), esperar(500)]);
@@ -216,6 +217,7 @@ async function falar(nome) {
     };
     f.start();
   });
+  return true;
 }
 
 async function bipe(hz, ms, volume = 0.5) {
@@ -460,10 +462,13 @@ export async function entrar(op) {
     }).catch(() => {});
   }
   resumo.ligarSessaoDeMidia();
+  resumo.definirFalas(falar);
   // Na ida, o fone comanda a leitura. Na casa da família, nada. Na volta, 1 toque grava, pausa e continua; 2 e 3, nada.
   resumo.definirFone((qual) => {
     if (S.estado === 'ida') {
-      resumo.executar(qual);
+      if (S.op.lerResumo) {
+        resumo.executar(qual);
+      }
     } else if (qual !== 'alternar') {
       return;
     } else if (S.estado === 'gravando') {
@@ -512,6 +517,7 @@ async function sair(comTermino) {
   S.estado = 'mudando';
   clearInterval(S.lembrete);
   resumo.definirFone(null);
+  resumo.definirFalas(null);
   resumo.desligarSessaoDeMidia();
   await pararGravador();
   if (S.trecho) {
