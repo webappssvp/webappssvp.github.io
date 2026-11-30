@@ -247,8 +247,8 @@ function cartao(f, andamento) {
     estado: estado.estados[f.id] || sync.ESTADOS.CONFIRMADO, guardadoEm: estado.guardados[f.id] || ''})}</div>
       ${registra() ? `<a class="${andamento ? 'btn-submit' : 'btn-secundario'} btn-link visitas-registrar"
         href="#visita/${id}">${andamento ? '▶ Continuar a visita' : 'Registrar visita'}</a>` : ''}
-      ${registra() && andamento ? `<button type="button" class="btn-link-texto" data-excluir-andamento="${esc(f.id)}">
-        Excluir a visita em andamento</button>` : ''}
+      ${registra() && andamento ? `<button type="button" class="btn-submit btn-excluir-visita" data-excluir-andamento="${
+  esc(f.id)}">✕ Excluir a visita</button>` : ''}
     </li>`;
 }
 

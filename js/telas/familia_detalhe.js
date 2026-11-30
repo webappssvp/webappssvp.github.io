@@ -285,8 +285,8 @@ function cartaoVisitas(d, ultimaDaLista) {
       <h2 class="detalhe-titulo">Visitas</h2>
       ${registra ? `<a class="btn-submit btn-link btn-registrar-visita" href="#visita/${encodeURIComponent(estado.id)}">${
   estado.emAndamento ? '▶ Continuar a visita em andamento' : 'Registrar visita'}</a>` : ''}
-      ${registra && estado.emAndamento ? `<button type="button" class="btn-link-texto" data-acao-familia="excluir-andamento">
-        Excluir a visita em andamento</button>` : ''}
+      ${registra && estado.emAndamento ? `<button type="button" class="btn-submit btn-excluir-visita"
+        data-acao-familia="excluir-andamento">✕ Excluir a visita em andamento</button>` : ''}
       ${ultima && veContatos() ? `<button type="button" class="btn-secundario" data-acao-familia="ouvir-visita">
         🔊 Ouvir a última visita (${esc(quando(ultima.data))})</button>` : ''}
       ${visitas.length ? `<ul class="visita-lista">${visitas.slice(0, VISITAS_NO_CARTAO).map((v) => `

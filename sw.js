@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.31.0';
+const VERSAO = 'ssvp-casca-v0.31.1';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,11 +17,7 @@ const VERSAO = 'ssvp-casca-v0.31.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Modo Bolso: o celular fica guardado do começo ao fim da visita. Segurando a faixa do alto da tela, você registra a chegada e a saída e grava o relato na volta. Na casa da família, ele não fala nem grava.",
-  "Na ida, o celular lê no fone o resumo da família e das últimas visitas, com os botões do fone para pausar, avançar e voltar.",
-  "Transcrever agora: o áudio gravado vira relato, combinados e resumo, para você revisar antes de salvar. Por enquanto, só nas conferências de teste.",
-  "Os passos da visita agora são Início, Chegada, Saída e Término, numa faixa fixa no alto da tela. Dá para excluir uma visita em andamento.",
-  "Na tela Visitas: botão Opções (buscar e filtrar), e as visitadas nos últimos 7 dias aparecem antes das que precisam de visita. O botão Regra ficou menor."
+  "Excluir a visita em andamento agora é um botão vermelho, abaixo do Continuar, em Visitas e na família. O app pergunta antes de excluir."
 ];
 const NECESSARIA = false;
 
@@ -33,6 +29,13 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.31.0", "necessaria": false, "novidades": [
+    "Modo Bolso: o celular fica guardado do começo ao fim da visita. Segurando a faixa do alto da tela, você registra a chegada e a saída e grava o relato na volta. Na casa da família, ele não fala nem grava.",
+    "Na ida, o celular lê no fone o resumo da família e das últimas visitas, com os botões do fone para pausar, avançar e voltar.",
+    "Transcrever agora: o áudio gravado vira relato, combinados e resumo, para você revisar antes de salvar. Por enquanto, só nas conferências de teste.",
+    "Os passos da visita agora são Início, Chegada, Saída e Término, numa faixa fixa no alto da tela. Dá para excluir uma visita em andamento.",
+    "Na tela Visitas: botão Opções (buscar e filtrar), e as visitadas nos últimos 7 dias aparecem antes das que precisam de visita. O botão Regra ficou menor."
+  ]},
   {"versao": "0.30.4", "necessaria": false, "novidades": [
     "\"O que mudou\" mostra as últimas 10 versões, com a nova em destaque."
   ]},
@@ -62,9 +65,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
-  ]},
-  {"versao": "0.27.2", "necessaria": false, "novidades": [
-    "Ao ditar um e-mail, o app escreve tudo junto e em minúsculas, entende \"arroba\", \"ponto\", \"traço\", \"underline\" e \"mais\", e completa finais como \"@gmail.com\"."
   ]}
 ];
 

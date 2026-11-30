@@ -1589,6 +1589,10 @@ body.tema-claro .tela-visita input[type="date"], body.tema-claro .tela-visita in
 .visitas-grupo { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.25rem; }
 .visitas-item { display: flex; flex-direction: column; gap: 0.5rem; }
 .visitas-registrar { min-height: 3.25rem; }
+/* Excluir a visita em andamento (30/11/2026): igual ao Continuar, com fundo vermelho */
+.btn-excluir-visita { width: 100%; min-height: 3.25rem; background-color: var(--ssvp-red); }
+.btn-excluir-visita:active { background-color: #a8040e; }
+.btn-registrar-visita ~ .btn-excluir-visita { min-height: 3.5rem; margin-top: 0.75rem; font-size: 1.1rem; }
 .visita-relato-salvo { white-space: pre-line; }
 .visita-auxilio-salvo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .visita-auxilio-salvo.saindo > span { text-decoration: line-through; opacity: 0.7; }
