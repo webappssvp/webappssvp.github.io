@@ -5,6 +5,7 @@
  * - fila: o que foi gravado no celular e ainda não foi confirmado pelo servidor (js/core/sync.js).
  * - detalhes: os detalhes de cada pessoa para usar sem internet, cifrados com a senha (js/core/cofre.js).
  * - familias: a lista da tela Famílias, sem cifra; detalhes_familias: endereço e moradores, cifrados.
+ * - audios: os pedaços do relato gravado no Modo Bolso, cifrados com a senha (js/core/audios.js; 29/11/2026).
  * Decisões: mvp/telas/05_sincronizacao.md (uma store por tela; 14/11/2026).
  *
  * O nome é diferente do banco dos protótipos (webappssvp_db) de propósito: no localhost os dois
@@ -12,13 +13,14 @@
  */
 
 const NOME_BANCO = 'ssvp_app';
-const VERSAO_BANCO = 4;
+const VERSAO_BANCO = 5; // 5 (29/11/2026): a store "audios"
 const STORE_CONFIG = 'config';
 
 /** Stores com um registro por item, todas com o índice "conferencia". */
 export const STORES = {PESSOAS: 'pessoas', FILA: 'fila', DETALHES: 'detalhes', FAMILIAS: 'familias',
-  DETALHES_FAMILIAS: 'detalhes_familias'};
-const CHAVES = {pessoas: 'chave', fila: 'id_operacao', detalhes: 'chave', familias: 'chave', detalhes_familias: 'chave'};
+  DETALHES_FAMILIAS: 'detalhes_familias', AUDIOS: 'audios'};
+const CHAVES = {pessoas: 'chave', fila: 'id_operacao', detalhes: 'chave', familias: 'chave', detalhes_familias: 'chave',
+  audios: 'chave'};
 
 /** @type {?Promise<!IDBDatabase>} */
 let conexao = null;

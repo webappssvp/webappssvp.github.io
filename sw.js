@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.30.5';
+const VERSAO = 'ssvp-casca-v0.31.0';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,7 +17,11 @@ const VERSAO = 'ssvp-casca-v0.30.5';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Nenhuma mudança nas telas: esta versão serve para conferir a nova lista do \"O que mudou\"."
+  "Modo Bolso: o celular fica guardado do começo ao fim da visita. Segurando a faixa do alto da tela, você registra a chegada e a saída e grava o relato na volta. Na casa da família, ele não fala nem grava.",
+  "Na ida, o celular lê no fone o resumo da família e das últimas visitas, com os botões do fone para pausar, avançar e voltar.",
+  "Transcrever agora: o áudio gravado vira relato, combinados e resumo, para você revisar antes de salvar. Por enquanto, só nas conferências de teste.",
+  "Os passos da visita agora são Início, Chegada, Saída e Término, numa faixa fixa no alto da tela. Dá para excluir uma visita em andamento.",
+  "Na tela Visitas: botão Opções (buscar e filtrar), e as visitadas nos últimos 7 dias aparecem antes das que precisam de visita. O botão Regra ficou menor."
 ];
 const NECESSARIA = false;
 
@@ -88,6 +92,14 @@ const ARQUIVOS = [
   './js/core/numeros_falados.js',
   './js/core/cargos.js',
   './js/core/aniversarios.js',
+  './js/core/audios.js',
+  './js/componentes/modo_bolso.js',
+  './js/componentes/resumo_falado.js',
+  './js/componentes/transcricao.js',
+  './sons/falas/gravando.wav',
+  './sons/falas/pausado.wav',
+  './sons/falas/parou.wav',
+  './sons/falas/guardado.wav',
   './js/componentes/barra_conexao.js',
   './js/componentes/barra_tela.js',
   './js/componentes/carregando.js',

@@ -14,14 +14,14 @@ import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as cofre from '../core/cofre.js';
 import * as db from '../core/db.js';
 import * as aniversarios from '../core/aniversarios.js';
-import {botaoRegra} from '../componentes/de_onde_vem.js';
 import {NOME_DA_SITUACAO, buscarDetalheFamilia, dia, guardarFamilia, lerFamiliaGuardada} from './familia_dados.js';
 import {atualizarGuardados, desbloquear, eventosDados, haGuardados} from './pessoa_dados.js';
 import * as acoes from './familia_acoes.js';
 import * as sync from '../core/sync.js';
 import {vibrar} from '../core/preferencias.js';
 import {lerEmVozAlta} from '../core/voz.js';
-import {temRascunho, textoDaVisita} from './visita.js';
+import {excluirVisitaEmAndamento, temRascunho, textoDaVisita} from './visita.js';
+import {avisar} from '../casca.js';
 import {visitasComFila as visitasComFilaDe} from './visita_completar.js';
 import {montarBlocoMudanca} from '../componentes/bloco_mudanca.js';
 import {enderecoComMapa} from '../componentes/mapa.js';
@@ -186,7 +186,9 @@ function desenhar() {
   // Compartilhar (18/11/2026): só vendo os dados, e não numa família que ainda está só no celular.
   const vendo = d && !estado.bloqueado && estado.modo === 'ver' && !sync.ehProvisorio(estado.id);
   definirBarra({titulo: nome, voltar: '#familias', compartilhar: vendo && sessaoAtual ? {rota: '#familias/' +
-    encodeURIComponent(estado.id), cf: sessaoAtual.id_conferencia, oQue: 'uma família'} : null});
+    encodeURIComponent(estado.id), cf: sessaoAtual.id_conferencia, oQue: 'uma família'} : null,
+  regra: d && !estado.bloqueado && estado.modo === 'ver' && String(d.familia.id_status_familia || '').toUpperCase() === 'SIN' ?
+    'sindicancia' : ''});
   area.innerHTML = `
     <div class="tela-pessoas tela-detalhe">
       ${corpo}
@@ -225,7 +227,6 @@ function visualizacao(d) {
     ${mudanca}
     <p class="detalhe-papeis"><span class="selo-situacao selo-${esc(sigla.toLowerCase())}">${
   esc(NOME_DA_SITUACAO[sigla] || sigla || 'Sem situação')}</span>${esc(desde)}</p>
-    ${sigla === 'SIN' ? `<p class="origens">${botaoRegra('sindicancia', 'Sindicância: o que diz a Regra')}</p>` : ''}
     ${encerrada}
     ${estado.doCelular ? `<p class="detalhe-nota detalhe-guardado" role="status">Sem internet: dados guardados no
       celular.</p>` : ''}
@@ -284,6 +285,8 @@ function cartaoVisitas(d, ultimaDaLista) {
       <h2 class="detalhe-titulo">Visitas</h2>
       ${registra ? `<a class="btn-submit btn-link btn-registrar-visita" href="#visita/${encodeURIComponent(estado.id)}">${
   estado.emAndamento ? '▶ Continuar a visita em andamento' : 'Registrar visita'}</a>` : ''}
+      ${registra && estado.emAndamento ? `<button type="button" class="btn-link-texto" data-acao-familia="excluir-andamento">
+        Excluir a visita em andamento</button>` : ''}
       ${ultima && veContatos() ? `<button type="button" class="btn-secundario" data-acao-familia="ouvir-visita">
         🔊 Ouvir a última visita (${esc(quando(ultima.data))})</button>` : ''}
       ${visitas.length ? `<ul class="visita-lista">${visitas.slice(0, VISITAS_NO_CARTAO).map((v) => `
@@ -327,6 +330,19 @@ function contexto() {
 function ligarEventos(area) {
   area.querySelectorAll('[data-acao-familia]').forEach((b) => {
     if (b.dataset.acaoFamilia === 'recarregar') {
+      return;
+    }
+    if (b.dataset.acaoFamilia === 'excluir-andamento') {
+      b.addEventListener('click', async () => {
+        vibrar();
+        if (!confirm('Excluir a visita em andamento? O que foi preenchido e o áudio gravado saem do celular.')) {
+          return;
+        }
+        await excluirVisitaEmAndamento(sessaoAtual.id_conferencia, estado.id);
+        estado.emAndamento = false;
+        avisar('Visita em andamento excluída.');
+        desenhar();
+      });
       return;
     }
     if (b.dataset.acaoFamilia === 'ouvir-visita') {

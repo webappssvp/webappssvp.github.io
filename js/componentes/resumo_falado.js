@@ -1,0 +1,261 @@
+/**
+ * @fileoverview O resumo falado da família (29/11/2026; veio do testes/relatos_visitas/t4_ida_e_volta.html).
+ *
+ * "Antes de bater na porta": a família e as últimas visitas, em partes, a família primeiro (para quem vai pela
+ * primeira vez, acompanhando quem já conhece). A voz é a do próprio celular (speechSynthesis), que no Android costuma
+ * funcionar sem internet. Na tela, Anterior, Ouvir/Pausar e Próxima; no fone, os botões de música (MediaSession):
+ * 1 toque pausa ou continua, 2 toques vão para a próxima parte, 3 toques voltam. Para os botões do fone chegarem ao
+ * app, ele toca um som mudo em laço enquanto o resumo ou o Modo Bolso estão em uso.
+ */
+
+import {esc} from '../telas/comum.js';
+
+const temVoz = typeof window !== 'undefined' && 'speechSynthesis' in window;
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** O estado do leitor (uma visita por vez). */
+export const leitor = {partes: [], parte: 0, falando: false, vez: 0, nome: ''};
+
+/** Avisa quem desenha o tocador ("mudou"). */
+export const eventos = new EventTarget();
+const avisarMudou = () => eventos.dispatchEvent(new Event('mudou'));
+
+/**
+ * O que os botões do fone fazem no Modo Bolso ("alternar", "proxima", "anterior"). null: o padrão, a leitura.
+ * @type {?function(string): void}
+ */
+let comandoDoFone = null;
+
+/** @param {?function(string): void} fn null volta ao padrão. */
+export function definirFone(fn) {
+  comandoDoFone = fn;
+}
+
+/**
+ * Silêncio na casa da família (30/11/2026): enquanto devolver true (da Chegada à Saída), nada é lido em voz alta, nem
+ * pela faixa, nem pelo fone, nem pelo tocador.
+ * @type {function(): boolean}
+ */
+let silencio = () => false;
+
+/** @param {function(): boolean} fn */
+export function definirSilencio(fn) {
+  silencio = fn;
+}
+
+/** @param {string} qual "alternar", "proxima" ou "anterior". */
+export function executar(qual) {
+  if (qual === 'alternar') {
+    alternar();
+  } else {
+    lerDesde(leitor.parte + (qual === 'proxima' ? 1 : -1));
+  }
+}
+
+/** @param {string} qual "alternar", "proxima" ou "anterior". */
+function pedidoDoFone(qual) {
+  if (comandoDoFone) {
+    comandoDoFone(qual);
+  } else {
+    executar(qual);
+  }
+}
+
+function vozPtBr() {
+  const vozes = temVoz ? speechSynthesis.getVoices() : [];
+  return vozes.find((v) => /pt[-_]BR/i.test(v.lang) && v.localService) || vozes.find((v) => /pt[-_]BR/i.test(v.lang)) ||
+    vozes.find((v) => /^pt/i.test(v.lang)) || null;
+}
+if (temVoz) {
+  speechSynthesis.getVoices();
+  speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+}
+
+/**
+ * Fala um texto com a voz do celular (corta o que estiver falando).
+ * @param {string} texto
+ * @return {!Promise<void>}
+ */
+export function falarTexto(texto) {
+  return new Promise((ok) => {
+    if (!temVoz) {
+      ok();
+      return;
+    }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'pt-BR';
+    const v = vozPtBr();
+    if (v) {
+      u.voice = v;
+    }
+    u.rate = 0.95;
+    u.onend = () => ok();
+    u.onerror = () => ok();
+    speechSynthesis.speak(u);
+  });
+}
+
+/**
+ * As partes da família de agora.
+ * @param {string} nome Nome da família (para o fone).
+ * @param {!Array<{titulo: string, texto: string}>} partes
+ */
+export function definirPartes(nome, partes) {
+  if (leitor.nome !== nome) {
+    pausar();
+    leitor.parte = 0;
+  }
+  leitor.nome = nome;
+  leitor.partes = partes;
+  leitor.parte = Math.min(leitor.parte, Math.max(partes.length - 1, 0));
+}
+
+/** Atualiza o tocador e o que o fone mostra. */
+function atualizar() {
+  avisarMudou();
+  if ('mediaSession' in navigator && leitor.partes.length) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({title: leitor.partes[leitor.parte].titulo,
+        artist: 'Resumo da visita', album: leitor.nome});
+      navigator.mediaSession.playbackState = leitor.falando ? 'playing' : 'paused';
+    } catch (erro) {
+      // sem MediaMetadata
+    }
+  }
+}
+
+/**
+ * Lê a partir da parte i até o fim (Pausar, Próxima e Anterior cortam e recomeçam).
+ * @param {number} i
+ */
+export async function lerDesde(i) {
+  if (!leitor.partes.length || silencio()) {
+    return;
+  }
+  const vez = ++leitor.vez;
+  ligarSessaoDeMidia();
+  for (let j = Math.max(0, Math.min(i, leitor.partes.length - 1)); j < leitor.partes.length; j++) {
+    leitor.parte = j;
+    leitor.falando = true;
+    atualizar();
+    await falarTexto(leitor.partes[j].titulo + '. ' + leitor.partes[j].texto);
+    if (vez !== leitor.vez) {
+      return; // outro comando assumiu
+    }
+    await esperar(600);
+    if (vez !== leitor.vez) {
+      return;
+    }
+  }
+  leitor.falando = false;
+  atualizar();
+}
+
+/** Para de ler (a parte atual fica marcada). */
+export function pausar() {
+  leitor.vez++;
+  if (temVoz) {
+    speechSynthesis.cancel();
+  }
+  if (leitor.falando) {
+    leitor.falando = false;
+    atualizar();
+  }
+}
+
+/** Ouvir ou Pausar, no tocador. */
+export function alternar() {
+  if (leitor.falando) {
+    pausar();
+  } else {
+    lerDesde(leitor.parte);
+  }
+}
+
+/** @type {?HTMLAudioElement} O som mudo que mantém os botões do fone com o app. */
+let somMudo = null;
+
+/** @return {string} URL de 1 segundo de silêncio (WAV). */
+function urlSilencio() {
+  const n = 16000;
+  const b = new DataView(new ArrayBuffer(44 + n * 2));
+  const texto = (i, t) => [...t].forEach((c, j) => b.setUint8(i + j, c.charCodeAt(0)));
+  texto(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); texto(8, 'WAVE'); texto(12, 'fmt ');
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 16000, true);
+  b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); texto(36, 'data');
+  b.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b.buffer], {type: 'audio/wav'}));
+}
+
+/** Liga o som mudo e os comandos do fone (num toque da pessoa: o navegador só deixa tocar assim). */
+export function ligarSessaoDeMidia() {
+  if (!('mediaSession' in navigator)) {
+    return;
+  }
+  if (!somMudo) {
+    somMudo = new Audio(urlSilencio());
+    somMudo.loop = true;
+    const umToque = () => pedidoDoFone('alternar');
+    try {
+      navigator.mediaSession.setActionHandler('play', umToque);
+      navigator.mediaSession.setActionHandler('pause', umToque);
+      navigator.mediaSession.setActionHandler('nexttrack', () => pedidoDoFone('proxima'));
+      navigator.mediaSession.setActionHandler('previoustrack', () => pedidoDoFone('anterior'));
+    } catch (erro) {
+      // algum comando sem suporte
+    }
+  }
+  if (somMudo.paused) {
+    somMudo.play().catch(() => {});
+  }
+}
+
+/** Desliga o som mudo (saiu da visita ou do Modo Bolso). */
+export function desligarSessaoDeMidia() {
+  pausar();
+  if (somMudo && !somMudo.paused) {
+    somMudo.pause();
+  }
+}
+
+/** @return {string} HTML do tocador (data-leitor="anterior|alternar|proxima"). */
+export function htmlTocador() {
+  const p = leitor.partes[leitor.parte];
+  if (!p) {
+    return '';
+  }
+  return `
+    <div class="tocador" id="tocadorResumo">
+      <div class="tocador-texto${leitor.falando ? ' falando' : ''}" aria-live="polite">
+        <p class="tocador-onde">${leitor.parte + 1} de ${leitor.partes.length} · ${esc(p.titulo)}${
+  leitor.falando ? ' · 🔊 lendo' : ''}</p>
+        <p>${esc(p.texto)}</p>
+      </div>
+      <div class="tocador-botoes">
+        <button type="button" data-leitor="anterior" ${leitor.parte === 0 ? 'disabled' : ''}>⏮ Anterior</button>
+        <button type="button" data-leitor="alternar" ${silencio() ? 'disabled' : ''}>${leitor.falando ? '⏸ Pausar' : '🔊 Ouvir'}</button>
+        <button type="button" data-leitor="proxima" ${leitor.parte === leitor.partes.length - 1 ? 'disabled' : ''}>Próxima ⏭</button>
+      </div>
+      ${silencio() ? '<p class="detalhe-nota">Durante a visita, o celular fica em silêncio: leia na tela.</p>' : ''}
+    </div>`;
+}
+
+/** Um toque num botão do tocador. @param {string} qual */
+export function tocarBotao(qual) {
+  if (silencio()) {
+    // Na casa da família: Anterior e Próxima só mudam o texto na tela.
+    if (qual !== 'alternar') {
+      leitor.parte = Math.max(0, Math.min(leitor.parte + (qual === 'proxima' ? 1 : -1), leitor.partes.length - 1));
+      atualizar();
+    }
+    return;
+  }
+  if (qual === 'anterior') {
+    lerDesde(leitor.parte - 1);
+  } else if (qual === 'proxima') {
+    lerDesde(leitor.parte + 1);
+  } else {
+    alternar();
+  }
+}

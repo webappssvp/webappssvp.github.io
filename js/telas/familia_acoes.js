@@ -20,7 +20,7 @@ import {ligarEndereco} from '../componentes/endereco_busca.js';
 
 /** Busca do endereço nos Correios no formulário Editar aberto. */
 let buscaEndereco = null;
-import {botaoCombinado, botaoRegra} from '../componentes/de_onde_vem.js';
+import {botaoCombinado, botaoRegraCurto} from '../componentes/de_onde_vem.js';
 import {guardarFamilia, hoje, NOME_DA_SITUACAO, operacoesDePapeis, papelDaSituacao} from './familia_dados.js';
 
 /* Contexto (ctx) que o detalhe passa: {sessao, cf, id, d: {familia, moradores, endereco}, nomes, vinculos, pessoas}. */
@@ -193,7 +193,7 @@ export function formulario(modo, ctx, alvo) {
         <h2 class="detalhe-titulo">Mudar a situação de ${nomeFamilia}</h2>
         <p class="tela-texto">Hoje: ${esc(NOME_DA_SITUACAO[atual] || atual)}. Todos os moradores mudam junto (menos quem é
           vicentino).</p>
-        <p class="origens">${botaoCombinado('socorrida_assistida')}${botaoRegra('sindicancia', 'Sindicância: o que diz a Regra')}</p>
+        <p class="origens">${botaoCombinado('socorrida_assistida')}${botaoRegraCurto('sindicancia')}</p>
         <fieldset class="form-conjunto opcoes-papel"><legend class="form-label">Nova situação</legend>
           ${opcoes.map((s, n) => `<label class="opcao-papel"><input type="radio" name="novaSituacao" value="${s}"${n ? '' : ' checked'}>
             <span>${esc(NOME_DA_SITUACAO[s])}</span></label>`).join('')}
@@ -207,7 +207,7 @@ export function formulario(modo, ctx, alvo) {
         <h2 class="detalhe-titulo">★ ${nomeFamilia} foi promovida?</h2>
         <p class="tela-texto">A família conquistou a autonomia: é a meta da conferência. Ela sai do atendimento e entra
           em Promovidas, com a data de hoje.</p>
-        <p class="origens">${botaoRegra('autonomia')}${botaoCombinado(['promover_presidente', 'promover_assistida'])}</p>
+        <p class="origens">${botaoRegraCurto('autonomia')}${botaoCombinado(['promover_presidente', 'promover_assistida'])}</p>
         <div class="form-grupo"><label class="form-label" for="prm_texto">O que a família conquistou (opcional)</label>
           <input id="prm_texto" class="form-input" maxlength="200" autocomplete="off"
             placeholder="Ex.: emprego fixo, casa própria, renda do próprio negócio"></div>

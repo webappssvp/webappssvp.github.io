@@ -1,10 +1,13 @@
 /**
  * @fileoverview Registrar uma visita (#visita/<id_familia>). Etapa 1 de mvp/telas/06_visitas.md (16/11/2026).
  *
- * Antes de bater na porta: a oração (Regulamento, Orações 2.7) e "Ouvir a última visita" (combinados e relato).
- * Deslocamento: o botão grande dos 4 toques ("Estou saindo" → "Cheguei à casa da família" → "Saí da casa da
- * família" → "Cheguei de volta"). Dupla, relato (ditado pelo Falar), "O que combinamos", auxílios, fé (duas
- * perguntas sim/não) e a avaliação OMS (opcional, 5 rostinhos).
+ * Antes de bater na porta: a oração (Regulamento, Orações 2.7) e o resumo falado da família e das últimas visitas
+ * (js/componentes/resumo_falado.js; 29/11/2026), a família primeiro, com Anterior, Ouvir e Próxima.
+ * Deslocamento: a faixa fixa do alto (abaixo da barra da tela) tem o próximo passo (Início → Chegada → Saída →
+ * Término; nomes de 29/11/2026), o botão Modo Bolso e o "?". No Modo Bolso (js/componentes/modo_bolso.js) o celular
+ * fica no bolso do começo ao fim: a faixa preta registra a chegada e a saída e, na volta, grava o relato em trechos,
+ * cifrados no celular (js/core/audios.js). Dupla, relato (ditado pelo Falar ou ouvido dos trechos), "O que
+ * combinamos", auxílios, fé (duas perguntas sim/não) e a avaliação OMS (opcional, 5 rostinhos).
  *
  * Tudo fica guardado no celular a cada passo (cifrado no cofre), sem internet: dá para fechar o app no caminho e
  * continuar. "Registrar uma visita que já aconteceu" troca os toques por data e duração.
@@ -14,7 +17,7 @@
 import {esc, voltar} from './comum.js';
 import {avisar} from '../casca.js';
 import {definirBarra} from '../componentes/barra_tela.js';
-import {botaoCombinado, botaoRegra} from '../componentes/de_onde_vem.js';
+import {botaoCombinado, botaoRegra, botaoRegraCurto} from '../componentes/de_onde_vem.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as cofre from '../core/cofre.js';
@@ -22,12 +25,44 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {lerEmVozAlta} from '../core/voz.js';
 import {vibrar} from '../core/preferencias.js';
-import {DOMINIOS_OMS, buscarDetalheFamilia, guardarFamilia, lerFamiliaGuardada} from './familia_dados.js';
+import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, dia, guardarFamilia,
+  lerFamiliaGuardada} from './familia_dados.js';
 import * as completar from './visita_completar.js';
+import * as audios from '../core/audios.js';
+import * as modoBolso from '../componentes/modo_bolso.js';
+import * as resumo from '../componentes/resumo_falado.js';
+import {transcrever} from '../componentes/transcricao.js';
 
-/** Os 4 toques (indicadores_presidentes.md §4.7). */
-export const TOQUES = ['Estou saindo', 'Cheguei à casa da família', 'Saí da casa da família', 'Cheguei de volta'];
-const TOQUES_CURTOS = ['Saí', 'Cheguei à casa', 'Saí da casa', 'Voltei'];
+/**
+ * Os 4 toques (indicadores_presidentes.md §4.7). Nomes curtos de 29/11/2026 (eram "Estou saindo", "Cheguei à casa da
+ * família", "Saí da casa da família" e "Cheguei de volta"): o título "Deslocamento" dá o contexto, e o início e o
+ * término valem de onde a pessoa estiver (casa, trabalho).
+ */
+export const TOQUES = ['Início', 'Chegada', 'Saída', 'Término'];
+const TOQUES_CURTOS = TOQUES;
+const SAIDA = 2;
+
+/** Por que e como usar o Modo Bolso (o "?" da faixa do alto). */
+const EXPLICA_BOLSO = `
+  <h3>Por quê</h3>
+  <p>Na rua, o celular na mão chama atenção. No Modo Bolso, ele fica guardado do começo ao fim: na ida, você ouve no fone
+    o resumo da família e registra a chegada; na volta, grava o relato da visita, sem tirar o celular do bolso.</p>
+  <h3>Como usar</h3>
+  <ol>
+    <li>Ainda em casa, ponha o fone e toque em <strong>Modo Bolso</strong>. O início fica registrado.</li>
+    <li>No caminho, o celular lê o resumo da família e das últimas visitas. No fone: 1 toque pausa, 2 toques vão para a
+      próxima parte, 3 toques voltam para a anterior.</li>
+    <li>Segure a <strong>faixa do alto da tela</strong> até sentir uma vibração curta e solte: na ida, registra a
+      <strong>chegada</strong>; na casa da família, registra a <strong>saída</strong>. Dá para fazer por cima do tecido.</li>
+    <li>Da chegada à saída, o celular <strong>não fala e não grava</strong>.</li>
+    <li>Já fora da casa, 3 segundos ou mais depois da saída, segure a faixa outra vez (ou 1 toque no fone) para
+      <strong>começar a gravar</strong> o relato.</li>
+    <li>Na ida, para ouvir o resumo de novo, segure a faixa uns 3 segundos, até a segunda vibração.</li>
+    <li>Na volta, fale tudo seguido: como foi a visita e o que ficou combinado. Segurar a faixa pausa e continua.</li>
+    <li>Em casa, tire o celular do bolso e toque em <strong>Sair do Modo Bolso</strong>: dá para registrar o término.</li>
+  </ol>
+  <p>Sem fone, o resumo sai pelo alto-falante e outras pessoas ouvem: use o fone na rua. O áudio fica no celular,
+    protegido pela sua senha. Ouça os trechos no cartão Relato e escreva (ou dite) o relato antes de salvar.</p>`;
 /** Colunas de visitas_participantes de cada toque. */
 const COLUNAS_TOQUES = ['hora_saida_ida', 'hora_chegada_familia', 'hora_saida_familia', 'hora_chegada_volta'];
 
@@ -57,7 +92,22 @@ const estado = {
   meios: [], // siglas_meios_transporte.json
   auxilios: [], // siglas_auxilios.json
   salvando: false,
+  nomes: {}, // id_pessoa → nome de exibição, de todas as pessoas guardadas (o resumo cita moradores e a dupla)
+  vinculos: {}, // sigla → "filho", "esposa"… (siglas_vinculos.json)
+  urls: {}, // id do trecho → URL do áudio decifrado (só enquanto a tela está aberta)
+  explicaAberta: false, // o "?" da faixa
+  transcrevendo: false,
+  resumindo: false,
+  situacaoRelato: '', // o andamento ou o resultado da transcrição
+  limite: false, // o script recusou por limite (do dia, da visita ou do mês): "amanhã" ou "digitar"
 };
+
+/**
+ * O Conselho Central tem a transcrição ligada? O script diz no perfil (script 0.14.0). Perfil de antes (login antigo,
+ * sem o campo): mostra o botão, e o script responde "não está ligada" se não estiver. Só some com transcricao: false.
+ * @return {boolean}
+ */
+const temTranscricao = () => Boolean(estado.sessao && estado.sessao.perfil && estado.sessao.perfil.transcricao !== false);
 
 /** @type {?HTMLElement} */
 let areaAtual = null;
@@ -76,6 +126,22 @@ export async function temRascunho(cf, id) {
   return Boolean(await db.lerConfig(chaveRascunho(cf, id)));
 }
 
+/**
+ * Exclui a visita em andamento de uma família (29/11/2026: no cartão da família e na tela Visitas): o rascunho e o
+ * áudio gravado nele saem do celular.
+ * @param {string} cf
+ * @param {string} id Id da família.
+ */
+export async function excluirVisitaEmAndamento(cf, id) {
+  await audios.apagarDaVisitaEmAndamento(cf, id).catch(() => {});
+  await db.apagarConfig(chaveRascunho(cf, id));
+  if (estado.cf === cf && estado.id === id) {
+    soltarAudios(false);
+    estado.rascunho = null;
+    estado.id = '';
+  }
+}
+
 /** @return {string} Hoje no fuso do celular, "AAAA-MM-DD". */
 function hojeLocal() {
   const d = new Date();
@@ -90,9 +156,13 @@ const diaCurto = (data) => (data ? new Date(data + 'T12:00').toLocaleDateString(
 
 /** @return {!Object} Rascunho vazio. */
 function rascunhoNovo() {
+  // trechos: o relato gravado no Modo Bolso [{id, ini, ms, tipo, parte: 'relato'|'combinados'}]; o áudio fica na
+  // store "audios", cifrado.
+  // resumo: as 2 frases para a próxima visita (o que o celular lê no fone). transcrito: o relato veio do áudio.
+  // id: conta a visita nos limites da transcrição do script do CC.
   return {modo: 'agora', toques: [null, null, null, null], meio: '', parceiros: [], relato: '', relato_voz: false,
     combinados: '', auxilios: [], rezou: '', falou_de_fe: '', oms: {}, data: hojeLocal(), chegada: '', duracao: '',
-    criado_em: new Date().toISOString()};
+    trechos: [], resumo: '', transcrito: false, id: 'V' + Date.now(), criado_em: new Date().toISOString()};
 }
 
 /** @return {boolean} */
@@ -113,12 +183,20 @@ export function renderizar(area, sessao, id) {
     return () => '';
   }
   const [idFamilia, idVisita] = id.split('/');
+  const faixa = document.getElementById('faixaDeslocamento');
   if (idVisita) {
     estado.id = ''; // a tela de registrar não redesenha por cima
+    if (faixa) {
+      faixa.innerHTML = '';
+    }
     return completar.renderizar(area, sessao, idFamilia, idVisita);
   }
+  if (id !== estado.id) {
+    soltarAudios(false); // outra família: os áudios da anterior saem da memória (continuam guardados)
+    estado.explicaAberta = false;
+  }
   Object.assign(estado, {cf: sessao.id_conferencia, id, sessao, d: null, rascunho: null, erro: '', carregando: true,
-    salvando: false});
+    salvando: false, escolhaAudio: false});
   carregar();
   return textoParaOuvir;
 }
@@ -135,13 +213,19 @@ async function catalogo(arquivo) {
 async function carregar() {
   const {cf, id} = estado;
   desenhar();
-  const [guardadas, fila, meios, auxilios] = await Promise.all([db.listar(db.STORES.PESSOAS, cf), sync.itens(),
+  const [guardadas, fila, meios, auxilios, vinculos] = await Promise.all([db.listar(db.STORES.PESSOAS, cf), sync.itens(),
     estado.meios.length ? estado.meios : catalogo('siglas_meios_transporte.json'),
-    estado.auxilios.length ? estado.auxilios : catalogo('siglas_auxilios.json')]);
+    estado.auxilios.length ? estado.auxilios : catalogo('siglas_auxilios.json'),
+    Object.keys(estado.vinculos).length ? null : catalogo('siglas_vinculos.json')]);
   estado.meios = meios.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
   estado.auxilios = auxilios.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  if (vinculos) {
+    estado.vinculos = Object.fromEntries(vinculos.map((v) => [v.sigla, String(v.significado).split(' / ')[0].toLowerCase()]));
+  }
   const eu = estado.sessao.perfil.id_pessoa;
-  estado.membros = sync.aplicarFila(guardadas, fila, cf)
+  const pessoas = sync.aplicarFila(guardadas, fila, cf);
+  estado.nomes = Object.fromEntries(pessoas.map((p) => [p.id, p.nome]));
+  estado.membros = pessoas
       .filter((p) => p.id !== eu && (p.papeis || []).some((s) => s === 'VIC' || s === 'ASP'))
       .map((p) => ({id: p.id, nome: p.nome}))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -157,6 +241,10 @@ async function carregar() {
       guardarFamilia(cf, id, estado.d).catch(() => {});
     }
     estado.rascunho = await lerRascunho() || rascunhoNovo();
+    estado.rascunho.trechos = estado.rascunho.trechos || [];
+    estado.rascunho.id = estado.rascunho.id || 'V' + Date.now();
+    estado.situacaoRelato = '';
+    estado.limite = false;
     if (!estado.rascunho.meio) {
       estado.rascunho.meio = meioDaUltimaVisita();
     }
@@ -223,6 +311,316 @@ export function textoDaVisita(v, nome) {
     v.relato ? 'Relato: ' + v.relato : ''].filter(Boolean).join(' ');
 }
 
+/** @param {string} data "AAAA-MM-DD" @return {string} "20 de novembro" */
+const diaLongo = (data) => new Date(data + 'T12:00').toLocaleDateString('pt-BR', {day: 'numeric', month: 'long'});
+
+/**
+ * As partes do resumo falado, a família primeiro (29/11/2026): quem vai pela primeira vez, acompanhando quem já
+ * conhece a família, chega sabendo quem mora na casa. Depois, as 5 últimas visitas: quando, com quem, o relato e os
+ * combinados. Sem CONTATOS_VER (visitante, benfeitor): só o nome, a situação e a data da última visita.
+ * @return {!Array<{titulo: string, texto: string}>}
+ */
+function montarPartes() {
+  const d = estado.d;
+  if (!d) {
+    return [];
+  }
+  const f = d.familia;
+  const nomeDe = (id) => estado.nomes[id] || (id === estado.sessao.perfil.id_pessoa ? estado.sessao.perfil.nome_exibicao : '');
+  const situacao = NOME_DA_SITUACAO[String(f.id_status_familia || '').toUpperCase()] || '';
+  const desde = dia(f.data_inicio) ? ' desde ' + diaLongo(dia(f.data_inicio)) : '';
+  const visitas = (d.visitas || []).filter((v) => v.situacao === 'REA');
+  if (!veRelato()) {
+    return [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') + '. ' +
+      (visitas[0] ? 'Última visita em ' + diaLongo(visitas[0].data) + '.' : 'Primeira visita registrada no app.')}];
+  }
+  const moradores = (d.moradores || []).slice().sort((a, b) => (a.id_vinculo === 'TIT' ? -1 : 0) - (b.id_vinculo === 'TIT' ? -1 : 0))
+      .map((m) => {
+        const nome = nomeDe(m.id_pessoa) || m.nome || '';
+        const vinculo = m.id_vinculo === 'TIT' ? 'responsável' : estado.vinculos[m.id_vinculo] || '';
+        return nome ? nome + (vinculo ? ', ' + vinculo : '') : '';
+      }).filter(Boolean);
+  const partes = [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') +
+    '. ' + (moradores.length ? 'Moram na casa: ' + moradores.join('; ') + '.' : '') +
+    (visitas.length ? '' : ' Primeira visita registrada no app para esta família.')}];
+  visitas.slice(0, 5).forEach((v, i) => {
+    const quem = (v.participantes || []).map((p) => nomeDe(p.id_pessoa)).filter(Boolean).join(' e ');
+    const titulo = (i === 0 ? 'Última visita' : 'Visita') + ', ' + diaLongo(v.data);
+    partes.push({titulo, texto: 'Em ' + diaLongo(v.data) + (quem ? ', com ' + quem : '') + '. ' +
+      (v.resumo || v.relato || 'Sem relato.') + ' ' + (v.combinados ? 'Combinamos: ' + v.combinados + '.' :
+      'Nada anotado como combinado.')});
+  });
+  return partes;
+}
+
+// O tocador se redesenha sozinho (sem redesenhar a tela, que pararia os áudios dos trechos).
+resumo.eventos.addEventListener('mudou', () => {
+  const el = document.getElementById('tocadorResumo');
+  if (el) {
+    el.outerHTML = resumo.htmlTocador();
+  }
+});
+
+/**
+ * A faixa fixa do alto (abaixo da barra da tela): o próximo passo, o Modo Bolso e o "?". Só na visita de agora, com
+ * o deslocamento por terminar.
+ */
+function desenharFaixa() {
+  const faixa = document.getElementById('faixaDeslocamento');
+  if (!faixa) {
+    return;
+  }
+  const r = estado.rascunho;
+  const n = r ? r.toques.filter(Boolean).length : 4;
+  if (!r || r.modo !== 'agora' || n === 4 || !podeRegistrar() || estado.carregando || estado.erro) {
+    faixa.innerHTML = '';
+    return;
+  }
+  faixa.innerHTML = `
+    <div class="faixa-linha">
+      <button type="button" class="btn-toque" data-faixa="toque">${esc(TOQUES[n])}${n ?
+    // Sem o nome do passo anterior: o tutorial acha o botão pelo nome (o da Chegada não pode conter "Início").
+    `<small>último passo às ${esc(hora(r.toques[n - 1]))}</small>` : ''}</button>
+      <button type="button" class="btn-bolso" data-faixa="bolso">Modo Bolso</button>
+      <button type="button" class="btn-ajuda-redonda" data-faixa="explica" aria-expanded="${estado.explicaAberta}"
+        aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
+    </div>
+    ${estado.explicaAberta ? `<div class="faixa-explica" id="explicaBolso">${EXPLICA_BOLSO}
+      <button type="button" class="btn-link-texto" data-faixa="explica">Fechar</button></div>` : ''}`;
+  if (!faixa.dataset.ligada) {
+    faixa.dataset.ligada = 'sim';
+    faixa.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-faixa]');
+      if (!b || !areaAtual || !estado.rascunho) {
+        return;
+      }
+      if (b.dataset.faixa === 'explica') {
+        estado.explicaAberta = !estado.explicaAberta;
+        desenharFaixa();
+      } else if (b.dataset.faixa === 'bolso') {
+        entrarNoBolso(false);
+      } else {
+        acao(areaAtual, 'toque');
+      }
+    });
+  }
+}
+
+/** Abre o Modo Bolso nesta visita. @param {boolean} gravar Depois da saída, já começar a gravar (botão de gravar). */
+function entrarNoBolso(gravar) {
+  vibrar();
+  if (areaAtual) {
+    lerCampos(areaAtual);
+  }
+  const r = estado.rascunho;
+  modoBolso.entrar({
+    cf: estado.cf,
+    idFamilia: estado.id,
+    lerResumo: veRelato(),
+    gravarAoEntrar: gravar,
+    passo: () => r.toques.findIndex((t) => !t),
+    registrarPasso: async (i) => {
+      if (!r.toques[i]) {
+        r.toques[i] = new Date().toISOString();
+        await gravarRascunho().catch(() => {});
+      }
+    },
+    aoNovoTrecho: (t) => {
+      r.trechos.push({id: t.id, ini: t.ini, ms: 0, tipo: t.tipo, parte: 'relato'});
+      gravarRascunho().catch(() => {});
+    },
+    aoAtualizarTrecho: (t) => {
+      const meu = r.trechos.find((x) => x.id === t.id);
+      if (meu) {
+        meu.ms = t.ms;
+        gravarDepois();
+      }
+    },
+    aoSair: async () => {
+      await gravarRascunho().catch(() => {});
+      desenhar();
+      const alvo = areaAtual && areaAtual.querySelector(r.trechos.length ? '#cartaoRelato' : '#cartaoDeslocamento');
+      if (alvo) {
+        alvo.scrollIntoView({block: 'start'});
+      }
+    },
+  });
+}
+
+// Na casa da família (da Chegada à Saída, na visita de agora), o resumo não é lido em voz alta (30/11/2026).
+resumo.definirSilencio(() => {
+  const r = estado.rascunho;
+  return Boolean(r && r.modo === 'agora' && r.toques[1] && !r.toques[2]);
+});
+
+/** O contador da transcrição (29/11/2026): {inicio, base: o texto do andamento, timer}. */
+const contador = {inicio: 0, base: '', timer: 0};
+
+/** @return {string} "12 s" desde o toque em Transcrever. */
+const segundosDecorridos = () => Math.floor((Date.now() - contador.inicio) / 1000) + ' s';
+
+/** Atualiza o botão e a mensagem com os segundos, sem redesenhar (o que pararia um áudio tocando). */
+function mostrarContador() {
+  if (!areaAtual) {
+    return;
+  }
+  const botao = areaAtual.querySelector('[data-visita="transcrever"]');
+  if (botao) {
+    botao.textContent = '⏳ Transcrevendo… ' + segundosDecorridos();
+  }
+  const caixa = areaAtual.querySelector('.relato-situacao');
+  if (caixa && contador.base) {
+    caixa.textContent = contador.base + ' ' + segundosDecorridos();
+  }
+}
+
+/** Escreve o andamento na mensagem do cartão Relato, sem redesenhar (o que pararia um áudio tocando). */
+function mostrarAndamento(texto) {
+  estado.situacaoRelato = texto;
+  contador.base = texto;
+  if (areaAtual && areaAtual.querySelector('.relato-situacao')) {
+    mostrarContador();
+  } else {
+    mudar(areaAtual);
+  }
+}
+
+/**
+ * "📝 Transcrever agora" (entrega 2): os trechos que ainda não foram transcritos vão ao script do CC. O relato, os
+ * combinados e o resumo entram nos campos, junto do que já estava escrito, para o vicentino revisar.
+ * @param {!HTMLElement} area
+ */
+async function transcreverAgora(area) {
+  const r = estado.rascunho;
+  if (estado.transcrevendo || !r) {
+    return;
+  }
+  if (!navigator.onLine) {
+    estado.situacaoRelato = 'Sem internet agora: o áudio continua guardado. Transcreva quando houver internet.';
+    mudar(area);
+    return;
+  }
+  const faltam = r.trechos.filter((t) => !t.transcrito);
+  if (!faltam.length) {
+    estado.situacaoRelato = 'Todos os trechos já foram transcritos. Revise o relato e os combinados.';
+    mudar(area);
+    return;
+  }
+  estado.transcrevendo = true;
+  estado.limite = false;
+  estado.situacaoRelato = 'Preparando o áudio…';
+  contador.inicio = Date.now();
+  contador.base = estado.situacaoRelato;
+  mudar(area);
+  clearInterval(contador.timer);
+  contador.timer = setInterval(mostrarContador, 250);
+  const juntar = (atual, novo, sep) => [String(atual || '').trim(), String(novo || '').trim()].filter(Boolean).join(sep);
+  const preencher = (res) => {
+    r.relato = juntar(r.relato, res.relato, '\n\n');
+    r.combinados = juntar(r.combinados, res.combinados, ' ');
+    if (res.resumo) {
+      r.resumo = res.resumo;
+    }
+    res.feitos.forEach((id) => {
+      const t = r.trechos.find((x) => x.id === id);
+      if (t) {
+        t.transcrito = true;
+      }
+    });
+    if (res.feitos.length) {
+      r.transcrito = true;
+    }
+  };
+  try {
+    const res = await transcrever({trechos: faltam, idVisita: r.id, blobDe: (id) => audios.blobDoTrecho(estado.cf, id),
+      chamar: (acao, dados) => chamarComSessao(acao, dados), aoAvancar: mostrarAndamento});
+    preencher(res);
+    estado.situacaoRelato = 'Transcrito' + (res.resumo ? ' e resumido' : '') + ' em ' + res.segundos + ' s. ' +
+      (res.avisos.length ? res.avisos.join(' ') + ' ' : '') + 'Revise o relato, os combinados e o resumo antes de salvar.';
+  } catch (erro) {
+    if (erro.parcial) {
+      preencher(erro.parcial);
+    }
+    estado.limite = /^LIMITE_/.test(erro.codigo || '');
+    estado.situacaoRelato = (erro.parcial && erro.parcial.feitos.length ? 'Parte dos trechos foi transcrita. ' : '') +
+      erro.message;
+  } finally {
+    clearInterval(contador.timer);
+    contador.base = '';
+    estado.transcrevendo = false;
+    await gravarRascunho().catch(() => {});
+    if (estado.rascunho === r) {
+      const topo = area.scrollTop;
+      desenhar();
+      area.scrollTop = topo;
+    }
+  }
+}
+
+/** "✨ Gerar resumo": o relato revisado (texto) vai ao script do CC (rota "resumir"). @param {!HTMLElement} area */
+async function resumirAgora(area) {
+  const r = estado.rascunho;
+  if (estado.resumindo || !r) {
+    return;
+  }
+  if (String(r.relato || '').trim().length < 20) {
+    estado.situacaoRelato = 'Escreva ou transcreva o relato antes de pedir o resumo.';
+    mudar(area);
+    return;
+  }
+  if (!navigator.onLine) {
+    estado.situacaoRelato = 'Sem internet agora: o resumo pode ser escrito à mão ou gerado depois.';
+    mudar(area);
+    return;
+  }
+  estado.resumindo = true;
+  mudar(area);
+  try {
+    const resposta = await chamarComSessao('resumir', {id_visita: r.id, relato: r.relato, combinados: r.combinados,
+      _esperaMs: 120000});
+    r.resumo = resposta.resumo || '';
+    estado.situacaoRelato = 'Resumo gerado. Confira: é o que o celular lê na próxima ida.';
+  } catch (erro) {
+    estado.situacaoRelato = erro.message;
+  } finally {
+    estado.resumindo = false;
+    await gravarRascunho().catch(() => {});
+    if (estado.rascunho === r) {
+      mudar(area);
+    }
+  }
+}
+
+/** Os áudios dos trechos, decifrados para tocar (só enquanto a tela está aberta). */
+async function montarAudios() {
+  const r = estado.rascunho;
+  if (!r || !r.trechos.length) {
+    return;
+  }
+  for (const t of r.trechos) {
+    if (!estado.urls[t.id]) {
+      const blob = await audios.blobDoTrecho(estado.cf, t.id);
+      if (blob) {
+        estado.urls[t.id] = URL.createObjectURL(blob);
+      }
+    }
+    const el = areaAtual && areaAtual.querySelector(`[data-trecho="${CSS.escape(t.id)}"] audio`);
+    if (el && estado.urls[t.id] && el.getAttribute('src') !== estado.urls[t.id]) {
+      el.src = estado.urls[t.id];
+    }
+  }
+}
+
+/** Esquece os áudios da memória e, com apagar, do celular (visita salva ou descartada). @param {boolean} apagar */
+async function soltarAudios(apagar) {
+  Object.values(estado.urls).forEach((u) => URL.revokeObjectURL(u));
+  estado.urls = {};
+  const r = estado.rascunho;
+  if (apagar && r && r.trechos.length) {
+    await audios.apagarTrechos(estado.cf, r.trechos.map((t) => t.id)).catch(() => {});
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Desenho
 // ---------------------------------------------------------------------------
@@ -244,10 +642,13 @@ function desenhar() {
   } else if (!podeRegistrar()) {
     corpo = '<p class="tela-texto">Seu papel na conferência não registra visitas.</p>';
   } else {
+    resumo.definirPartes(nome, montarPartes());
     corpo = formulario();
   }
   area.innerHTML = `<div class="tela-pessoas tela-detalhe tela-visita">${corpo}</div>`;
+  desenharFaixa();
   ligarEventos(area);
+  montarAudios().catch(() => {});
 }
 
 /** @return {string} HTML */
@@ -259,11 +660,12 @@ function formulario() {
       <h2 class="detalhe-titulo">Antes de bater na porta</h2>
       <div class="visita-antes">
         ${botaoRegra('oracao_visita', 'Oração antes da visita', {titulo: 'Oração antes da visita', classe: 'origem-grande'})}
-        ${ultima && veRelato() ? `<button type="button" class="btn-secundario btn-ouvir-visita" data-visita="ouvir">
-          🔊 Ouvir a última visita (${esc(diaCurto(ultima.data))})</button>` : `<p class="detalhe-nota">${ultima ?
-  'Última visita em ' + esc(diaCurto(ultima.data)) + '.' : 'Primeira visita registrada no app para esta família.'}</p>`}
       </div>
-      <p class="origens">${botaoRegra('oracao_antes')}</p>
+      <p class="detalhe-nota">${veRelato() ? 'A família e as últimas visitas, para chegar com tudo fresco na memória. No ' +
+        'Modo Bolso, o celular lê no fone.' : (ultima ? 'Última visita em ' + esc(diaCurto(ultima.data)) + '.' :
+    'Primeira visita registrada no app para esta família.')}</p>
+      ${resumo.htmlTocador()}
+      <p class="origens">${botaoRegraCurto('oracao_antes')}</p>
     </section>
     ${r.modo === 'agora' ? cartaoToques() : cartaoPassada()}
     <section class="md-card detalhe-secao">
@@ -274,10 +676,25 @@ function formulario() {
           aria-pressed="${r.parceiros.includes(m.id)}">${r.parceiros.includes(m.id) ? '✓ ' : ''}${esc(m.nome)}</button>`).join('')}
       </div>` : '<p class="detalhe-nota">Nenhum outro vicentino ou aspirante na lista desta conferência.</p>'}
       ${r.parceiros.length ? '' : '<p class="detalhe-nota">A Regra pede a visita de preferência em dupla.</p>'}
-      <p class="origens">${botaoRegra('visita_semanal')}${botaoCombinado('dupla_registra')}</p>
+      <p class="origens">${botaoRegraCurto('visita_semanal')}${botaoCombinado('dupla_registra')}</p>
     </section>
-    <section class="md-card detalhe-secao">
+    <section class="md-card detalhe-secao" id="cartaoRelato">
       <h2 class="detalhe-titulo"><label for="vis_relato">Relato</label></h2>
+      ${r.modo === 'agora' && r.toques[SAIDA] ? `<button type="button" class="btn-submit bolso-botao" data-visita="bolso">🎙️ ${
+  r.trechos.length ? 'Continuar gravando no Modo Bolso' : 'Gravar no Modo Bolso'}</button>` : ''}
+      ${r.trechos.length ? `<ul class="trechos">${r.trechos.map(cartaoTrecho).join('')}</ul>
+      ${temTranscricao() ? `<button type="button" class="btn-submit bolso-botao" data-visita="transcrever"${
+  estado.transcrevendo ? ' disabled' : ''}>${estado.transcrevendo ? '⏳ Transcrevendo… ' + segundosDecorridos() :
+    '📝 Transcrever agora'}</button>
+      <p class="detalhe-nota">Com internet, o Conselho Central transcreve o áudio (pelo Gemini, do Google) e devolve o
+        relato, os combinados e um resumo para você revisar. Nada fica guardado lá.</p>` :
+    '<p class="detalhe-nota">Ouça os trechos e escreva (ou dite) o relato e os combinados.</p>'}
+      ${estado.limite ? `<div class="detalhe-acoes"><button type="button" class="btn-secundario" data-visita="amanha">
+        Transcrever amanhã</button><button type="button" class="btn-secundario" data-visita="digitar">Digitar agora</button>
+        </div>` : ''}
+      <p class="detalhe-nota">O áudio fica só neste celular, protegido pela sua senha, e sai dele quando a visita chega à
+        planilha (ou quando você a descarta).</p>` : ''}
+      ${estado.situacaoRelato ? `<p class="relato-situacao" role="status">${esc(estado.situacaoRelato)}</p>` : ''}
       <p class="detalhe-nota">Toque no campo e depois em Falar para ditar. Fica protegido: só os vicentinos da
         conferência leem.</p>
       <textarea id="vis_relato" class="form-input form-textarea" rows="6" maxlength="5000"
@@ -285,8 +702,16 @@ function formulario() {
       <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
         <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(r.combinados)}"
           placeholder="Ex.: levar a lista de vagas na próxima visita">
-        <p class="detalhe-nota">Na próxima visita, "Ouvir a última visita" lê isto primeiro.</p></div>
-      <p class="origens">${botaoRegra('sigilo')}</p>
+        <p class="detalhe-nota">Na próxima visita, o resumo de "Antes de bater na porta" lê isto.</p></div>
+      ${temTranscricao() || r.resumo ? `<div class="form-grupo"><label class="form-label" for="vis_resumo">Resumo para a
+        próxima visita</label>
+        <textarea id="vis_resumo" class="form-input form-textarea" rows="2" maxlength="400"
+          placeholder="Duas frases: como a família está e o que lembrar.">${esc(r.resumo || '')}</textarea>
+        <p class="detalhe-nota">É o que o celular lê na próxima ida, no lugar do relato inteiro.</p>
+        ${temTranscricao() ? `<button type="button" class="btn-secundario" data-visita="resumir"${estado.resumindo ?
+    ' disabled' : ''}>${estado.resumindo ? '⏳ Resumindo…' : r.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>` :
+    ''}</div>` : ''}
+      <p class="origens">${botaoRegraCurto('sigilo')}</p>
     </section>
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Auxílios entregues</h2>
@@ -297,7 +722,7 @@ function formulario() {
       <h2 class="detalhe-titulo">Fé</h2>
       ${simNao('rezou', 'Rezamos juntos?', r.rezou)}
       ${simNao('falou_de_fe', 'Falamos de fé?', r.falou_de_fe)}
-      <p class="origens">${botaoRegra('visita_espiritual')}</p>
+      <p class="origens">${botaoRegraCurto('visita_espiritual')}</p>
     </section>
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Como a família está <span class="detalhe-nota">(opcional)</span></h2>
@@ -311,6 +736,14 @@ function formulario() {
     '<p class="detalhe-nota">Pode pular: a visita fica "sem avaliação".</p>'}
     </section>
     <p class="feedback-msg" id="msgVisita" role="status"></p>
+    ${estado.escolhaAudio && r.trechos.some((t) => !t.transcrito) ? `<section class="md-card detalhe-secao" id="escolhaAudio"
+      role="alert"><p class="tela-texto">Há áudio gravado que ainda não foi transcrito. Se salvar agora, ele sai do
+      celular quando a visita chegar à planilha, e não dá mais para transcrever.</p>
+      <div class="detalhe-acoes">
+        ${temTranscricao() ? '<button type="button" class="btn-submit" data-visita="escolha-transcrever">Transcrever</button>' : ''}
+        <button type="button" class="btn-secundario" data-visita="escolha-guardar">Guardar para amanhã</button>
+        <button type="button" class="btn-secundario" data-visita="escolha-sem-audio">Salvar sem o áudio</button>
+      </div></section>` : ''}
     <div class="detalhe-acoes visita-salvar">
       <button type="button" class="btn-submit" data-visita="salvar"${estado.salvando ? ' disabled' : ''}>Salvar a visita</button>
       <button type="button" class="btn-secundario" data-visita="descartar">Descartar esta visita</button>
@@ -324,8 +757,9 @@ function cartaoToques() {
   const proximo = r.toques.findIndex((t) => !t);
   const ultimo = proximo > 0 ? r.toques[proximo - 1] : null;
   const esqueceu = proximo > 0 && ultimo && Date.now() - new Date(ultimo).getTime() > HORAS_PARA_PERGUNTAR * 3600000;
+  // O botão do próximo passo fica na faixa fixa do alto (desenharFaixa), com o Modo Bolso e o "?".
   return `
-    <section class="md-card detalhe-secao">
+    <section class="md-card detalhe-secao" id="cartaoDeslocamento">
       <h2 class="detalhe-titulo">Deslocamento</h2>
       ${esqueceu ? `<div class="visita-esqueceu" role="alert">
         <p class="tela-texto">O último toque foi "${esc(TOQUES[proximo - 1])}", às ${esc(hora(ultimo))}. Esqueceu de
@@ -334,12 +768,11 @@ function cartaoToques() {
           <input id="vis_hora_esquecida" class="form-input" type="time"></div>
         <button type="button" class="btn-secundario" data-visita="hora-esquecida">Guardar esta hora</button>
       </div>` : ''}
-      <button type="button" class="btn-toque${n === 4 ? ' completo' : ''}" data-visita="toque"${n === 4 ? ' disabled' : ''}>
-        ${n === 4 ? '✓ Deslocamento completo' : esc(TOQUES[proximo])}</button>
+      ${n === 4 ? '<button type="button" class="btn-toque completo" disabled>✓ Deslocamento completo</button>' : ''}
       <ol class="visita-horarios">${TOQUES_CURTOS.map((t, i) => `
         <li class="${r.toques[i] ? 'feito' : ''}"><span>${esc(t)}</span> <strong>${r.toques[i] ? esc(hora(r.toques[i])) : '—'}</strong></li>`).join('')}
       </ol>
-      ${n ? '<button type="button" class="btn-link-texto" data-visita="desfazer-toque">Desfazer o último toque</button>' : ''}
+      ${n ? '<button type="button" class="btn-link-texto" data-visita="desfazer-toque">Desfazer o último</button>' : ''}
       <fieldset class="form-conjunto"><legend class="form-label">Vou de</legend>
         <div class="visita-chips">${estado.meios.map((m) => `
           <button type="button" class="chip-escolha" data-meio="${esc(m.sigla)}" aria-pressed="${r.meio === m.sigla}">
@@ -363,6 +796,26 @@ function cartaoPassada() {
         <input id="vis_duracao" class="form-input" type="number" inputmode="numeric" min="1" max="600" value="${esc(r.duracao)}"></div>
       <button type="button" class="btn-link-texto" data-visita="agora">Voltar para os toques (visita de agora)</button>
     </section>`;
+}
+
+/** @param {number} ms @return {string} "1:05" */
+const minSeg = (ms) => {
+  const s = Math.round((ms || 0) / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+
+/** Um trecho gravado no Modo Bolso: ouvir, marcar como relato ou combinados, excluir. @return {string} HTML */
+function cartaoTrecho(t, i) {
+  return `<li class="trecho" data-trecho="${esc(t.id)}">
+    <div class="trecho-topo"><span>Trecho ${i + 1}</span><span>${esc(minSeg(t.ms))} · ${esc(hora(t.ini))}</span></div>
+    <audio controls preload="metadata"></audio>
+    <div class="trecho-acoes">
+      <button type="button" class="chip-escolha" data-trecho-parte="relato" aria-pressed="${t.parte !== 'combinados'}">${
+  t.parte !== 'combinados' ? '✓ ' : ''}Relato</button>
+      <button type="button" class="chip-escolha" data-trecho-parte="combinados" aria-pressed="${t.parte === 'combinados'}">${
+  t.parte === 'combinados' ? '✓ ' : ''}Combinados</button>
+      <button type="button" class="trecho-excluir" data-trecho-excluir>Excluir</button>
+    </div></li>`;
 }
 
 /** @param {!Object} a @param {number} i @return {string} HTML */
@@ -411,7 +864,7 @@ function lerCampos(area) {
     r.relato = relato.value;
     r.relato_voz = r.relato_voz || relato.dataset.ditado === 'sim';
   }
-  ['combinados', 'data', 'chegada', 'duracao'].forEach((c) => {
+  ['combinados', 'resumo', 'data', 'chegada', 'duracao'].forEach((c) => {
     const valor = v('vis_' + c);
     if (valor !== undefined) {
       r[c] = valor;
@@ -487,6 +940,38 @@ function ligarEventos(area) {
     mudar(area);
   }));
   area.querySelectorAll('[data-visita]').forEach((b) => b.addEventListener('click', () => acao(area, b.dataset.visita)));
+  // O tocador do resumo: os botões são refeitos pelo próprio tocador, então o toque é pego no contêiner.
+  tela.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-leitor]');
+    if (b) {
+      vibrar();
+      resumo.tocarBotao(b.dataset.leitor);
+    }
+  });
+  area.querySelectorAll('[data-trecho-parte]').forEach((b) => b.addEventListener('click', () => {
+    vibrar();
+    const t = r.trechos.find((x) => x.id === b.closest('[data-trecho]').dataset.trecho);
+    if (t) {
+      t.parte = b.dataset.trechoParte;
+      mudar(area);
+    }
+  }));
+  area.querySelectorAll('[data-trecho-excluir]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.closest('[data-trecho]').dataset.trecho;
+    const i = r.trechos.findIndex((x) => x.id === id);
+    if (i < 0 || !confirm('Excluir o trecho ' + (i + 1) + '? O áudio sai do celular e não pode ser recuperado.')) {
+      return;
+    }
+    lerCampos(area);
+    r.trechos.splice(i, 1);
+    if (estado.urls[id]) {
+      URL.revokeObjectURL(estado.urls[id]);
+      delete estado.urls[id];
+    }
+    await audios.apagarTrechos(estado.cf, [id]).catch(() => {});
+    avisar('Trecho excluído.');
+    mudar(area);
+  }));
 }
 
 /** @param {!HTMLElement} area @param {string} qual */
@@ -500,6 +985,9 @@ async function acao(area, qual) {
       return;
     }
     r.toques[i] = new Date().toISOString();
+    if (i === 1) {
+      resumo.pausar(); // chegou: silêncio
+    }
     vibrar(80);
     await gravarRascunho().catch(() => {});
     avisar('✓ ' + TOQUES[i] + ', às ' + hora(r.toques[i]) + '.');
@@ -551,17 +1039,84 @@ async function acao(area, qual) {
     }
     return;
   }
+  if (qual === 'bolso') {
+    entrarNoBolso(true);
+    return;
+  }
+  if (qual === 'transcrever') {
+    transcreverAgora(area);
+    return;
+  }
+  if (qual === 'resumir') {
+    resumirAgora(area);
+    return;
+  }
+  if (qual === 'amanha' || qual === 'digitar') {
+    estado.limite = false;
+    estado.situacaoRelato = qual === 'amanha' ? 'Fica para amanhã: o áudio continua guardado no celular. Amanhã, toque ' +
+      'em Transcrever agora.' : 'Ouça os trechos e escreva o relato (ou dite pelo Falar).';
+    mudar(area);
+    if (qual === 'digitar') {
+      const campo = area.querySelector('#vis_relato');
+      if (campo) {
+        campo.focus();
+      }
+    }
+    return;
+  }
   if (qual === 'descartar') {
-    if (!confirm('Descartar esta visita? O que foi preenchido aqui se perde.')) {
+    if (!confirm('Descartar esta visita? O que foi preenchido aqui se perde' + (r.trechos.length ?
+      ', inclusive o áudio gravado.' : '.'))) {
       return;
     }
     clearTimeout(esperaGravar);
+    await soltarAudios(true);
     await db.apagarConfig(chaveRascunho(estado.cf, estado.id));
     estado.rascunho = null;
     voltar('#familias/' + encodeURIComponent(estado.id));
     return;
   }
   if (qual === 'salvar') {
+    // Há áudio que ainda não virou texto: salvar o apagaria depois da confirmação. Pergunta antes (30/11/2026).
+    if (r.trechos.some((t) => !t.transcrito)) {
+      estado.escolhaAudio = true;
+      mudar(area);
+      const caixa = area.querySelector('#escolhaAudio');
+      if (caixa) {
+        caixa.scrollIntoView({block: 'center'});
+      }
+      return;
+    }
+    salvar(area);
+    return;
+  }
+  if (qual === 'escolha-transcrever') {
+    estado.escolhaAudio = false;
+    mudar(area);
+    const cartao = area.querySelector('#cartaoRelato');
+    if (cartao) {
+      cartao.scrollIntoView({block: 'start'});
+    }
+    transcreverAgora(area);
+    return;
+  }
+  if (qual === 'escolha-guardar') {
+    if (!cofre.aberto(estado.cf)) {
+      avisar('Não deu para guardar: os dados não estão abertos no celular.');
+      return;
+    }
+    try {
+      await gravarRascunho();
+    } catch (erro) {
+      avisar('Não deu para guardar no celular: ' + erro.message);
+      return;
+    }
+    estado.escolhaAudio = false;
+    avisar('Visita e áudio guardados no celular. Ela fica em Visitas em andamento.');
+    voltar('#familias/' + encodeURIComponent(estado.id));
+    return;
+  }
+  if (qual === 'escolha-sem-audio') {
     salvar(area);
   }
 }
@@ -618,8 +1173,12 @@ export function montarOperacoes(r, ctx) {
       falta('O tempo da visita vai de 1 a 600 minutos.');
     }
   }
+  // relato_origem: BOLSO quando o relato veio da transcrição do áudio do Modo Bolso (29/11/2026).
   const dados = {id_familia: ctx.id_familia, id_status_visita: 'REA', data_visita: data,
-    relato: String(r.relato).trim(), relato_origem: r.relato_voz ? 'VOZ' : 'TECLADO'};
+    relato: String(r.relato).trim(), relato_origem: r.transcrito ? 'BOLSO' : r.relato_voz ? 'VOZ' : 'TECLADO'};
+  if (String(r.resumo || '').trim()) {
+    dados.resumo = String(r.resumo).trim();
+  }
   if (chegada) {
     dados.hora_visita = chegada;
   }
@@ -662,7 +1221,7 @@ export function montarOperacoes(r, ctx) {
       id_tipo_auxilio: a.tipo, quantidade: q, unidade_medida: a.unidade || '', data_entrega: data}});
   });
   const visita = {id: ctx.tmp, data, situacao: 'REA', duracao: Number(duracao) || 0, relato: dados.relato,
-    combinados: dados.combinados || '', rezou: r.rezou || '', falou_de_fe: r.falou_de_fe || '', oms: {...(r.oms || {})},
+    combinados: dados.combinados || '', resumo: dados.resumo || '', rezou: r.rezou || '', falou_de_fe: r.falou_de_fe || '', oms: {...(r.oms || {})},
     participantes: dupla.map((id) => ({id_pessoa: id, meio_transporte: r.modo === 'agora' ? r.meio || '' : ''})),
     auxilios: auxilios.map((a) => ({tipo: a.tipo, quantidade: Number(a.quantidade) || 1, unidade: a.unidade || ''}))};
   return {operacoes, visita};
@@ -697,6 +1256,9 @@ async function salvar(area) {
     return;
   }
   clearTimeout(esperaGravar);
+  // Entrega 3: o áudio do Modo Bolso só sai do celular quando a planilha confirmar a visita (js/core/audios.js).
+  await audios.aguardarConfirmacao(estado.cf, montado.visita.id, r.trechos.map((t) => t.id)).catch(() => {});
+  await soltarAudios(false);
   await db.apagarConfig(chaveRascunho(estado.cf, estado.id)).catch(() => {});
   const d = {...estado.d, visitas: [montado.visita].concat(estado.d.visitas || [])};
   await guardarFamilia(estado.cf, estado.id, d).catch(() => {});

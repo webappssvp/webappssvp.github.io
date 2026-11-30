@@ -30,6 +30,9 @@ import * as sobre from './telas/sobre.js';
 import * as cuidados from './telas/cuidados.js';
 import * as consolidacao from './telas/consolidacao.js';
 import * as aniversarios from './core/aniversarios.js';
+import * as audios from './core/audios.js';
+import * as modoBolso from './componentes/modo_bolso.js';
+import {desligarSessaoDeMidia} from './componentes/resumo_falado.js';
 import {eventosFamilias} from './telas/familia_dados.js';
 import {ligarCompartilhar} from './componentes/compartilhar.js';
 import {esc, voltar} from './telas/comum.js';
@@ -64,6 +67,12 @@ function desenharTela() {
   // Sem sessão, a barra inferior (Menu, Nuvem, Falar, Sair) fica escondida: não há o que usar antes de entrar.
   document.body.classList.toggle('sem-sessao', !sessaoAtual());
   mostrarItensDaDiretoria();
+  // A faixa do deslocamento, o Modo Bolso e o resumo falado são só da tela de visita (29/11/2026).
+  if (hash !== '#visita') {
+    document.getElementById('faixaDeslocamento').innerHTML = '';
+    modoBolso.sairSeAtivo();
+    desligarSessaoDeMidia();
+  }
   const texto = TELAS[hash].renderizar(area, sessaoAtual(), TELAS[base] ? decodeURIComponent(resto.join('/')) : '');
   // A tela pode devolver uma função: o texto é montado na hora de ler (a lista pode chegar depois).
   definirLeitor(() => (typeof texto === 'function' ? texto() : texto));
@@ -119,6 +128,7 @@ async function apagarDadosDaConferencia(cf) {
   eventosFamilias.dispatchEvent(new CustomEvent('saiu', {detail: {conferencia: cf}}));
   await cofre.apagar(cf);
   try {
+    await audios.apagarDaConferencia(cf); // sem a chave do cofre, o áudio do Modo Bolso não abre mais
     await db.substituirDaConferencia(db.STORES.PESSOAS, cf, []);
     await db.substituirDaConferencia(db.STORES.FAMILIAS, cf, []);
   } catch (erro) {
@@ -757,6 +767,7 @@ async function iniciar() {
   // dia, não pede a senha.
   await Promise.all(conferenciasComSessao().map((cf) => cofre.restaurar(cf)));
   await sync.iniciarSync({chamar: chamarNaConferencia, conferencias: conferenciasComSessao});
+  audios.limparConfirmados(); // o áudio de visitas que a planilha já confirmou sai do celular (Modo Bolso)
   await mostrarComoFuncionaUmaVez();
   lembrarSeEsperando();
   registrarServiceWorker();

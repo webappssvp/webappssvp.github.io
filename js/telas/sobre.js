@@ -43,12 +43,18 @@ const PERGUNTAS = [
     </ul>
     <p>Nome completo, celular, e-mail, endereço e relatos das visitas ficam <strong>criptografados</strong>. No app, só
       quem tem permissão na conferência consegue abri-los. O nome curto, o bairro e a cidade ficam abertos, para as
-      listas funcionarem.</p>`,
+      listas funcionarem.</p>
+    <p>O relato gravado no <strong>Modo Bolso</strong> fica só no seu celular, também criptografado, e sai dele quando
+      a visita chega à planilha. Se o Conselho Central ligou a transcrição, o áudio vai até ele, que usa um serviço do
+      Google (o Gemini) para transformar a fala em texto e devolver o relato para você revisar. O Conselho Central não
+      guarda o áudio nem o texto.</p>`,
   fala: 'Em dois lugares. Na planilha da conferência, na conta Google do Conselho Central. E no seu celular, para a ' +
     'visita funcionar sem internet. Um desenho ou PIN tranca o app e, ao tocar em Sair, os dados da conferência saem ' +
     'do aparelho. Nome completo, celular, e-mail, endereço e relatos das visitas ficam criptografados. No app, só quem ' +
     'tem permissão na conferência consegue abri-los. O nome curto, o bairro e a cidade ficam abertos, para as listas ' +
-    'funcionarem.'},
+    'funcionarem. O relato gravado no Modo Bolso fica só no seu celular, também criptografado, e sai dele quando a ' +
+    'visita chega à planilha. Se o Conselho Central ligou a transcrição, o áudio vai até ele, que usa um serviço do ' +
+    'Google, o Gemini, para transformar a fala em texto. O Conselho Central não guarda o áudio nem o texto.'},
   {titulo: 'Vou gastar usando?', html: `
     <p>Não há cobrança para usar. Você gasta apenas um pouco do seu pacote de dados:</p>
     <ul>

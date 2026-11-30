@@ -541,7 +541,8 @@ body.tema-claro .badge-status-nuvem {
   position: relative; /* o aviso de primeira vez fica logo abaixo */
 }
 
-.barra-tela-ajuda {
+.barra-tela-ajuda,
+.botao-regra-curto {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -558,13 +559,15 @@ body.tema-claro .badge-status-nuvem {
   cursor: pointer;
 }
 
-.barra-tela-ajuda svg {
+.barra-tela-ajuda svg,
+.botao-regra-curto svg {
   width: 1.35rem;
   height: 1.35rem;
   fill: var(--md-secondary);
 }
 
-.barra-tela-ajuda:active {
+.barra-tela-ajuda:active,
+.botao-regra-curto:active {
   background-color: var(--md-surface-2);
 }
 
@@ -1605,6 +1608,16 @@ body.sem-sessao .toast-msg {
 /* Botão da barra com o que está aplicado ("Vicentinos · “ana”"): cabe até ~60% da barra, com reticências */
 .barra-tela-opcoes {
   max-width: 62%;
+}
+
+/* Com Regra, Ajuda e Opções juntos (Visitas, 30/11/2026): o título fica inteiro e é o botão Opções que encolhe */
+.barra-tela:has(.botao-regra-curto):has(.barra-tela-opcoes) .barra-tela-textos {
+  flex-shrink: 0;
+}
+
+.barra-tela:has(.botao-regra-curto) .barra-tela-opcoes {
+  flex-shrink: 1;
+  min-width: 0;
 }
 
 .barra-tela-opcoes-rotulo {

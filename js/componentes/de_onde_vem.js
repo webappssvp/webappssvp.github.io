@@ -77,6 +77,15 @@ export const botaoCombinado = (ids) => `<button type="button" class="origem orig
   esc([].concat(ids).join(','))}">${
   icone('combinado')}<span>Combinado na criação do app</span></button>`;
 
+/**
+ * O mesmo, curto: só o ícone e "Regra" (30/11/2026). Na barra da tela (definirBarra({regra: 'visita_semanal'})) e onde
+ * houver pouco espaço.
+ * @param {string} id Chave em "trechos".
+ * @return {string} HTML do botão.
+ */
+export const botaoRegraCurto = (id) => `<button type="button" class="botao-regra-curto" data-regra="${esc(id)}"
+  aria-label="Regra: o que diz sobre isto" title="O que diz a Regra">${icone('regra')}<span>Regra</span></button>`;
+
 /** @return {!HTMLElement} */
 function $gaveta() {
   let g = document.getElementById('scrimOrigem');

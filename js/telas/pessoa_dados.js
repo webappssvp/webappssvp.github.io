@@ -105,7 +105,8 @@ export const chaveBaixados = (cf) => 'detalhes_baixados:' + cf;
  * Versão do que a cópia guarda. Aumentar quando a cópia passar a guardar algo novo: a próxima conferência baixa tudo.
  * 2: com os detalhes das famílias (14/11/2026).
  */
-const VERSAO_COPIA = 4; // 3 (16/11/2026): as visitas dos últimos 2 meses; 4 (28/11/2026): a data de nascimento
+// 3 (16/11/2026): as visitas dos últimos 2 meses; 4 (28/11/2026): a data de nascimento; 5 (29/11/2026): o resumo da visita
+const VERSAO_COPIA = 5;
 
 /** Campos de "pessoas" decifrados para quem vê os contatos (a data de nascimento desde 28/11/2026). */
 const CIFRADOS_PESSOA = ['nome', 'email', 'celular', 'data_nascimento'];

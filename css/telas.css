@@ -1390,6 +1390,8 @@ body.tema-claro .endereco-conferir {
 }
 .origem-regra { color: var(--md-secondary); border-color: currentColor; }
 .origem-combinado { border-style: dashed; }
+/* O curto (casca.css), no meio da tela: mesma altura e espaço dos outros */
+.origens .botao-regra-curto { min-height: 3rem; margin: 0.15rem 0.5rem 0.15rem 0; vertical-align: middle; }
 .origens { display: flex; flex-wrap: wrap; align-items: center; }
 
 .gaveta-origem {
@@ -2545,4 +2547,173 @@ body.tema-claro .selo-aniversario.e-hoje {
   font-size: 0.85rem;
   color: var(--md-on-surface-variant);
   line-height: 1.4;
+}
+
+/* ---------- Modo Bolso e resumo falado (29/11/2026; vieram do testes/relatos_visitas/t4_ida_e_volta.html) ---------- */
+
+/* A faixa fixa do alto, só na tela de visita: o próximo passo, o Modo Bolso e o "?" */
+.faixa-deslocamento {
+  flex-shrink: 0;
+  padding: 0.45rem 0.75rem 0.55rem;
+  background-color: var(--md-surface-2);
+  border-bottom: 1px solid var(--md-border-subtle);
+}
+.faixa-deslocamento:empty { display: none; }
+.faixa-linha { display: flex; align-items: stretch; gap: 0.45rem; }
+.faixa-linha .btn-toque {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  min-height: 3.75rem;
+  padding: 0.45rem 1rem;
+  font-size: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.faixa-linha .btn-toque small { font-size: 0.8rem; font-weight: 400; opacity: 0.9; }
+.faixa-linha .btn-bolso {
+  flex: 0 0 auto;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--ssvp-blue);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-ajuda-redonda {
+  flex: 0 0 2.75rem;
+  border: 1.5px solid var(--md-secondary);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--md-secondary);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-ajuda-redonda[aria-expanded="true"] { background: var(--md-secondary); color: #ffffff; }
+.faixa-explica {
+  margin: 0.5rem 0 0;
+  max-height: 55vh;
+  max-height: 55dvh;
+  overflow-y: auto;
+  padding: 0.7rem 0.8rem;
+  background: var(--md-surface-3);
+  border: 1px solid var(--md-border-strong);
+  border-radius: 0.8rem;
+  color: var(--md-on-surface);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.faixa-explica h3 { margin: 0.6rem 0 0.25rem; font-size: 1rem; }
+.faixa-explica h3:first-child { margin-top: 0; }
+.faixa-explica p, .faixa-explica ol { margin: 0 0 0.4rem; }
+.faixa-explica ol { padding-left: 1.3rem; }
+
+/* O tocador do resumo (Antes de bater na porta) */
+.tocador { margin-top: 0.4rem; border: 1px solid var(--md-border-soft); border-radius: 0.8rem; overflow: hidden; }
+.tocador-texto { padding: 0.7rem 0.8rem; background: var(--md-surface-2); }
+.tocador-texto p { margin: 0.2rem 0; line-height: 1.4; }
+.tocador-onde { font-size: 0.85rem; font-weight: 700; color: var(--md-on-surface-variant); }
+.tocador-texto.falando { box-shadow: inset 4px 0 0 var(--ssvp-blue); }
+.tocador-botoes { display: grid; grid-template-columns: 1fr 1fr 1fr; border-top: 1px solid var(--md-border-soft); }
+.tocador-botoes button {
+  min-height: 3.4rem;
+  border: 0;
+  border-right: 1px solid var(--md-border-soft);
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tocador-botoes button:last-child { border-right: 0; }
+.tocador-botoes button:disabled { opacity: 0.4; cursor: default; }
+
+/* Os trechos gravados no Modo Bolso (cartão Relato) */
+.bolso-botao { width: 100%; min-height: 3.5rem; margin: 0.6rem 0 0.2rem; font-size: 1.02rem; }
+.trechos { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.trecho { padding: 0.65rem 0.75rem; background: var(--md-surface-2); border: 1px solid var(--md-border-subtle); border-radius: 0.75rem; }
+.trecho-topo { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 700; color: var(--md-on-surface); }
+.trecho-topo span:last-child { font-weight: 400; color: var(--md-on-surface-variant); font-variant-numeric: tabular-nums; }
+.trecho audio { display: block; width: 100%; height: 40px; margin: 0.45rem 0; }
+.trecho-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.trecho-acoes .chip-escolha { min-height: 40px; }
+.trecho-excluir {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--md-border-soft);
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--cor-sair);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* A tela do Modo Bolso: a faixa de toque com 25% da altura no alto; o resto preto e sem resposta ao toque */
+.modo-bolso {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: none;
+  background: #000000;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+body.no-bolso { overflow: hidden; }
+body.no-bolso .modo-bolso { display: flex; flex-direction: column; }
+.bolso-zona {
+  height: 25vh;
+  height: 25dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0 1rem;
+  background: #0b1730;
+  border-bottom: 1px solid #1f2937;
+  color: #cbd5e1;
+  text-align: center;
+}
+.bolso-zona strong { font-size: 1.25rem; }
+.bolso-zona small { font-size: 0.85rem; color: #8b95a5; }
+.modo-bolso.gravando .bolso-zona { background: #2a0d0d; color: #fecaca; }
+.bolso-preto { flex: 1 1 auto; }
+.bolso-base { padding: 0 1.5rem calc(28px + env(safe-area-inset-bottom)); }
+.bolso-base button {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: #0a0a0a;
+  color: #8b95a5;
+  border: 1px solid #1f2937;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bolso-confirmar { display: none; }
+.modo-bolso.confirmando .bolso-confirmar { display: block; }
+.modo-bolso.confirmando #bolsoSair { display: none; }
+.bolso-confirmar p { margin: 0 0 4px; text-align: center; color: #9ca3af; font-weight: 700; }
+
+/* A mensagem do andamento da transcrição, no cartão Relato */
+.relato-situacao {
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 4px solid var(--md-amber);
+  background: var(--md-surface-2);
+  border-radius: 0.5rem;
+  color: var(--md-on-surface);
+  font-size: 0.92rem;
 }

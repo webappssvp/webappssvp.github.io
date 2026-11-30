@@ -15,6 +15,7 @@
 
 import {vibrar} from '../core/preferencias.js';
 import {iconeSync} from './icone_sync.js';
+import {botaoRegraCurto} from './de_onde_vem.js';
 import {ajudaPulsa, chaveAtual} from './tutorial.js';
 
 /** Ícones do Material Symbols (viewBox 0 -960 960 960). */
@@ -52,7 +53,8 @@ const esc = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({'&': '&amp;', 
   '\'': '&#39;'}[c]));
 
 /*
- * definirBarra({titulo, voltar?, compartilhar?, opcoes?}) — compartilhar: {rota, cf, oQue} (ícone ao lado do título)
+ * definirBarra({titulo, voltar?, compartilhar?, regra?, opcoes?}) — compartilhar: {rota, cf, oQue} (ícone ao lado do título);
+ * regra: chave de siglas/regra_trechos.json (botão "Regra", 30/11/2026)
  * opcoes:
  *   busca:    {valor, rotulo, aoMudar(texto)}
  *   filtros:  [{titulo, valor, padrao, tipo?: 'lista'|'select', itens: [{valor, texto, n?, aEnviar?}], aoEscolher(valor)}]
@@ -207,6 +209,7 @@ function desenharBarra() {
       barra-tela-compartilhar" data-compartilhar="${esc(c.compartilhar.rota)}" data-compartilhar-cf="${
   esc(c.compartilhar.cf || '')}" data-compartilhar-oque="${esc(c.compartilhar.oQue || '')}" aria-label="Compartilhar"
       title="Compartilhar">${icone('compartilhar')}</button>` : ''}
+    ${c.regra ? botaoRegraCurto(c.regra) : ''}
     ${tutorial ? `<button type="button" class="barra-tela-ajuda${pulsa ? ' pulsando' : ''}" data-barra="ajuda"
       aria-label="Ajuda: como esta tela funciona">${icone('ajuda')}<span>Ajuda</span></button>` : ''}
     ${o ? botaoOpcoes(n, linha) : ''}`;

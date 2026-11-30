@@ -1,24 +1,35 @@
 /**
  * @fileoverview Visitas (#visitas): primeira versão, antes da agenda (etapa 2 de mvp/telas/06_visitas.md).
  *
- * As famílias atendidas em três grupos: visitas em andamento (guardadas no celular), as que precisam de visita
- * (mais de 7 dias sem visita, ou nenhuma: Art. 26, visita semanal) e as visitadas nos últimos 7 dias. Cada uma
- * abre a família ou vai direto para "Registrar visita" (#visita/<id>).
+ * As famílias atendidas em três grupos: as visitas em andamento (guardadas no celular), as visitadas nos últimos
+ * 7 dias (antes das outras desde 30/11/2026; a mais recente primeiro) e as que precisam de visita (mais de 7 dias sem visita, ou nenhuma: Art. 26, visita
+ * semanal). Cada uma abre a família ou vai direto para "Registrar visita" (#visita/<id>).
  */
 
 import {esc, pedirConexao} from './comum.js';
-import {definirBarra, barraOcupada} from '../componentes/barra_tela.js';
-import {botaoRegra} from '../componentes/de_onde_vem.js';
+import {atualizarOpcoes, definirBarra, barraOcupada} from '../componentes/barra_tela.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
+import {acaoSincronizar} from '../componentes/painel_sync.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {eventosFamilias, NOME_DA_SITUACAO, SITUACOES, atualizarLista} from './familia_dados.js';
-import {chaveRascunho} from './visita.js';
+import {chaveRascunho, excluirVisitaEmAndamento} from './visita.js';
+import {avisar} from '../casca.js';
+import {vibrar} from '../core/preferencias.js';
 import {botaoDoItem, guardadosDaLista} from '../componentes/folha_item.js';
 import {eventosDados} from './pessoa_dados.js';
 
+/** Opções → Mostrar (30/11/2026): os grupos da tela. */
+const FILTROS = [{id: 'TODAS', texto: 'Todas'}, {id: 'andamento', texto: 'Em andamento'}, {id: 'visitadas', texto: 'Visitadas'},
+  {id: 'precisam', texto: 'Precisam'}];
+
+/** Busca e filtros, ao abrir e em "Limpar". */
+const SEM_FILTRO = {filtro: 'TODAS', busca: '', bairro: ''};
+
 const estado = {
+  ...SEM_FILTRO,
+  fila: [],
   conferencia: '',
   familias: null,
   emAndamento: new Set(),
@@ -34,7 +45,8 @@ let sessaoAtual = null;
 
 eventosFamilias.addEventListener('saiu', (e) => {
   if (e.detail.conferencia === estado.conferencia) {
-    Object.assign(estado, {conferencia: '', familias: null, erro: '', estados: {}, guardados: {}, carregando: false});
+    Object.assign(estado, {conferencia: '', familias: null, erro: '', estados: {}, guardados: {}, carregando: false, fila: [],
+      ...SEM_FILTRO});
   }
 });
 
@@ -61,10 +73,28 @@ export function renderizar(area, sessao) {
   areaAtual = area;
   sessaoAtual = sessao;
   if (estado.conferencia !== sessao.id_conferencia) {
-    Object.assign(estado, {conferencia: sessao.id_conferencia, familias: null, erro: ''});
+    Object.assign(estado, {conferencia: sessao.id_conferencia, familias: null, erro: '', ...SEM_FILTRO});
   }
-  definirBarra({titulo: 'Visitas'});
+  definirBarra({titulo: 'Visitas', regra: 'visita_semanal', opcoes: opcoesDaBarra()});
   area.innerHTML = '<div class="tela-pessoas tela-visitas" id="telaVisitas"></div>';
+  // Excluir a visita em andamento (29/11/2026): o rascunho e o áudio gravado saem do celular.
+  area.querySelector('#telaVisitas').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-excluir-andamento]');
+    if (!b) {
+      return;
+    }
+    vibrar();
+    const id = b.dataset.excluirAndamento;
+    const f = (estado.familias || []).find((x) => x.id === id);
+    if (!confirm('Excluir a visita em andamento' + (f ? ' à ' + f.nome : '') + '? O que foi preenchido e o áudio ' +
+      'gravado saem do celular.')) {
+      return;
+    }
+    await excluirVisitaEmAndamento(estado.conferencia, id);
+    avisar('Visita em andamento excluída.');
+    await lerGuardadas();
+    desenhar();
+  });
   desenhar();
   carregar();
   return textoParaOuvir;
@@ -86,13 +116,15 @@ async function lerGuardadas() {
   if (estado.conferencia !== cf) {
     return;
   }
+  estado.fila = fila;
   estado.emAndamento = new Set(ids.filter((id, i) => andamento[i]));
   estado.estados = sync.estadosPorPessoa(fila, cf);
   estado.guardados = guardados;
   estado.familias = guardadas.length || estado.familias ? Object.values(porId) : null;
 }
 
-async function carregar() {
+/** @param {boolean=} completo Baixa tudo (Opções → sincronizar), não só o que mudou. */
+async function carregar(completo = false) {
   const cf = estado.conferencia;
   await lerGuardadas();
   desenhar();
@@ -102,7 +134,7 @@ async function carregar() {
   estado.carregando = true;
   barraOcupada(true);
   try {
-    await atualizarLista(cf, (acao, dados) => chamarComSessao(acao, dados), false);
+    await atualizarLista(cf, (acao, dados) => chamarComSessao(acao, dados), completo);
     estado.erro = '';
     await lerGuardadas();
   } catch (erro) {
@@ -130,14 +162,54 @@ function atendida(f) {
   return Boolean(s && s.ativa) && !f.encerrada;
 }
 
-/** @return {{andamento: !Array, precisam: !Array, visitadas: !Array}} */
+/** @param {string} texto @return {string} Minúsculas e sem acento, para a busca. */
+const simplificar = (texto) => String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** @return {!Object} Opções da barra da tela: buscar, mostrar (grupo e bairro) e sincronizar. */
+function opcoesDaBarra() {
+  const todos = separar((estado.familias || []).filter(atendida));
+  const n = {andamento: todos.andamento.length, visitadas: todos.visitadas.length, precisam: todos.precisam.length};
+  n.TODAS = n.andamento + n.visitadas + n.precisam;
+  const mudar = (campo) => (valor) => {
+    estado[campo] = valor;
+    desenhar();
+  };
+  const filtros = [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODAS', aoEscolher: mudar('filtro'),
+    itens: FILTROS.map((f) => ({valor: f.id, texto: f.texto, n: n[f.id]}))}];
+  const bairros = [...new Set((estado.filtro === 'TODAS' ? Object.values(todos).flat() : todos[estado.filtro])
+      .map((f) => f.bairro).filter(Boolean).concat(estado.bairro || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (bairros.length > 1 || estado.bairro) {
+    filtros.push({titulo: 'Bairro', tipo: 'select', valor: estado.bairro, padrao: '', aoEscolher: mudar('bairro'),
+      itens: [{valor: '', texto: 'Todos os bairros'}].concat(bairros.map((b) => ({valor: b, texto: b})))});
+  }
+  return {
+    busca: {valor: estado.busca, rotulo: 'Buscar família', aoMudar: mudar('busca')},
+    filtros,
+    acoes: [acaoSincronizar(estado.fila, estado.conferencia, () => carregar(true))],
+    aoLimpar: () => {
+      Object.assign(estado, SEM_FILTRO);
+      desenhar();
+    },
+  };
+}
+
+/** @return {{andamento: !Array, precisam: !Array, visitadas: !Array}} Os grupos, com a busca e os filtros. */
 function grupos() {
-  const lista = (estado.familias || []).filter(atendida)
+  const busca = simplificar(estado.busca.trim());
+  const g = separar((estado.familias || []).filter(atendida).filter((f) => (!estado.bairro || f.bairro === estado.bairro) &&
+    (!busca || simplificar(f.nome).includes(busca))));
+  return estado.filtro === 'TODAS' ? g : {andamento: [], precisam: [], visitadas: [], [estado.filtro]: g[estado.filtro]};
+}
+
+/** @param {!Array<!Object>} familias @return {{andamento: !Array, precisam: !Array, visitadas: !Array}} */
+function separar(familias) {
+  const lista = familias
       .sort((a, b) => diasDesde(b.ultima_visita) - diasDesde(a.ultima_visita) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const andamento = lista.filter((f) => estado.emAndamento.has(f.id));
   const resto = lista.filter((f) => !estado.emAndamento.has(f.id));
   return {andamento, precisam: resto.filter((f) => diasDesde(f.ultima_visita) > 7),
-    visitadas: resto.filter((f) => diasDesde(f.ultima_visita) <= 7)};
+    visitadas: resto.filter((f) => diasDesde(f.ultima_visita) <= 7)
+        .sort((a, b) => diasDesde(a.ultima_visita) - diasDesde(b.ultima_visita) || a.nome.localeCompare(b.nome, 'pt-BR'))};
 }
 
 /** @param {!Object} f @return {{texto: string, nivel: string}} */
@@ -175,6 +247,8 @@ function cartao(f, andamento) {
     estado: estado.estados[f.id] || sync.ESTADOS.CONFIRMADO, guardadoEm: estado.guardados[f.id] || ''})}</div>
       ${registra() ? `<a class="${andamento ? 'btn-submit' : 'btn-secundario'} btn-link visitas-registrar"
         href="#visita/${id}">${andamento ? '▶ Continuar a visita' : 'Registrar visita'}</a>` : ''}
+      ${registra() && andamento ? `<button type="button" class="btn-link-texto" data-excluir-andamento="${esc(f.id)}">
+        Excluir a visita em andamento</button>` : ''}
     </li>`;
 }
 
@@ -196,6 +270,7 @@ function desenhar() {
   if (!tela || location.hash.split('/')[0] !== '#visitas') {
     return;
   }
+  atualizarOpcoes(opcoesDaBarra());
   if (!estado.familias) {
     tela.innerHTML = `<p class="pessoas-situacao${estado.erro ? ' com-erro' : ''}" role="status">${estado.erro ? esc(estado.erro) :
       estado.carregando || navigator.onLine ? 'Buscando as famílias da conferência' + CARD_BAIXANDO :
@@ -206,12 +281,12 @@ function desenhar() {
   const total = g.andamento.length + g.precisam.length + g.visitadas.length;
   tela.innerHTML = `
     ${estado.erro ? `<p class="pessoas-situacao com-erro" role="status">${esc('Lista guardada no celular. ' + estado.erro)}</p>` : ''}
-    ${total ? '' : '<p class="tela-texto">Nenhuma família atendida nesta conferência.</p>'}
+    ${total ? '' : `<p class="tela-texto">${estado.filtro !== 'TODAS' || estado.busca.trim() || estado.bairro ?
+    'Nenhuma família com esta busca ou filtro.' : 'Nenhuma família atendida nesta conferência.'}</p>`}
     ${secao('Visitas em andamento', g.andamento, true)}
-    ${secao('Precisam de visita', g.precisam, false,
-      `<p class="detalhe-nota">Mais de 7 dias sem visita, ou nenhuma: em amarelo; mais de 14 dias, em vermelho.</p>
-      <p class="origens">${botaoRegra('visita_semanal')}</p>`)}
     ${secao('Visitadas nos últimos 7 dias', g.visitadas, false)}
+    ${secao('Precisam de visita', g.precisam, false,
+      `<p class="detalhe-nota">Mais de 7 dias sem visita, ou nenhuma: em amarelo; mais de 14 dias, em vermelho.</p>`)}
     <p class="detalhe-nota">A agenda (minhas visitas, agendar e designar as duplas na reunião) chega na próxima etapa.</p>`;
 }
 
@@ -225,7 +300,11 @@ function textoParaOuvir() {
   if (g.andamento.length) {
     partes.push('Em andamento: ' + g.andamento.map((f) => f.nome).join(', ') + '.');
   }
-  partes.push(g.precisam.length ? 'Precisam de visita: ' + g.precisam.slice(0, 10).map((f) => f.nome + ', ' +
+  if (g.visitadas.length) {
+    partes.push('Visitadas nos últimos 7 dias: ' + g.visitadas.slice(0, 10).map((f) => f.nome).join(', ') + '.');
+  }
+  const filtrando = estado.filtro !== 'TODAS' || estado.busca.trim() || estado.bairro;
+  partes.push(filtrando && !g.precisam.length ? '' : g.precisam.length ? 'Precisam de visita: ' + g.precisam.slice(0, 10).map((f) => f.nome + ', ' +
     ultimaVisita(f).texto.toLowerCase()).join('; ') + '.' : 'Todas as famílias foram visitadas nos últimos 7 dias.');
   return partes.join(' ');
 }

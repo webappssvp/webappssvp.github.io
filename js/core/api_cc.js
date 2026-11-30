@@ -49,7 +49,12 @@ export async function chamarCC(urlApi, acao, dados = {}) {
   }
 }
 
-/** @param {string} urlApi @param {string} acao @param {!Object} dados @return {!Promise<!Object>} */
+/**
+ * @param {string} urlApi
+ * @param {string} acao
+ * @param {!Object} dados _esperaMs (não vai ao servidor): espera maior que a de sempre (a transcrição de um áudio).
+ * @return {!Promise<!Object>}
+ */
 async function chamarCCSemMedir(urlApi, acao, dados) {
   if (!urlApi) {
     throw new ErroCC('Este Conselho Central ainda não está ligado ao aplicativo.', 'SEM_URL_API');
@@ -57,14 +62,15 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
   if (!navigator.onLine) {
     throw new ErroCC('Sem internet agora. Tente de novo quando estiver conectado.', 'SEM_INTERNET');
   }
+  const {_esperaMs: esperaMs, ...campos} = dados;
   const controle = new AbortController();
-  const espera = setTimeout(() => controle.abort(), ESPERA_MS);
+  const espera = setTimeout(() => controle.abort(), esperaMs || ESPERA_MS);
   let resposta;
   try {
     resposta = await fetch(urlApi, {
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({...dados, acao}),
+      body: JSON.stringify({...campos, acao}),
       signal: controle.signal,
     });
   } catch (erro) {

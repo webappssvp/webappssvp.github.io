@@ -39,9 +39,6 @@ const ICONES_DO_CARTAO = (oQue) => ({alvo: '.botao-item', titulo: 'Os ícones do
     'mostra se a última mudança já chegou à planilha: com ✓, chegou; com seta, está esperando a internet. Toque ' +
     'nos ícones para guardar ou enviar só este.'});
 
-const REGRA = {alvo: '.origem-regra', titulo: 'O que diz a Regra',
-  texto: 'Estes botões mostram o trecho da Regra da SSVP que explica o porquê de cada parte.'};
-
 const SEM_INTERNET = (onde) => ({alvo: onde, titulo: 'Sem internet',
   texto: 'Os dados guardados no celular ficam trancados. Digite a sua senha do app para abri-los.'});
 
@@ -204,15 +201,17 @@ export const TUTORIAIS = {
     titulo: 'Visitas',
     passos: [
       {alvo: '.barra-tela-titulo', titulo: 'A tela Visitas',
-        texto: 'As famílias organizadas pela visita: as que estão em andamento, as que precisam de visita e as já ' +
-          'visitadas.'},
+        texto: 'As famílias organizadas pela visita: as que estão em andamento, as visitadas nos últimos 7 ' +
+          'dias e as que precisam de visita.'},
+      {alvo: '[data-barra="opcoes"]', titulo: 'Opções',
+        texto: 'Toque para buscar uma família pelo nome, mostrar só um grupo ou um bairro, ou atualizar a lista.'},
       {secao: 'Visitas em andamento', titulo: 'Em andamento',
         texto: 'Visitas que você começou a registrar e ainda não salvou. Toque em Continuar a visita.'},
+      {secao: 'Visitadas nos últimos 7 dias', titulo: 'Já visitadas', texto: 'As famílias visitadas nesta semana.'},
       {secao: 'Precisam de visita', titulo: 'Precisam de visita',
         texto: 'Famílias sem visita há mais de 7 dias (amarelo) ou mais de 14 dias (vermelho), ou ainda sem nenhuma.'},
       {alvo: '.visitas-registrar', titulo: 'Registrar visita', texto: 'Abre o registro da visita a esta família.'},
-      {secao: 'Visitadas nos últimos 7 dias', titulo: 'Já visitadas', texto: 'As famílias visitadas nesta semana.'},
-      REGRA,
+      {alvo: '.botao-regra-curto', titulo: 'Regra', texto: 'Mostra o que a Regra da SSVP diz sobre as visitas.'},
       AJUDA,
     ],
   },
@@ -371,15 +370,15 @@ export const TREINOS = {
         erro: 'Cada família tem um botão "Registrar visita" logo abaixo do cartão. Toque no botão destacado.',
         semAlvo: 'Não encontrei uma família para visitar. Visitantes e benfeitores não registram visitas: entre com a ' +
           'conta de um vicentino.'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Estou saindo', titulo: 'Saindo de casa',
-        pede: 'Toque em Estou saindo. O app anota a hora.',
-        erro: 'É o botão azul grande, em Deslocamento. Na visita de verdade, toque nele ao sair de casa.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Início', titulo: 'Saindo de casa',
+        pede: 'Toque em Início, no alto da tela. O app anota a hora.',
+        erro: 'É o botão azul grande, no alto da tela. Na visita de verdade, toque nele ao sair de casa.'},
       {alvo: '[data-meio]', perto: '.visita-chips', tipo: 'tocar', pularSeExiste: '[data-meio][aria-pressed="true"]', titulo: 'Como você vai',
         pede: 'Toque em como você vai até a família: a pé, de ônibus, de carro…',
         erro: 'Escolha uma das opções destacadas, abaixo de "Vou de".'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Cheguei à casa da família', titulo: 'Chegando à família',
-        pede: 'Toque em Cheguei à casa da família.',
-        erro: 'O mesmo botão azul grande mudou de nome. Toque nele ao chegar.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Chegada', titulo: 'Chegando à família',
+        pede: 'Toque em Chegada, ao chegar à casa da família.',
+        erro: 'O mesmo botão azul grande, no alto da tela, mudou de nome. Toque nele ao chegar.'},
       {alvo: '[data-parceiro]', perto: '.visita-chips', tipo: 'tocar', opcional: true, pularSeExiste: '[data-parceiro][aria-pressed="true"]',
         titulo: 'Sua dupla', pede: 'Toque no nome de quem foi com você.',
         erro: 'Em "Dupla", toque no nome de um vicentino. A Regra pede a visita de preferência em dupla.'},
@@ -390,10 +389,10 @@ export const TREINOS = {
       {alvo: '[data-simnao="rezou"]', perto: '.visita-chips', tipo: 'tocar', pularSeExiste: '[data-simnao="rezou"][aria-pressed="true"]',
         titulo: 'Fé', pede: 'Vocês rezaram juntos? Toque em Sim ou Não.',
         erro: 'Em "Rezamos juntos?", toque em Sim ou em Não.'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Saí da casa da família', titulo: 'Saindo da família',
-        pede: 'Toque em Saí da casa da família.', erro: 'Suba um pouco a tela: é o botão azul grande, em Deslocamento.'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Cheguei de volta', titulo: 'De volta',
-        pede: 'Toque em Cheguei de volta.', erro: 'É o mesmo botão azul grande, em Deslocamento.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Saída', titulo: 'Saindo da família',
+        pede: 'Toque em Saída, ao sair da casa da família.', erro: 'É o botão azul grande, no alto da tela.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Término', titulo: 'De volta',
+        pede: 'Toque em Término, ao chegar de volta.', erro: 'É o mesmo botão azul grande, no alto da tela.'},
       {alvo: '[data-visita="salvar"]', tipo: 'tocar', espera: 'salvar', titulo: 'Salvar',
         pede: 'Toque em Salvar a visita.', erro: 'Role até o fim da tela: é o botão azul "Salvar a visita".'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',

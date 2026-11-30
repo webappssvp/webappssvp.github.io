@@ -194,6 +194,38 @@ export async function cifrar(cf, valor) {
 }
 
 /**
+ * Cifra bytes (o áudio do Modo Bolso, 29/11/2026), com a mesma chave, sem passar por JSON.
+ * @param {string} cf
+ * @param {!ArrayBuffer} bytes
+ * @return {!Promise<{iv: !Uint8Array, cifrado: !ArrayBuffer}>}
+ */
+export async function cifrarBytes(cf, bytes) {
+  const chave = abertas[cf];
+  if (!chave) {
+    throw new Error('Cofre fechado.');
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return {iv, cifrado: await crypto.subtle.encrypt({name: 'AES-GCM', iv}, chave, bytes)};
+}
+
+/**
+ * @param {string} cf
+ * @param {{iv: !Uint8Array, cifrado: !ArrayBuffer}} registro
+ * @return {!Promise<?ArrayBuffer>} Os bytes, ou null se não abre.
+ */
+export async function decifrarBytes(cf, registro) {
+  const chave = abertas[cf];
+  if (!chave || !registro) {
+    return null;
+  }
+  try {
+    return await crypto.subtle.decrypt({name: 'AES-GCM', iv: registro.iv}, chave, registro.cifrado);
+  } catch (erro) {
+    return null;
+  }
+}
+
+/**
  * @param {string} cf
  * @param {{iv: !Uint8Array, cifrado: !ArrayBuffer}} registro
  * @return {!Promise<*>} O valor, ou null se não abre.

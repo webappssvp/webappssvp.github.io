@@ -256,8 +256,8 @@ export const DIAS_DE_VISITAS = 61;
 /** @return {string} "AAAA-MM-DD" de 2 meses atrás. */
 export const desdeVisitas = () => new Date(Date.now() - DIAS_DE_VISITAS * 86400000).toISOString().slice(0, 10);
 
-/** Campos cifrados da visita: o relato e o que ficou combinado. */
-export const CIFRADOS_VISITA = ['relato', 'combinados'];
+/** Campos cifrados da visita: o relato, o que ficou combinado e o resumo para a próxima visita (29/11/2026). */
+export const CIFRADOS_VISITA = ['relato', 'combinados', 'resumo'];
 
 /** Domínios da avaliação OMS (colunas oms_*). */
 export const DOMINIOS_OMS = ['fisico', 'psicologico', 'independencia', 'relacoes', 'ambiente', 'espiritual'];
@@ -297,6 +297,7 @@ export function montarVisitas(visitas, participantesDe, auxiliosDe) {
     });
     return {id, data: dia(v.data_visita), situacao: String(v.id_status_visita || '').toUpperCase(),
       duracao: Number(v.duracao_minutos) || 0, relato: String(v.relato || ''), combinados: String(v.combinados || ''),
+      resumo: String(v.resumo || ''),
       rezou: simNao(v.rezou), falou_de_fe: simNao(v.falou_de_fe), oms,
       participantes: participantesDe(id).filter((p) => !encerrado(p)).map((p) => ({id_pessoa: String(p.id_pessoa),
         meio_transporte: String(p.meio_transporte || '')})),
