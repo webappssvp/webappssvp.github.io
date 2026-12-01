@@ -120,6 +120,9 @@ export async function transcrever(op) {
             combinados_marcados: textos.combinados.join(' ')});
         }
         const r = await op.chamar('transcrever', pedido);
+        if (op.aoContar) {
+          op.aoContar(r); // quantas visitas já contam no limite de hoje
+        }
         if (r.texto) {
           doTrecho.push(r.texto);
         }

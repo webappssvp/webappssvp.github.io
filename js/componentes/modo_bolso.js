@@ -22,8 +22,9 @@ import * as resumo from './resumo_falado.js';
 import {avisar} from '../casca.js';
 
 const CONFIG = {pedacoMs: 5000, bits: 24000, toqueMinMs: 700, toqueMaxMs: 2500, resumoMs: 3000, resumoMaxMs: 8000,
-  moverMaxPx: 28, lembreteMs: 30000, esperaGravarMs: 3000};
-const FALAS = ['gravando', 'pausado', 'parou', 'guardado', 'pausa', 'continua', 'proxima', 'anterior', 'inicio', 'fim'];
+  moverMaxPx: 28, lembreteMs: 30000, esperaGravarMs: 3000, avisoMs: 8 * 60000, bateriaMin: 0.15};
+const FALAS = ['gravando', 'pausado', 'parou', 'guardado', 'pausa', 'continua', 'proxima', 'anterior', 'inicio', 'fim',
+  'roteiro', 'oito_minutos', 'bateria'];
 const CHEGADA = 1;
 const SAIDA = 2;
 const TERMINO = 3;
@@ -44,7 +45,7 @@ const vibra = () => typeof navigator.vibrate === 'function';
 
 /** O estado do Modo Bolso (um por vez). */
 const S = {op: null, ctx: null, sons: {}, stream: null, rec: null, trecho: null, fila: Promise.resolve(), estado: 'fora',
-  aoParar: null, parando: false, wake: null, lembrete: 0, toque: null, ativos: new Set(), tinhaClaro: false, saiuEm: 0};
+  aoParar: null, parando: false, wake: null, lembrete: 0, toque: null, ativos: new Set(), tinhaClaro: false, saiuEm: 0, bateria: null, avisouBateria: false};
 
 /** @return {boolean} O Modo Bolso está na tela. */
 export const ativo = () => S.estado !== 'fora';
@@ -257,12 +258,37 @@ async function ligarMicrofone() {
   S.stream.getAudioTracks()[0].addEventListener('ended', () => falhar());
 }
 
+/**
+ * Na volta (01/12/2026): bateria a 15% ou menos, uma vez (o iPhone não informa). Nunca na ida nem na casa da família.
+ * @return {!Promise<void>}
+ */
+async function conferirBateria() {
+  const b = S.bateria;
+  if (b && !S.avisouBateria && !b.charging && b.level <= CONFIG.bateriaMin &&
+      ['gravando', 'pausado', 'falhou'].includes(S.estado)) {
+    S.avisouBateria = true;
+    await falar('bateria');
+  }
+}
+
+/** Aos 8 minutos gravados nesta visita, avisa uma vez: a transcrição aceita 10. */
+async function conferirTempo() {
+  if (S.estado === 'gravando' && S.op && !S.op.avisouTempo() && S.op.msGravados() >= CONFIG.avisoMs) {
+    S.op.marcarTempo();
+    await falar('oito_minutos');
+  }
+}
+
 async function gravar() {
   S.estado = 'mudando';
   clearInterval(S.lembrete);
   try {
     await ligarMicrofone();
     vibrar(60);
+    if (S.op.faltaRoteiro()) {
+      S.op.marcarRoteiro(); // uma vez por visita: o que contar
+      await falar('roteiro');
+    }
     await falar('gravando');
     await bipe(880, 130);
     const tipo = tipoDeAudio();
@@ -284,6 +310,8 @@ async function gravar() {
         await audios.guardarPedaco(S.op.cf, S.op.idFamilia, trecho.id, ordem, await pedaco.arrayBuffer(), trecho.tipo);
         trecho.ms = Date.now() - inicio;
         S.op.aoAtualizarTrecho(trecho);
+        // Fora da fila: a fala não segura a gravação dos pedaços.
+        conferirTempo().then(conferirBateria).catch(() => {});
       }).catch(() => falhar());
     };
     rec.onstop = () => {
@@ -417,7 +445,8 @@ async function passo() {
  * Entra no Modo Bolso (num toque da pessoa: o navegador só libera som, microfone e tela acesa assim).
  * @param {{cf: string, idFamilia: string, passo: function(): number, registrarPasso: function(number): !Promise,
  *     aoNovoTrecho: function(!Object), aoAtualizarTrecho: function(!Object), aoSair: function(): !Promise,
- *     lerResumo: boolean, gravarAoEntrar: boolean}} op gravarAoEntrar: o botão tocado foi o de gravar.
+ *     lerResumo: boolean, gravarAoEntrar: boolean, faltaRoteiro: function(): boolean, marcarRoteiro: function(),
+ *     msGravados: function(): number, avisouTempo: function(): boolean, marcarTempo: function()}} op gravarAoEntrar: o botão tocado foi o de gravar.
  */
 export async function entrar(op) {
   if (ativo()) {
@@ -459,6 +488,13 @@ export async function entrar(op) {
   if ('wakeLock' in navigator) {
     navigator.wakeLock.request('screen').then((w) => {
       S.wake = w;
+    }).catch(() => {});
+  }
+  S.avisouBateria = false;
+  if (navigator.getBattery) {
+    navigator.getBattery().then((b) => {
+      S.bateria = b;
+      b.onlevelchange = () => conferirBateria().catch(() => {});
     }).catch(() => {});
   }
   resumo.ligarSessaoDeMidia();
@@ -509,7 +545,7 @@ export async function entrar(op) {
  */
 async function sair(comTermino) {
   const desde = Date.now();
-  while (S.estado === 'mudando' && Date.now() - desde < 6000) {
+  while (S.estado === 'mudando' && Date.now() - desde < 12000) {
     await esperar(100);
   }
   const gravava = ['gravando', 'pausado', 'falhou'].includes(S.estado);
@@ -540,6 +576,10 @@ async function sair(comTermino) {
     S.wake.release().catch(() => {});
   }
   S.wake = null;
+  if (S.bateria) {
+    S.bateria.onlevelchange = null;
+  }
+  S.bateria = null;
   S.estado = 'fora';
   S.trecho = null;
   document.body.classList.remove('no-bolso');

@@ -37,6 +37,8 @@ import {eventosFamilias} from './telas/familia_dados.js';
 import {ligarCompartilhar} from './componentes/compartilhar.js';
 import {esc, voltar} from './telas/comum.js';
 import * as uso from './core/uso.js';
+import {mostrarLembrete} from './componentes/lembrete_visita.js';
+import {temRascunho} from './telas/visita.js';
 import {eventosServidor} from './core/api_cc.js';
 
 /** Telas por #hash. Pessoas é a inicial (mvp/telas/02_pessoas.md). */
@@ -778,6 +780,10 @@ async function iniciar() {
   audios.limparConfirmados(); // o áudio de visitas que a planilha já confirmou sai do celular (Modo Bolso)
   await mostrarComoFuncionaUmaVez();
   lembrarSeEsperando();
+  const aberta = sessaoAtual();
+  if (aberta) {
+    mostrarLembrete(aberta.id_conferencia, (id) => temRascunho(aberta.id_conferencia, id)).catch(() => {});
+  }
   registrarServiceWorker();
 }
 

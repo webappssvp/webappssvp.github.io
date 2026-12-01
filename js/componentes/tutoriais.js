@@ -77,6 +77,8 @@ export const TUTORIAIS = {
           'leva nenhum dado: quem abre o link precisa ter entrado no app.'},
       {alvo: '.detalhe-papeis', titulo: 'Papel e cargo',
         texto: 'O papel da pessoa na conferência (vicentino, assistido…) e o cargo, se tiver.'},
+      {alvo: '.btn-ver-familia', titulo: 'Ver família',
+        texto: 'De quem é assistido ou socorrido: abre a família, com as visitas e o Registrar visita.'},
       SEM_INTERNET('#formDesbloquear'),
       {secao: 'Dados pessoais', em: 'section', titulo: 'Dados pessoais',
         texto: 'Nome completo, celular e e-mail. Toque no celular para ligar e no e-mail para escrever.'},

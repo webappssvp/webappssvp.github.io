@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.32.1';
+const VERSAO = 'ssvp-casca-v0.33.0';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,7 +17,11 @@ const VERSAO = 'ssvp-casca-v0.32.1';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
+  "Na volta, o Modo Bolso lembra o que contar sobre a visita, e avisa aos 8 minutos de gravação e quando a bateria está fraca (no Android).",
+  "\"Ainda estou na visita\" desfaz a Saída registrada sem querer.",
+  "Ao revisar, o resumo vem primeiro e pode ser ouvido. Se faltou o Término, o app pergunta a hora ao salvar.",
+  "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
+  "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
 ];
 const NECESSARIA = false;
 
@@ -29,6 +33,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.32.1", "necessaria": false, "novidades": [
+    "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
+  ]},
   {"versao": "0.32.0", "necessaria": false, "novidades": [
     "Modo Bolso, na ida: os botões do fone agora funcionam em mais celulares. 1 toque pausa ou continua, 2 toques vão para a próxima visita e 3 voltam. O celular fala cada comando.",
     "De cada visita, o celular lê primeiro o que ficou combinado e depois o resumo. O relato não é lido.",
@@ -62,10 +69,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.30.1", "necessaria": false, "novidades": [
     "A marca \"exemplo\" fica em cinza, em minúsculas e no fim de cada cartão. A vela do aniversário fica em vermelho."
-  ]},
-  {"versao": "0.30.0", "necessaria": false, "novidades": [
-    "Aniversários da semana: uma vela 🕯️ aparece no cartão de quem faz aniversário hoje ou nos próximos 6 dias, com o dia da semana. Nas famílias, a vela mostra quem da casa faz aniversário.",
-    "A data de nascimento aparece em Dados pessoais e pode ser preenchida no cadastro e na edição."
   ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
@@ -101,6 +104,7 @@ const ARQUIVOS = [
   './js/componentes/modo_bolso.js',
   './js/componentes/resumo_falado.js',
   './js/componentes/transcricao.js',
+  './js/componentes/lembrete_visita.js',
   './sons/falas/gravando.wav',
   './sons/falas/pausado.wav',
   './sons/falas/parou.wav',
@@ -111,6 +115,9 @@ const ARQUIVOS = [
   './sons/falas/anterior.wav',
   './sons/falas/inicio.wav',
   './sons/falas/fim.wav',
+  './sons/falas/roteiro.wav',
+  './sons/falas/oito_minutos.wav',
+  './sons/falas/bateria.wav',
   './js/componentes/barra_conexao.js',
   './js/componentes/barra_tela.js',
   './js/componentes/carregando.js',

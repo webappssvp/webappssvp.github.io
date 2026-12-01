@@ -2619,6 +2619,30 @@ body.tema-claro .selo-aniversario.e-hoje {
 .faixa-explica p, .faixa-explica ol { margin: 0 0 0.4rem; }
 .faixa-explica ol { padding-left: 1.3rem; }
 
+.faixa-ainda { width: 100%; min-height: 3rem; }
+
+/* O resumo é o mais importante da visita: em destaque na revisão (01/12/2026) */
+.resumo-destaque { padding: 0.75rem; border: 2px solid var(--md-secondary); border-radius: 0.8rem; }
+.resumo-destaque .btn-secundario { width: 100%; margin-top: 0.5rem; }
+
+/* Lembrete da visita guardada para transcrever */
+.lembrete-visita {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  z-index: 900;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0.9rem;
+  border: 2px solid var(--md-secondary);
+  border-radius: 1rem;
+  background: var(--md-surface-3);
+  color: var(--md-on-surface);
+}
+.lembrete-visita p { margin: 0 0 0.6rem; font-weight: 700; }
+.lembrete-visita div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
 /* O tocador do resumo (Antes de bater na porta) */
 .tocador { margin-top: 0.4rem; border: 1px solid var(--md-border-soft); border-radius: 0.8rem; overflow: hidden; }
 .tocador-texto { padding: 0.7rem 0.8rem; background: var(--md-surface-2); }

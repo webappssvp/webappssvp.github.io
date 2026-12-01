@@ -319,10 +319,33 @@ function desenhar() {
       ${corpo}
     </div>`;
   ligarEventos(area);
+  porBotaoDaFamilia(area).catch(() => {});
   preencherCifras(area);
   const lugar = area.querySelector('[data-bloco-mudanca]');
   if (lugar && sessaoAtual) {
     montarBlocoMudanca(lugar, {tipo: 'pessoa', id: estado.id, nome, cf: sessaoAtual.id_conferencia});
+  }
+}
+
+/**
+ * Assistido ou socorrido: "Ver família" (01/12/2026). Na tela da família ficam as visitas e o "Registrar visita".
+ * @param {!HTMLElement} area
+ */
+async function porBotaoDaFamilia(area) {
+  const lugar = area.querySelector('[data-familia-pessoa]');
+  const d = estado.dados;
+  if (!lugar || !d || !sessaoAtual || !d.papeis.some((s) => ATENDIDOS.includes(s))) {
+    return;
+  }
+  let id = d.id_familia;
+  if (!id) { // o detalhe não trouxe a família: pela lista guardada
+    const eu = String(estado.id).toUpperCase();
+    const familia = (await db.listar(db.STORES.FAMILIAS, sessaoAtual.id_conferencia)).find((f) => !f.encerrada &&
+      Object.values(f.moradores_ids || {}).some((m) => String(m.id_pessoa).toUpperCase() === eu));
+    id = familia ? familia.id : '';
+  }
+  if (id) {
+    lugar.innerHTML = `<a class="btn-submit btn-link btn-ver-familia" href="#familias/${encodeURIComponent(id)}">Ver família</a>`;
   }
 }
 
@@ -368,6 +391,7 @@ function visualizacao(d) {
       internet: dados guardados no celular${estado.guardadoEm ? ' em ' + esc(new Date(estado.guardadoEm)
       .toLocaleDateString('pt-BR')) : ''}. O que você mudar vai para a nuvem quando a internet voltar.</p>` : ''}
     ${situacaoDoEnvio()}
+    <div data-familia-pessoa></div>
     ${contatos}
     ${editar || promover || papel || desativar ?
     `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}</div>` : ''}`;

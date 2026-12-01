@@ -7,7 +7,7 @@
  * Ações (endereço, moradores, situação, promover, encerrar): js/telas/familia_acoes.js.
  */
 
-import {campoSenha, esc, voltar} from './comum.js';
+import {campoSenha, esc, familiaAberta, origemDaFamilia, voltar} from './comum.js';
 import {definirBarra} from '../componentes/barra_tela.js';
 import {CARD_BAIXANDO, mostrarCarregando} from '../componentes/carregando.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
@@ -94,6 +94,7 @@ export function renderizarFamilia(area, sessao, id, opcoes) {
   sessaoAtual = sessao;
   Object.assign(estado, {id, resumo: opcoes.resumo, dados: null, erro: '', bloqueado: false, doCelular: false, modo: 'ver',
     alvo: null});
+  familiaAberta(sessao.id_conferencia, id);
   carregar();
   return textoParaOuvir;
 }
@@ -185,7 +186,8 @@ function desenhar() {
   }
   // Compartilhar (18/11/2026): só vendo os dados, e não numa família que ainda está só no celular.
   const vendo = d && !estado.bloqueado && estado.modo === 'ver' && !sync.ehProvisorio(estado.id);
-  definirBarra({titulo: nome, voltar: '#familias', compartilhar: vendo && sessaoAtual ? {rota: '#familias/' +
+  definirBarra({titulo: nome, voltar: sessaoAtual ? origemDaFamilia(sessaoAtual.id_conferencia, estado.id) : '#familias',
+    compartilhar: vendo && sessaoAtual ? {rota: '#familias/' +
     encodeURIComponent(estado.id), cf: sessaoAtual.id_conferencia, oQue: 'uma família'} : null,
   regra: d && !estado.bloqueado && estado.modo === 'ver' && String(d.familia.id_status_familia || '').toUpperCase() === 'SIN' ?
     'sindicancia' : ''});

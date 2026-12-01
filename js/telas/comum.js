@@ -22,6 +22,44 @@ window.addEventListener('hashchange', (e) => {
 });
 
 /**
+ * De onde a pessoa veio para cada família (01/12/2026): a seta da família volta para a pessoa, para Visitas ou para
+ * Famílias. A família lembra a origem, porque, ao voltar da visita, a tela anterior já é a visita. Só na memória.
+ * @type {!Map<string, string>} conferência|família → endereço (#hash).
+ */
+const origens = new Map();
+const chaveOrigem = (cf, idFamilia) => cf + '|' + idFamilia;
+
+/**
+ * A família foi aberta: guarda de onde (a visita não conta como origem).
+ * @param {string} cf
+ * @param {string} idFamilia
+ */
+export function familiaAberta(cf, idFamilia) {
+  if (hashAnterior.startsWith('#pessoas/') || hashAnterior === '#visitas') {
+    origens.set(chaveOrigem(cf, idFamilia), hashAnterior);
+  } else if (!hashAnterior.startsWith('#visita/') && hashAnterior !== location.hash) {
+    origens.delete(chaveOrigem(cf, idFamilia));
+  }
+}
+
+/** @param {string} cf @param {string} idFamilia @return {string} Para onde a seta da família volta. */
+export const origemDaFamilia = (cf, idFamilia) => origens.get(chaveOrigem(cf, idFamilia)) || '#familias';
+
+/**
+ * A visita foi aberta: direto de Visitas, a seta dela (e a da família, depois de salvar) volta para Visitas.
+ * @param {string} cf
+ * @param {string} idFamilia
+ * @return {string} Para onde a seta da visita volta.
+ */
+export function visitaAberta(cf, idFamilia) {
+  if (hashAnterior === '#visitas') {
+    origens.set(chaveOrigem(cf, idFamilia), '#visitas');
+    return '#visitas';
+  }
+  return '#familias/' + encodeURIComponent(idFamilia);
+}
+
+/**
  * Volta para a lista como o Voltar do celular: se a tela anterior era ela, recua no histórico
  * (o Voltar seguinte não reabre os detalhes). Se a pessoa chegou por outro caminho
  * (link direto, depois de um cadastro), abre a lista.

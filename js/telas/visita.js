@@ -14,7 +14,7 @@
  * Salvar põe na fila um item só (visita, dupla e auxílios) com ids provisórios, como os cadastros.
  */
 
-import {esc, voltar} from './comum.js';
+import {esc, visitaAberta, voltar} from './comum.js';
 import {avisar} from '../casca.js';
 import {definirBarra} from '../componentes/barra_tela.js';
 import {botaoCombinado, botaoRegra, botaoRegraCurto} from '../componentes/de_onde_vem.js';
@@ -30,6 +30,7 @@ import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, desdeVisitas, dia,
 import * as completar from './visita_completar.js';
 import * as audios from '../core/audios.js';
 import * as modoBolso from '../componentes/modo_bolso.js';
+import {esquecerLembrete, lembrarDepois} from '../componentes/lembrete_visita.js';
 import * as resumo from '../componentes/resumo_falado.js';
 import {transcrever} from '../componentes/transcricao.js';
 
@@ -58,7 +59,10 @@ const EXPLICA_BOLSO = `
     <li>Já fora da casa, 3 segundos ou mais depois da saída, segure a faixa outra vez (ou 1 toque no fone) para
       <strong>começar a gravar</strong> o relato.</li>
     <li>Na ida, para ouvir o resumo de novo, segure a faixa uns 3 segundos, até a segunda vibração.</li>
-    <li>Na volta, fale tudo seguido: como foi a visita e o que ficou combinado. Segurar a faixa pausa e continua.</li>
+    <li>Na volta, o celular lembra o que contar. Fale tudo seguido: como a família está, do que precisa e o que ficou
+      combinado. Segurar a faixa, ou 1 toque no fone, pausa e continua. Aos 8 minutos ele avisa: a transcrição aceita 10.</li>
+    <li>Grave <strong>longe de outras pessoas</strong>: no ônibus, todos ouvem sobre a família. Se a dupla volta junta,
+      avise que está gravando.</li>
     <li>Em casa, tire o celular do bolso e toque em <strong>Sair do Modo Bolso</strong>: dá para registrar o término.</li>
   </ol>
   <p><strong>Dirigindo:</strong> ouça o resumo antes de sair e não toque no celular nem no fone com o carro andando.</p>
@@ -135,6 +139,7 @@ export async function temRascunho(cf, id) {
  */
 export async function excluirVisitaEmAndamento(cf, id) {
   await audios.apagarDaVisitaEmAndamento(cf, id).catch(() => {});
+  await esquecerLembrete(cf, id).catch(() => {});
   await db.apagarConfig(chaveRascunho(cf, id));
   if (estado.cf === cf && estado.id === id) {
     soltarAudios(false);
@@ -166,6 +171,27 @@ function rascunhoNovo() {
     trechos: [], resumo: '', transcrito: false, id: 'V' + Date.now(), criado_em: new Date().toISOString()};
 }
 
+/** @param {string} cf @return {string} Quantas transcrições já foram hoje: {dia, usadas, limite}. */
+const chaveUso = (cf) => 'transcricao_uso:' + cf;
+
+/** @return {string} "Restam 1 de 2 transcrições hoje." ('' enquanto o servidor não disse o limite). */
+function textoRestantes() {
+  const u = estado.usoTranscricao;
+  if (!u || !u.limite) {
+    return '';
+  }
+  const restam = Math.max(0, u.limite - (u.dia === hojeLocal() ? u.usadas : 0));
+  return (restam === 1 ? 'Resta 1' : 'Restam ' + restam) + ' de ' + u.limite + ' visitas para transcrever hoje.';
+}
+
+/** @param {{visitas_hoje: number, limite_visitas_dia: number}} r Resposta da rota transcrever. */
+function anotarUso(r) {
+  if (Number(r.limite_visitas_dia) > 0) {
+    estado.usoTranscricao = {dia: hojeLocal(), usadas: Number(r.visitas_hoje) || 0, limite: Number(r.limite_visitas_dia)};
+    db.salvarConfig(chaveUso(estado.cf), estado.usoTranscricao).catch(() => {});
+  }
+}
+
 /** @return {boolean} */
 const podeRegistrar = () => (estado.sessao.perfil.permissoes || []).includes('VISITAS_REGISTRAR');
 /** @return {boolean} */
@@ -192,12 +218,14 @@ export function renderizar(area, sessao, id) {
     }
     return completar.renderizar(area, sessao, idFamilia, idVisita);
   }
+  estado.voltarPara = visitaAberta(sessao.id_conferencia, id);
   if (id !== estado.id) {
     soltarAudios(false); // outra família: os áudios da anterior saem da memória (continuam guardados)
     estado.explicaAberta = false;
   }
   Object.assign(estado, {cf: sessao.id_conferencia, id, sessao, d: null, rascunho: null, erro: '', carregando: true,
-    salvando: false, escolhaAudio: false, perguntaFone: false});
+    salvando: false, escolhaAudio: false, audioDecidido: false, perguntaTermino: false,
+    terminoDecidido: false, perguntaFone: false});
   carregar();
   return textoParaOuvir;
 }
@@ -244,6 +272,7 @@ async function carregar() {
     const naLista = (await db.listar(db.STORES.FAMILIAS, cf)).find((f) => String(f.id) === String(id));
     estado.ultimaNaLista = naLista ? naLista.ultima_visita || '' : null; // null: a lista não está no celular
     estado.rascunho = await lerRascunho() || rascunhoNovo();
+    estado.usoTranscricao = await db.lerConfig(chaveUso(cf)).catch(() => null);
     estado.rascunho.trechos = estado.rascunho.trechos || [];
     estado.rascunho.id = estado.rascunho.id || 'V' + Date.now();
     estado.situacaoRelato = '';
@@ -405,6 +434,7 @@ function desenharFaixa() {
       <button type="button" class="btn-ajuda-redonda" data-faixa="explica" aria-expanded="${estado.explicaAberta}"
         aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
     </div>
+    ${n === 3 ? '<button type="button" class="btn-link-texto faixa-ainda" data-faixa="ainda">Ainda estou na visita</button>' : ''}
     ${estado.perguntaFone ? `<div class="faixa-explica" role="alertdialog" aria-labelledby="perguntaFone">
       <h3 id="perguntaFone">Está com fone de ouvido?</h3>
       <p>No caminho, o celular lê o resumo da família. Sem fone, outras pessoas ouviriam: ele não lê.</p>
@@ -423,6 +453,8 @@ function desenharFaixa() {
       if (b.dataset.faixa === 'explica') {
         estado.explicaAberta = !estado.explicaAberta;
         desenharFaixa();
+      } else if (b.dataset.faixa === 'ainda') {
+        aindaNaVisita();
       } else if (b.dataset.faixa === 'bolso') {
         pedirBolso();
       } else if (b.dataset.faixa === 'fone-cancelar') {
@@ -438,6 +470,37 @@ function desenharFaixa() {
       }
     });
   }
+}
+
+/**
+ * "Ainda estou na visita" (01/12/2026): a Saída foi registrada sem querer. Apaga a hora e volta ao silêncio. O que foi
+ * gravado depois dela pode ter pegado a família sem ela saber: oferece apagar.
+ */
+async function aindaNaVisita() {
+  const r = estado.rascunho;
+  vibrar();
+  if (!r || !r.toques[2] || r.toques[3]) {
+    return;
+  }
+  lerCampos(areaAtual);
+  const depois = r.trechos.filter((t) => t.ini >= r.toques[2] && !t.transcrito);
+  if (depois.length && confirm('Há áudio gravado depois da Saída, que pode ter pegado a família. Apagar esse áudio?')) {
+    const ids = depois.map((t) => t.id);
+    r.trechos = r.trechos.filter((t) => !ids.includes(t.id));
+    await audios.apagarTrechos(estado.cf, ids).catch(() => {});
+  }
+  r.toques[2] = null;
+  await gravarRascunho().catch(() => {});
+  avisar('A Saída foi desfeita.');
+  desenhar();
+}
+
+/** @return {string} "HH:MM" sugerido para o Término: o fim do último trecho gravado depois da Saída, ou agora. */
+function terminoSugerido() {
+  const r = estado.rascunho;
+  const fins = r.trechos.map((t) => new Date(t.ini).getTime() + (t.ms || 0)).filter((f) => f > new Date(r.toques[2]).getTime());
+  const d = new Date(fins.length ? Math.max(...fins) : Date.now());
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
 /** O botão Modo Bolso: na ida, pergunta uma vez por visita se está com fone (o navegador não sabe dizer). */
@@ -464,7 +527,19 @@ function entrarNoBolso(gravar) {
     lerCampos(areaAtual);
   }
   const r = estado.rascunho;
+  estado.audioDecidido = false; // pode gravar mais: Salvar pergunta de novo
   modoBolso.entrar({
+    faltaRoteiro: () => !r.roteiro,
+    marcarRoteiro: () => {
+      r.roteiro = true;
+      gravarDepois();
+    },
+    msGravados: () => r.trechos.reduce((s, t) => s + (t.ms || 0), 0),
+    avisouTempo: () => Boolean(r.aviso_tempo),
+    marcarTempo: () => {
+      r.aviso_tempo = true;
+      gravarDepois();
+    },
     cf: estado.cf,
     idFamilia: estado.id,
     lerResumo: veRelato() && r.fone === 'SIM',
@@ -584,8 +659,12 @@ async function transcreverAgora(area) {
   };
   try {
     const res = await transcrever({trechos: faltam, idVisita: r.id, blobDe: (id) => audios.blobDoTrecho(estado.cf, id),
-      chamar: (acao, dados) => chamarComSessao(acao, dados), aoAvancar: mostrarAndamento});
+      chamar: (acao, dados) => chamarComSessao(acao, dados), aoAvancar: mostrarAndamento,
+      aoContar: anotarUso});
     preencher(res);
+    if (r.trechos.every((t) => t.transcrito)) {
+      esquecerLembrete(estado.cf, estado.id).catch(() => {});
+    }
     estado.situacaoRelato = 'Transcrito' + (res.resumo ? ' e resumido' : '') + ' em ' + res.segundos + ' s. ' +
       (res.avisos.length ? res.avisos.join(' ') + ' ' : '') + 'Revise o relato, os combinados e o resumo antes de salvar.';
   } catch (erro) {
@@ -593,6 +672,9 @@ async function transcreverAgora(area) {
       preencher(erro.parcial);
     }
     estado.limite = /^LIMITE_/.test(erro.codigo || '');
+    if (erro.codigo === 'LIMITE_DIA' && estado.usoTranscricao) {
+      anotarUso({visitas_hoje: estado.usoTranscricao.limite, limite_visitas_dia: estado.usoTranscricao.limite});
+    }
     estado.situacaoRelato = (erro.parcial && erro.parcial.feitos.length ? 'Parte dos trechos foi transcrita. ' : '') +
       erro.message;
   } finally {
@@ -683,7 +765,7 @@ function desenhar() {
     return;
   }
   const nome = estado.d ? estado.d.familia.nome_referencia : 'Família';
-  definirBarra({titulo: 'Visita · ' + nome, voltar: '#familias/' + encodeURIComponent(estado.id)});
+  definirBarra({titulo: 'Visita · ' + nome, voltar: estado.voltarPara || '#familias/' + encodeURIComponent(estado.id)});
   let corpo;
   if (estado.carregando) {
     corpo = `<p class="tela-texto">Buscando os dados${CARD_BAIXANDO}</p>`;
@@ -730,13 +812,14 @@ function formulario() {
       <p class="origens">${botaoRegraCurto('visita_semanal')}${botaoCombinado('dupla_registra')}</p>
     </section>
     <section class="md-card detalhe-secao" id="cartaoRelato">
-      <h2 class="detalhe-titulo"><label for="vis_relato">Relato</label></h2>
+      <h2 class="detalhe-titulo">Relato da visita</h2>
       ${r.modo === 'agora' && r.toques[SAIDA] ? `<button type="button" class="btn-submit bolso-botao" data-visita="bolso">🎙️ ${
   r.trechos.length ? 'Continuar gravando no Modo Bolso' : 'Gravar no Modo Bolso'}</button>` : ''}
       ${r.trechos.length ? `<ul class="trechos">${r.trechos.map(cartaoTrecho).join('')}</ul>
       ${temTranscricao() ? `<button type="button" class="btn-submit bolso-botao" data-visita="transcrever"${
   estado.transcrevendo ? ' disabled' : ''}>${estado.transcrevendo ? '⏳ Transcrevendo… ' + segundosDecorridos() :
     '📝 Transcrever agora'}</button>
+      ${textoRestantes() ? `<p class="detalhe-nota">${esc(textoRestantes())}</p>` : ''}
       <p class="detalhe-nota">Com internet, o Conselho Central transcreve o áudio (pelo Gemini, do Google) e devolve o
         relato, os combinados e um resumo para você revisar. Nada fica guardado lá.</p>` :
     '<p class="detalhe-nota">Ouça os trechos e escreva (ou dite) o relato e os combinados.</p>'}
@@ -746,22 +829,25 @@ function formulario() {
       <p class="detalhe-nota">O áudio fica só neste celular, protegido pela sua senha, e sai dele quando a visita chega à
         planilha (ou quando você a descarta).</p>` : ''}
       ${estado.situacaoRelato ? `<p class="relato-situacao" role="status">${esc(estado.situacaoRelato)}</p>` : ''}
-      <p class="detalhe-nota">Toque no campo e depois em Falar para ditar. Fica protegido: só os vicentinos da
-        conferência leem.</p>
-      <textarea id="vis_relato" class="form-input form-textarea" rows="6" maxlength="5000"
-        placeholder="Como foi a visita? O que a família contou?">${esc(r.relato)}</textarea>
-      <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
-        <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(r.combinados)}"
-          placeholder="Ex.: levar a lista de vagas na próxima visita">
-        <p class="detalhe-nota">Na próxima visita, o resumo de "Antes de bater na porta" lê isto.</p></div>
-      ${temTranscricao() || r.resumo ? `<div class="form-grupo"><label class="form-label" for="vis_resumo">Resumo para a
+      ${temTranscricao() || r.resumo ? `<div class="form-grupo resumo-destaque"><label class="form-label" for="vis_resumo">Resumo para a
         próxima visita</label>
         <textarea id="vis_resumo" class="form-input form-textarea" rows="2" maxlength="400"
           placeholder="Duas frases: como a família está e o que lembrar.">${esc(r.resumo || '')}</textarea>
         <p class="detalhe-nota">É o que o celular lê na próxima ida, no lugar do relato inteiro.</p>
         ${temTranscricao() ? `<button type="button" class="btn-secundario" data-visita="resumir"${estado.resumindo ?
     ' disabled' : ''}>${estado.resumindo ? '⏳ Resumindo…' : r.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>` :
-    ''}</div>` : ''}
+    ''}
+        ${String(r.resumo || '').trim() ? '<button type="button" class="btn-secundario" data-visita="ouvir-resumo">🔊 Ouvir o resumo</button>' : ''}
+      </div>` : ''}
+      <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
+        <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(r.combinados)}"
+          placeholder="Ex.: levar a lista de vagas na próxima visita">
+        <p class="detalhe-nota">Na próxima visita, o resumo de "Antes de bater na porta" lê isto.</p></div>
+      <label class="form-label" for="vis_relato">Relato</label>
+      <p class="detalhe-nota">Toque no campo e depois em Falar para ditar. Fica protegido: só os vicentinos da
+        conferência leem.</p>
+      <textarea id="vis_relato" class="form-input form-textarea" rows="6" maxlength="5000"
+        placeholder="Como foi a visita? O que a família contou?">${esc(r.relato)}</textarea>
       <p class="origens">${botaoRegraCurto('sigilo')}</p>
     </section>
     <section class="md-card detalhe-secao">
@@ -794,6 +880,14 @@ function formulario() {
         ${temTranscricao() ? '<button type="button" class="btn-submit" data-visita="escolha-transcrever">Transcrever</button>' : ''}
         <button type="button" class="btn-secundario" data-visita="escolha-guardar">Guardar para amanhã</button>
         <button type="button" class="btn-secundario" data-visita="escolha-sem-audio">Salvar sem o áudio</button>
+      </div></section>` : ''}
+    ${estado.perguntaTermino ? `<section class="md-card detalhe-secao" id="perguntaTermino" role="alert">
+      <p class="tela-texto">Faltou registrar o Término. A que horas você chegou em casa ou no trabalho, mais ou menos?</p>
+      <div class="form-grupo"><label class="form-label" for="vis_termino">Hora do término</label>
+        <input id="vis_termino" class="form-input" type="time" value="${esc(terminoSugerido())}"></div>
+      <div class="detalhe-acoes">
+        <button type="button" class="btn-submit" data-visita="termino-hora">Salvar com esta hora</button>
+        <button type="button" class="btn-secundario" data-visita="termino-sem">Salvar sem o término</button>
       </div></section>` : ''}
     <div class="detalhe-acoes visita-salvar">
       <button type="button" class="btn-submit" data-visita="salvar"${estado.salvando ? ' disabled' : ''}>Salvar a visita</button>
@@ -1091,6 +1185,10 @@ async function acao(area, qual) {
     mudar(area);
     return;
   }
+  if (qual === 'ouvir-resumo') {
+    lerEmVozAlta(String(r.resumo || '').trim());
+    return;
+  }
   if (qual === 'ouvir') {
     const v = ultimaVisita();
     if (v) {
@@ -1111,6 +1209,9 @@ async function acao(area, qual) {
     return;
   }
   if (qual === 'amanha' || qual === 'digitar') {
+    if (qual === 'amanha') {
+      lembrarDepois(estado.cf, estado.id).catch(() => {});
+    }
     estado.limite = false;
     estado.situacaoRelato = qual === 'amanha' ? 'Fica para amanhã: o áudio continua guardado no celular. Amanhã, toque ' +
       'em Transcrever agora.' : 'Ouça os trechos e escreva o relato (ou dite pelo Falar).';
@@ -1130,23 +1231,14 @@ async function acao(area, qual) {
     }
     clearTimeout(esperaGravar);
     await soltarAudios(true);
+    await esquecerLembrete(estado.cf, estado.id).catch(() => {});
     await db.apagarConfig(chaveRascunho(estado.cf, estado.id));
     estado.rascunho = null;
     voltar('#familias/' + encodeURIComponent(estado.id));
     return;
   }
   if (qual === 'salvar') {
-    // Há áudio que ainda não virou texto: salvar o apagaria depois da confirmação. Pergunta antes (30/11/2026).
-    if (r.trechos.some((t) => !t.transcrito)) {
-      estado.escolhaAudio = true;
-      mudar(area);
-      const caixa = area.querySelector('#escolhaAudio');
-      if (caixa) {
-        caixa.scrollIntoView({block: 'center'});
-      }
-      return;
-    }
-    salvar(area);
+    seguirSalvando(area);
     return;
   }
   if (qual === 'escolha-transcrever') {
@@ -1171,12 +1263,37 @@ async function acao(area, qual) {
       return;
     }
     estado.escolhaAudio = false;
-    avisar('Visita e áudio guardados no celular. Ela fica em Visitas em andamento.');
+    await lembrarDepois(estado.cf, estado.id).catch(() => {});
+    avisar('Visita e áudio guardados no celular. Amanhã o app lembra.');
     voltar('#familias/' + encodeURIComponent(estado.id));
     return;
   }
   if (qual === 'escolha-sem-audio') {
-    salvar(area);
+    estado.audioDecidido = true;
+    estado.escolhaAudio = false;
+    seguirSalvando(area);
+    return;
+  }
+  if (qual === 'termino-hora' || qual === 'termino-sem') {
+    const campo = area.querySelector('#vis_termino');
+    if (qual === 'termino-hora') {
+      if (!campo.value) {
+        campo.focus();
+        return;
+      }
+      const [h, m] = campo.value.split(':').map(Number);
+      const saida = new Date(r.toques[2]);
+      const quando = new Date(saida.getFullYear(), saida.getMonth(), saida.getDate(), h, m);
+      saida.setSeconds(0, 0);
+      if (quando < saida) {
+        quando.setDate(quando.getDate() + 1); // passou da meia-noite
+      }
+      r.toques[3] = quando.toISOString();
+    }
+    estado.terminoDecidido = true;
+    estado.perguntaTermino = false;
+    mudar(area);
+    seguirSalvando(area);
   }
 }
 
@@ -1286,6 +1403,34 @@ export function montarOperacoes(r, ctx) {
   return {operacoes, visita};
 }
 
+/**
+ * Salvar, passo a passo: o áudio que ainda não virou texto (salvar o apagaria depois da confirmação), o Término que
+ * faltou e, por fim, a visita.
+ * @param {!HTMLElement} area
+ */
+function seguirSalvando(area) {
+  const r = estado.rascunho;
+  const perguntar = (qual, id) => {
+    estado[qual] = true;
+    mudar(area);
+    const caixa = area.querySelector('#' + id);
+    if (caixa) {
+      caixa.scrollIntoView({block: 'center'});
+    }
+  };
+  estado.perguntaTermino = false;
+  if (!estado.audioDecidido && r.trechos.some((t) => !t.transcrito)) {
+    perguntar('escolhaAudio', 'escolhaAudio');
+    return;
+  }
+  if (!estado.terminoDecidido && r.modo === 'agora' && r.toques[1] && r.toques[2] && !r.toques[3]) {
+    perguntar('perguntaTermino', 'perguntaTermino');
+    return;
+  }
+  mudar(area);
+  salvar(area);
+}
+
 /** @param {!HTMLElement} area */
 async function salvar(area) {
   const msg = area.querySelector('#msgVisita');
@@ -1319,6 +1464,7 @@ async function salvar(area) {
   await audios.aguardarConfirmacao(estado.cf, montado.visita.id, r.trechos.map((t) => t.id)).catch(() => {});
   await soltarAudios(false);
   await db.apagarConfig(chaveRascunho(estado.cf, estado.id)).catch(() => {});
+  await esquecerLembrete(estado.cf, estado.id).catch(() => {});
   const d = {...estado.d, visitas: [montado.visita].concat(estado.d.visitas || [])};
   await guardarFamilia(estado.cf, estado.id, d).catch(() => {});
   estado.rascunho = null;
