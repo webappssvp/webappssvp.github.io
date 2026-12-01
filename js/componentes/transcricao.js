@@ -4,7 +4,7 @@
  * Cada trecho é decifrado, convertido em WAV de 16 kHz mono e cortado em pedaços de até 110 segundos (o script do CC
  * aceita até 120). Os pedaços vão um por vez à rota "transcrever" do script do CC (Transcricao.gs), que chama o
  * Gemini com a chave do Conselho Central. O último pedaço vai com o texto dos anteriores: o Gemini devolve, numa
- * chamada só, o relato inteiro sem os combinados, os combinados e o resumo para a próxima visita. Os trechos que o
+ * chamada só, o relato inteiro sem os combinados, os combinados e o resumo para a ata. Os trechos que o
  * vicentino marcou como "Combinados" vão como combinados já separados.
  */
 
@@ -89,7 +89,8 @@ export async function transcrever(op) {
         relato = relato.slice(0, achado.index).trim();
       }
     }
-    return {relato, combinados, resumo: completo ? completo.resumo || '' : '', avisos, feitos,
+    return {relato, combinados, resumo: completo ? completo.resumo || '' : '',
+      nomes: completo && Array.isArray(completo.nomes) ? completo.nomes.map(String) : [], avisos, feitos,
       segundos: Math.round((Date.now() - inicio) / 1000), completo: Boolean(completo)};
   };
   try {

@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.33.0';
+const VERSAO = 'ssvp-casca-v0.34.0';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,11 +17,8 @@ const VERSAO = 'ssvp-casca-v0.33.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Na volta, o Modo Bolso lembra o que contar sobre a visita, e avisa aos 8 minutos de gravação e quando a bateria está fraca (no Android).",
-  "\"Ainda estou na visita\" desfaz a Saída registrada sem querer.",
-  "Ao revisar, o resumo vem primeiro e pode ser ouvido. Se faltou o Término, o app pergunta a hora ao salvar.",
-  "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
-  "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
+  "O resumo da visita agora é escrito para a ata: 3 ou 4 frases, sem sobrenomes e sem detalhes íntimos. O campo aparece para todos e pode ser digitado.",
+  "No resumo e nos combinados, o app usa os nomes de exibição e avisa dos outros nomes, para você conferir."
 ];
 const NECESSARIA = false;
 
@@ -33,6 +30,13 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.33.0", "necessaria": false, "novidades": [
+    "Na volta, o Modo Bolso lembra o que contar sobre a visita, e avisa aos 8 minutos de gravação e quando a bateria está fraca (no Android).",
+    "\"Ainda estou na visita\" desfaz a Saída registrada sem querer.",
+    "Ao revisar, o resumo vem primeiro e pode ser ouvido. Se faltou o Término, o app pergunta a hora ao salvar.",
+    "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
+    "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
+  ]},
   {"versao": "0.32.1", "necessaria": false, "novidades": [
     "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
   ]},
@@ -67,9 +71,6 @@ const ANTERIORES = [
     "Ao corrigir a data de nascimento, o cursor fica onde você está digitando, e trocar o dia ou o mês não desarruma o resto da data.",
     "Na vela do aniversário, a data e o dia da semana ficam juntos na segunda linha."
   ]},
-  {"versao": "0.30.1", "necessaria": false, "novidades": [
-    "A marca \"exemplo\" fica em cinza, em minúsculas e no fim de cada cartão. A vela do aniversário fica em vermelho."
-  ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -100,6 +101,7 @@ const ARQUIVOS = [
   './js/core/cargos.js',
   './js/core/aniversarios.js',
   './js/core/audios.js',
+  './js/core/nomes_ata.js',
   './js/core/listar_varias.js',
   './js/componentes/modo_bolso.js',
   './js/componentes/resumo_falado.js',

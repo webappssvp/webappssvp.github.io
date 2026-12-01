@@ -31,6 +31,8 @@ import * as completar from './visita_completar.js';
 import * as audios from '../core/audios.js';
 import * as modoBolso from '../componentes/modo_bolso.js';
 import {esquecerLembrete, lembrarDepois} from '../componentes/lembrete_visita.js';
+import {nomesAConferir, trocarNomes} from '../core/nomes_ata.js';
+import {lerGuardado} from './pessoa_dados.js';
 import * as resumo from '../componentes/resumo_falado.js';
 import {transcrever} from '../componentes/transcricao.js';
 
@@ -164,11 +166,78 @@ const diaCurto = (data) => (data ? new Date(data + 'T12:00').toLocaleDateString(
 function rascunhoNovo() {
   // trechos: o relato gravado no Modo Bolso [{id, ini, ms, tipo, parte: 'relato'|'combinados'}]; o áudio fica na
   // store "audios", cifrado.
-  // resumo: as 2 frases para a próxima visita (o que o celular lê no fone). transcrito: o relato veio do áudio.
+  // resumo: o registro da visita para a ata (3 ou 4 frases), que o celular também lê no fone na próxima ida.
+  // nomes_citados: os nomes de pessoas que o Gemini disse ter escrito (para apontar na revisão). transcrito: o relato veio do áudio.
   // id: conta a visita nos limites da transcrição do script do CC.
   return {modo: 'agora', toques: [null, null, null, null], meio: '', parceiros: [], relato: '', relato_voz: false,
     combinados: '', auxilios: [], rezou: '', falou_de_fe: '', oms: {}, data: hojeLocal(), chegada: '', duracao: '',
-    trechos: [], resumo: '', transcrito: false, id: 'V' + Date.now(), criado_em: new Date().toISOString()};
+    trechos: [], resumo: '', nomes_citados: [], transcrito: false, id: 'V' + Date.now(), criado_em: new Date().toISOString()};
+}
+
+/**
+ * Os nomes completos de quem mora na casa e da dupla, da cópia cifrada do celular (para trocar pelos de exibição). Sem o
+ * cofre aberto, só os de exibição.
+ */
+async function completarNomes() {
+  const {cf, id} = estado;
+  const ids = new Set(((estado.d && estado.d.moradores) || []).map((m) => m.id_pessoa)
+      .concat(estado.membros.map((m) => m.id), estado.sessao.perfil.id_pessoa).filter(Boolean));
+  for (const x of ids) {
+    const guardado = await lerGuardado(cf, x).catch(() => null);
+    if (estado.cf !== cf || estado.id !== id) {
+      return;
+    }
+    if (guardado && guardado.pessoa && guardado.pessoa.nome) {
+      estado.completos[x] = String(guardado.pessoa.nome);
+    }
+  }
+  mostrarNomesAConferir();
+}
+
+/** @return {!Array<{exibicao: string, completo: string}>} Quem mora na casa, a dupla e quem registra. */
+function pessoasDaVisita() {
+  const r = estado.rascunho;
+  const perfil = estado.sessao.perfil;
+  const ids = ((estado.d && estado.d.moradores) || []).map((m) => m.id_pessoa).concat((r && r.parceiros) || [],
+      perfil.id_pessoa).filter(Boolean);
+  const lista = [...new Set(ids)].map((x) => ({exibicao: estado.nomes[x] || (x === perfil.id_pessoa ? perfil.nome_exibicao : ''),
+    completo: (estado.completos || {})[x] || ''}));
+  if (estado.d) {
+    lista.push({exibicao: estado.d.familia.nome_referencia, completo: ''});
+  }
+  return lista.filter((p) => p.exibicao);
+}
+
+/**
+ * Troca os nomes completos pelos de exibição no resumo e nos combinados (o relato fica como foi dito).
+ * @return {!Array<{de: string, para: string}>}
+ */
+function trocarNomesDaAta() {
+  const r = estado.rascunho;
+  const pessoas = pessoasDaVisita();
+  return ['resumo', 'combinados'].flatMap((campo) => {
+    const t = trocarNomes(String(r[campo] || ''), pessoas);
+    r[campo] = t.texto;
+    return t.trocas;
+  });
+}
+
+/** @return {string} HTML do aviso dos nomes que não são os de exibição ('' se não há). */
+function htmlNomesAConferir() {
+  const r = estado.rascunho;
+  const pessoas = pessoasDaVisita();
+  const nomes = [...new Set(['resumo', 'combinados'].flatMap((campo) =>
+    nomesAConferir(trocarNomes(String(r[campo] || ''), pessoas).texto, pessoas, r.nomes_citados || [])))];
+  return nomes.length ? `<strong>⚠️ Confira os nomes:</strong> ${nomes.map((n) => esc(n)).join(', ')}. Na ata ficam só os
+    nomes de exibição: tire ou troque, por exemplo, por "uma vizinha".` : '';
+}
+
+/** Atualiza o aviso enquanto a pessoa escreve, sem redesenhar. */
+function mostrarNomesAConferir() {
+  const caixa = areaAtual && areaAtual.querySelector('#nomesConferir');
+  if (caixa && estado.rascunho) {
+    caixa.innerHTML = htmlNomesAConferir();
+  }
 }
 
 /** @param {string} cf @return {string} Quantas transcrições já foram hoje: {dia, usadas, limite}. */
@@ -272,6 +341,8 @@ async function carregar() {
     const naLista = (await db.listar(db.STORES.FAMILIAS, cf)).find((f) => String(f.id) === String(id));
     estado.ultimaNaLista = naLista ? naLista.ultima_visita || '' : null; // null: a lista não está no celular
     estado.rascunho = await lerRascunho() || rascunhoNovo();
+    estado.completos = {};
+    completarNomes().catch(() => {});
     estado.usoTranscricao = await db.lerConfig(chaveUso(cf)).catch(() => null);
     estado.rascunho.trechos = estado.rascunho.trechos || [];
     estado.rascunho.id = estado.rascunho.id || 'V' + Date.now();
@@ -645,8 +716,11 @@ async function transcreverAgora(area) {
     r.relato = juntar(r.relato, res.relato, '\n\n');
     r.combinados = juntar(r.combinados, res.combinados, ' ');
     if (res.resumo) {
-      r.resumo = res.resumo;
+      // Com trechos transcritos antes, o resumo novo só fala dos de agora: junta, sem perder o que já havia.
+      r.resumo = r.transcrito ? juntar(r.resumo, res.resumo, ' ') : res.resumo;
     }
+    r.nomes_citados = [...new Set((r.nomes_citados || []).concat(res.nomes || []))];
+    trocarNomesDaAta();
     res.feitos.forEach((id) => {
       const t = r.trechos.find((x) => x.id === id);
       if (t) {
@@ -712,6 +786,7 @@ async function resumirAgora(area) {
     const resposta = await chamarComSessao('resumir', {id_visita: r.id, relato: r.relato, combinados: r.combinados,
       _esperaMs: 120000});
     r.resumo = resposta.resumo || '';
+    trocarNomesDaAta();
     estado.situacaoRelato = 'Resumo gerado. Confira: é o que o celular lê na próxima ida.';
   } catch (erro) {
     estado.situacaoRelato = erro.message;
@@ -829,16 +904,16 @@ function formulario() {
       <p class="detalhe-nota">O áudio fica só neste celular, protegido pela sua senha, e sai dele quando a visita chega à
         planilha (ou quando você a descarta).</p>` : ''}
       ${estado.situacaoRelato ? `<p class="relato-situacao" role="status">${esc(estado.situacaoRelato)}</p>` : ''}
-      ${temTranscricao() || r.resumo ? `<div class="form-grupo resumo-destaque"><label class="form-label" for="vis_resumo">Resumo para a
-        próxima visita</label>
-        <textarea id="vis_resumo" class="form-input form-textarea" rows="2" maxlength="400"
-          placeholder="Duas frases: como a família está e o que lembrar.">${esc(r.resumo || '')}</textarea>
-        <p class="detalhe-nota">É o que o celular lê na próxima ida, no lugar do relato inteiro.</p>
+      <div class="form-grupo resumo-destaque"><label class="form-label" for="vis_resumo">Resumo da visita, para a ata</label>
+        <textarea id="vis_resumo" class="form-input form-textarea" rows="5" maxlength="700" aria-describedby="nomesConferir"
+          placeholder="Três ou quatro frases: como a família está, o que fizeram e do que ela precisa.">${esc(r.resumo || '')}</textarea>
+        <p class="nomes-conferir" id="nomesConferir" role="status">${htmlNomesAConferir()}</p>
+        <p class="detalhe-nota">Será lido na reunião e registrado na ata: deixe doença, violência e dívida só no relato. Sem
+          resumo, dá para salvar, e o secretário escreve na reunião. O celular também lê o resumo na próxima ida.</p>
         ${temTranscricao() ? `<button type="button" class="btn-secundario" data-visita="resumir"${estado.resumindo ?
-    ' disabled' : ''}>${estado.resumindo ? '⏳ Resumindo…' : r.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>` :
-    ''}
+    ' disabled' : ''}>${estado.resumindo ? '⏳ Resumindo…' : r.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>` : ''}
         ${String(r.resumo || '').trim() ? '<button type="button" class="btn-secundario" data-visita="ouvir-resumo">🔊 Ouvir o resumo</button>' : ''}
-      </div>` : ''}
+      </div>
       <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
         <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(r.combinados)}"
           placeholder="Ex.: levar a lista de vagas na próxima visita">
@@ -1051,6 +1126,26 @@ function ligarEventos(area) {
     return;
   }
   const r = estado.rascunho;
+  // Os nomes da ata: o aviso acompanha o que se escreve; ao sair do campo, o nome completo vira o de exibição.
+  ['resumo', 'combinados'].forEach((campo) => {
+    const c = area.querySelector('#vis_' + campo);
+    if (c) {
+      c.addEventListener('input', () => {
+        r[campo] = c.value;
+        mostrarNomesAConferir();
+      });
+      c.addEventListener('change', () => {
+        r[campo] = c.value;
+        const t = trocarNomes(c.value, pessoasDaVisita());
+        if (t.trocas.length) {
+          r[campo] = t.texto;
+          c.value = t.texto;
+          avisar('Na ata: ' + t.trocas.map((x) => x.de + ' → ' + x.para).join(', ') + '.');
+        }
+        mostrarNomesAConferir();
+      });
+    }
+  });
   // No contêiner da tela (refeito a cada desenho): os ouvintes não se acumulam nem pegam outras telas.
   const tela = area.querySelector('.tela-visita');
   tela.addEventListener('input', () => {
@@ -1438,6 +1533,7 @@ async function salvar(area) {
   r.auxilios.forEach((a) => {
     a.unidade = unidadeDe(a.tipo);
   });
+  trocarNomesDaAta();
   let montado;
   try {
     montado = montarOperacoes(r, {id_familia: estado.id, eu: estado.sessao.perfil.id_pessoa, tmp: sync.novoProvisorio()});

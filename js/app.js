@@ -616,6 +616,28 @@ function ouvirServiceWorker() {
   pedirVersao();
 }
 
+/** De quanto em quanto tempo, no mínimo, o app pergunta por versão nova ao voltar para a tela. */
+const CONFERIR_VERSAO_MS = 60 * 60 * 1000;
+
+/**
+ * App instalado que fica dias sem abrir do zero (01/12/2026): ao voltar para a tela, confere se há versão nova, no máximo
+ * uma vez por hora. Só mostra o card: nada recarrega sem o toque. Nunca no Modo Bolso.
+ * @param {!ServiceWorkerRegistration} registro
+ */
+function conferirVersaoAoVoltar(registro) {
+  let ultima = Date.now(); // o registro, ao abrir o app, já conferiu
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !navigator.onLine || Date.now() - ultima < CONFERIR_VERSAO_MS ||
+        document.body.classList.contains('no-bolso')) {
+      return;
+    }
+    ultima = Date.now();
+    registro.update().catch(() => {
+      // sem conexão: na próxima
+    });
+  });
+}
+
 function registrarServiceWorker() {
   if (!('serviceWorker' in navigator)) {
     return;
@@ -627,10 +649,13 @@ function registrarServiceWorker() {
     if (registro.waiting && jaInstalado) {
       oferecerAtualizacao(registro.waiting);
     }
+    conferirVersaoAoVoltar(registro);
     registro.addEventListener('updatefound', () => {
       const novo = registro.installing;
+      // Na primeira instalação não há outro ativo; depois dela, com o app ainda aberto, já é versão nova.
+      const atualiza = jaInstalado || Boolean(registro.active);
       novo.addEventListener('statechange', () => {
-        if (novo.state === 'installed' && jaInstalado) {
+        if (novo.state === 'installed' && atualiza) {
           oferecerAtualizacao(novo);
         }
       });
