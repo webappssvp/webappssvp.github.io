@@ -37,6 +37,7 @@ import {eventosFamilias} from './telas/familia_dados.js';
 import {ligarCompartilhar} from './componentes/compartilhar.js';
 import {esc, voltar} from './telas/comum.js';
 import * as uso from './core/uso.js';
+import {eventosServidor} from './core/api_cc.js';
 
 /** Telas por #hash. Pessoas é a inicial (mvp/telas/02_pessoas.md). */
 const TELAS = {
@@ -744,6 +745,13 @@ async function iniciar() {
   }
   await abrirApresentacaoNaPrimeiraVez();
   desenharTela();
+  let ultimoAviso = 0;
+  eventosServidor.addEventListener('demorando', (e) => {
+    if (Date.now() - ultimoAviso > 20000 && !document.body.classList.contains('no-bolso')) {
+      ultimoAviso = Date.now();
+      avisar('O servidor está demorando.' + (e.detail.repetindo ? ' Tentando de novo…' : ' Aguarde…'));
+    }
+  });
   await iniciarBarraConexao({
     aoConectar: () => {
       mostrarVoltarAoInicio();

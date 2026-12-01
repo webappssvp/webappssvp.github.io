@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.32.0';
+const VERSAO = 'ssvp-casca-v0.32.1';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,10 +17,7 @@ const VERSAO = 'ssvp-casca-v0.32.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Modo Bolso, na ida: os botões do fone agora funcionam em mais celulares. 1 toque pausa ou continua, 2 toques vão para a próxima visita e 3 voltam. O celular fala cada comando.",
-  "De cada visita, o celular lê primeiro o que ficou combinado e depois o resumo. O relato não é lido.",
-  "Antes de ler, o app pergunta se você está com fone. Sem fone, ele não lê, para outras pessoas não ouvirem.",
-  "Corrigido: família visitada há mais de 2 meses não aparece mais como primeira visita."
+  "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +29,12 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.32.0", "necessaria": false, "novidades": [
+    "Modo Bolso, na ida: os botões do fone agora funcionam em mais celulares. 1 toque pausa ou continua, 2 toques vão para a próxima visita e 3 voltam. O celular fala cada comando.",
+    "De cada visita, o celular lê primeiro o que ficou combinado e depois o resumo. O relato não é lido.",
+    "Antes de ler, o app pergunta se você está com fone. Sem fone, ele não lê, para outras pessoas não ouvirem.",
+    "Corrigido: família visitada há mais de 2 meses não aparece mais como primeira visita."
+  ]},
   {"versao": "0.31.2", "necessaria": false, "novidades": [
     "Ao entrar e ao abrir o app, os dados são buscados com menos pedidos ao servidor.",
     "Na tela Pessoas, a espera aparece num lugar só: primeiro a lista, depois os dados para usar sem internet."
@@ -63,9 +66,6 @@ const ANTERIORES = [
   {"versao": "0.30.0", "necessaria": false, "novidades": [
     "Aniversários da semana: uma vela 🕯️ aparece no cartão de quem faz aniversário hoje ou nos próximos 6 dias, com o dia da semana. Nas famílias, a vela mostra quem da casa faz aniversário.",
     "A data de nascimento aparece em Dados pessoais e pode ser preenchida no cadastro e na edição."
-  ]},
-  {"versao": "0.29.2", "necessaria": false, "novidades": [
-    "Na Consolidação do Conselho Central, cada Conselho Particular é um card: toque para ver as conferências dele, com as famílias, as visitas da semana e os alertas de cada uma. Os números do conselho ficam embaixo e abrem com um toque."
   ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

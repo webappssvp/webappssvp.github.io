@@ -15,7 +15,7 @@
  */
 
 import * as db from '../core/db.js';
-import {chamarCC} from '../core/api_cc.js';
+import {chamarCC, eventosServidor} from '../core/api_cc.js';
 import {prefs} from '../core/preferencias.js';
 import {EM_TESTE, carregarMetropolitanos, metropolitanoDoSite, urlApiDo, definirUrlApiDeTeste,
   centraisDisponiveis} from '../core/conselhos.js';
@@ -749,8 +749,17 @@ async function escolherLoginDev() {
   }
 }
 
-function entrar() {
-  return ocupado(el.btnEntrar, async () => {
+/** O servidor demora: a pessoa vê que o app não travou (01/12/2026). Na espera do login, no próprio botão. */
+eventosServidor.addEventListener('demorando', (e) => {
+  if (e.detail.acao === 'entrar' && el.btnEntrar && el.btnEntrar.disabled && !el.painelConexao.hidden) {
+    mostrarCarregando(el.btnEntrar, 'Tentando de novo', 'enviar');
+  }
+});
+
+async function entrar() {
+  el.btnEntrar.textContent = 'Entrar';
+  let semServidor = false;
+  await ocupado(el.btnEntrar, async () => {
     const email = el.iptEmail.value.trim();
     const senha = el.iptSenha.value;
     let r;
@@ -758,11 +767,15 @@ function entrar() {
       r = await chamarCC(urlAtual(), 'entrar', {id_conferencia: estado.escolha.cf, email, senha, ...doAparelho()});
     } catch (erro) {
       corDoLogin('vermelho');
+      semServidor = ['SEM_CONEXAO', 'RESPOSTA_INVALIDA'].includes(erro.codigo);
       throw erro;
     }
     await lembrarLogin(estado.escolha.cf, email, senha, r.perfil && r.perfil.nome_exibicao);
     await guardarSessao(r, email, senha);
   });
+  if (semServidor) {
+    el.btnEntrar.textContent = 'Tentar de novo'; // o e-mail e a senha continuam preenchidos
+  }
 }
 
 /**

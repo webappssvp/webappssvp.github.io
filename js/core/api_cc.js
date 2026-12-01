@@ -12,6 +12,29 @@ import {respostaDoServidor} from './uso.js';
 const ESPERA_MS = 30000;
 
 /**
+ * Servidor demorando (01/12/2026): em 30/11 parte dos pedidos a um CC ficou mais de 90 s sem resposta, e outros, no mesmo
+ * minuto, responderam. Nestas ações, que podem ser repetidas sem efeito, sai um segundo pedido, sem cancelar o primeiro,
+ * e vale o que responder antes. Uma repetição só. O "entrar" leva um número de tentativa: o script conta uma vez
+ * (script 0.18.0). As que gravam nunca são repetidas aqui (a fila cuida delas).
+ */
+const REPETIR_DEPOIS_MS = {conferencias: 8000, perfil: 8000, listar: 8000, listar_varias: 8000, obter: 8000,
+  aniversarios: 8000, acessos_da_conferencia: 8000, consolidacao: 8000, entrar: 12000};
+/** Ações em que a pessoa está esperando, sem repetição: só o aviso. */
+const SO_AVISAR = ['pedir_codigo', 'criar_senha'];
+const AVISO_MS = 8000;
+
+/** "demorando": {detail: {acao, repetindo}} */
+export const eventosServidor = new EventTarget();
+
+/** @return {string} */
+function novoNumero() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
  * Erro com a mensagem e o código que o script devolveu.
  */
 export class ErroCC extends Error {
@@ -63,27 +86,135 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
     throw new ErroCC('Sem internet agora. Tente de novo quando estiver conectado.', 'SEM_INTERNET');
   }
   const {_esperaMs: esperaMs, ...campos} = dados;
-  const controle = new AbortController();
+  if (acao === 'entrar') {
+    return entrarComNumero(urlApi, campos, esperaMs);
+  }
+  const corpo = JSON.stringify({...campos, acao});
+  const repetirEm = REPETIR_DEPOIS_MS[acao];
+  if (!repetirEm) {
+    const aviso = SO_AVISAR.includes(acao) ? setTimeout(() => avisarDemora(acao, false), AVISO_MS) : 0;
+    try {
+      return await umPedido(urlApi, corpo, esperaMs, new AbortController());
+    } finally {
+      clearTimeout(aviso);
+    }
+  }
+  return comRepeticao(urlApi, acao, corpo, esperaMs, repetirEm);
+}
+
+/**
+ * O login que ficou sem resposta e é pedido de novo com os mesmos dados ("Tentar de novo") leva o mesmo número: se o
+ * primeiro chegou ao servidor, não conta duas vezes. Só na memória, e só até o servidor responder.
+ */
+let tentativaAberta = null;
+
+/** @param {string} urlApi @param {!Object} campos @param {number|undefined} esperaMs @return {!Promise<!Object>} */
+async function entrarComNumero(urlApi, campos, esperaMs) {
+  const chave = JSON.stringify([urlApi, campos]);
+  if (!tentativaAberta || tentativaAberta.chave !== chave) {
+    tentativaAberta = {chave, numero: novoNumero()};
+  }
+  const minha = tentativaAberta;
+  let respondeu = true;
+  try {
+    return await comRepeticao(urlApi, 'entrar', JSON.stringify({...campos, id_tentativa: minha.numero, acao: 'entrar'}),
+        esperaMs, REPETIR_DEPOIS_MS.entrar);
+  } catch (erro) {
+    respondeu = !semResposta(erro);
+    throw erro;
+  } finally {
+    if (respondeu && tentativaAberta === minha) {
+      tentativaAberta = null;
+    }
+  }
+}
+
+/** @param {string} acao @param {boolean} repetindo */
+function avisarDemora(acao, repetindo) {
+  eventosServidor.dispatchEvent(new CustomEvent('demorando', {detail: {acao, repetindo}}));
+}
+
+/** @param {!Error} erro @return {boolean} O servidor não chegou a responder (uma recusa, como senha errada, é resposta). */
+const semResposta = (erro) => ['SEM_CONEXAO', 'RESPOSTA_INVALIDA'].includes(erro.codigo);
+
+/**
+ * Um pedido e, se ele demorar, outro igual. Vale a primeira resposta do servidor (certa ou recusa); o outro é largado.
+ * @param {string} urlApi
+ * @param {string} acao
+ * @param {string} corpo
+ * @param {number|undefined} esperaMs
+ * @param {number} repetirEm
+ * @return {!Promise<!Object>}
+ */
+function comRepeticao(urlApi, acao, corpo, esperaMs, repetirEm) {
+  return new Promise((ok, falhar) => {
+    const controles = [];
+    let pendentes = 0;
+    let acabou = false;
+    let relogio = 0;
+    const acabar = (fn, valor) => {
+      if (acabou) {
+        return;
+      }
+      acabou = true;
+      clearTimeout(relogio);
+      controles.forEach((c) => c.abort());
+      fn(valor);
+    };
+    const lancar = () => {
+      const controle = new AbortController();
+      controles.push(controle);
+      pendentes++;
+      umPedido(urlApi, corpo, esperaMs, controle).then((r) => acabar(ok, r), (erro) => {
+        pendentes--;
+        // Sem resposta, mas o outro ainda pode responder.
+        if (!semResposta(erro) || !pendentes) {
+          acabar(falhar, erro);
+        }
+      });
+    };
+    lancar();
+    relogio = setTimeout(() => {
+      if (!acabou && navigator.onLine) {
+        avisarDemora(acao, true);
+        lancar();
+      }
+    }, repetirEm);
+  });
+}
+
+/**
+ * @param {string} urlApi
+ * @param {string} pedido JSON
+ * @param {number|undefined} esperaMs
+ * @param {!AbortController} controle
+ * @return {!Promise<!Object>}
+ */
+async function umPedido(urlApi, pedido, esperaMs, controle) {
   const espera = setTimeout(() => controle.abort(), esperaMs || ESPERA_MS);
   let resposta;
   try {
     resposta = await fetch(urlApi, {
       method: 'POST',
       headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({...campos, acao}),
+      body: pedido,
       signal: controle.signal,
     });
   } catch (erro) {
+    clearTimeout(espera);
     throw new ErroCC(erro.name === 'AbortError' ? 'O servidor demorou demais para responder. Tente de novo.' :
       'Não consegui falar com o servidor do Conselho Central. Confira a internet.', 'SEM_CONEXAO');
-  } finally {
-    clearTimeout(espera);
   }
   let corpo;
   try {
     corpo = await resposta.json();
   } catch (erro) {
+    if (erro.name === 'AbortError') {
+      throw new ErroCC('O servidor demorou demais para responder. Tente de novo.', 'SEM_CONEXAO');
+    }
     throw new ErroCC('O servidor do Conselho Central respondeu algo inesperado.', 'RESPOSTA_INVALIDA');
+  } finally {
+    clearTimeout(espera);
   }
   if (!corpo || corpo.status !== 'success') {
     throw new ErroCC((corpo && corpo.mensagem) || 'Não deu certo. Tente de novo.', corpo && corpo.codigo);

@@ -6,8 +6,8 @@
  * Com um script antigo (sem a rota), ou se a resposta junta não servir, pede uma a uma, como antes.
  */
 
-/** Juntas, as listas demoram mais que uma só. */
-const ESPERA_VARIAS_MS = 90000;
+/** Juntas, as listas demoram mais que uma só (se passar de 8 s, o api_cc.js manda outro pedido igual). */
+const ESPERA_VARIAS_MS = 40000;
 
 /** O script deste CC não tem a rota (até fechar o app). */
 let semRota = false;
