@@ -5,6 +5,8 @@
  * Da agenda do celular (01/12/2026): a pessoa escolhe os contatos, marca quem entra e dá a cada um o papel, o cargo (só
  * vicentino, só pelo presidente) e, se quiser, o e-mail. O papel segue a permissão de quem importa, como no cadastro:
  * presidente e vice, qualquer um; vicentino e aspirante, só socorridos. O servidor confere de novo.
+ * O endereço da agenda (02/12/2026) vai para a ficha (vicentino, aspirante, visitante, benfeitor) ou para a família
+ * (assistido, socorrido), "a conferir nos Correios". Dá para não levar: a caixa "Levar o endereço".
  * Cada pessoa é um item da fila (o mesmo do cadastro): sem internet, espera; repetido, o servidor reconhece.
  * Os contatos ficam só na memória e somem ao sair da tela. Por enquanto, só em conferência de teste.
  */
@@ -17,7 +19,7 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {nomeDoCargo} from '../core/cargos.js';
 import {vibrar} from '../core/preferencias.js';
-import {escolherNaAgenda, lerContatos, lerVcf, sugerirExibicoes, temAgenda} from '../core/contatos_agenda.js';
+import {escolherNaAgenda, lerContatos, lerVcf, sugerirExibicoes, temAgenda, textoDoEndereco} from '../core/contatos_agenda.js';
 import {lerGuardado} from './pessoa_dados.js';
 import {familiaDoAssistido, papeisQuePodeCadastrar} from './pessoa_nova.js';
 import {avisoDaFila} from './pessoa_detalhe.js';
@@ -98,7 +100,7 @@ function montar() {
     el('section', {className: 'md-card detalhe-secao'}, [
       el('h2', {className: 'detalhe-titulo', textContent: 'Da agenda do celular'}),
       el('p', {className: 'tela-texto', textContent: (so ? 'Traga os ' + so + 's que você tem na agenda. ' : '') +
-        'O app só recebe os contatos que você marcar, e deles só o nome, o telefone e o e-mail.'}),
+        'O app só recebe os contatos que você marcar, e deles só o nome, o telefone, o e-mail e o endereço.'}),
       escolher,
       el('div', {className: 'form-grupo'}, [
         el('label', {className: 'form-label', htmlFor: 'impArquivo', textContent: temAgenda() ? 'Ou um arquivo de contatos (.vcf)' :
@@ -307,6 +309,9 @@ function item(f, k) {
     nota(f.nome);
   }
   nota([f.celular, ...f.telefones].filter(Boolean).map(tel).join(' · ') || 'sem telefone');
+  if (f.endereco && !f.marcada) {
+    nota('🏠 ' + textoDoEndereco(f.endereco));
+  }
   if (f.jaEsta) {
     nota('Já está na conferência: ' + f.jaEsta + '.');
   }
@@ -330,6 +335,14 @@ function item(f, k) {
       }));
     }
     d.append(campos);
+    if (f.endereco) {
+      const leva = el('input', {type: 'checkbox', checked: f.levarEndereco !== false});
+      leva.addEventListener('change', () => {
+        f.levarEndereco = leva.checked;
+      });
+      d.append(el('label', {className: 'imp-endereco'}, [leva, el('span', {textContent: '🏠 ' + textoDoEndereco(f.endereco) +
+        (ATENDIDOS.includes(papelDe(f)) ? ' (da família)' : '')})]));
+    }
     if (entraNoApp(f)) {
       const email = el('input', {type: 'email', className: 'form-input', value: f.email, placeholder: 'E-mail (opcional)', autocomplete: 'off', maxLength: 200});
       email.setAttribute('aria-label', 'E-mail de ' + quem);
@@ -423,16 +436,24 @@ function itemDaFila(f) {
   const id = sync.novoProvisorio();
   const exibicao = f.exibicao.trim();
   const dados = {nome_exibicao: exibicao, nome: f.nome.trim(), celular: f.celular || f.telefones[0] || ''};
+  // O endereço da agenda, só com o que veio, "a conferir nos Correios".
+  let endereco = null;
+  if (f.endereco && f.levarEndereco !== false) {
+    endereco = {endereco_conferido: 'NÃO'};
+    Object.keys(f.endereco).filter((c) => f.endereco[c]).forEach((c) => {
+      endereco[c] = f.endereco[c];
+    });
+  }
   let operacoes;
   if (papel === 'SOC') {
-    operacoes = [{acao: 'cadastrar_socorrido', temp_uuid: id, dados, endereco: {}}];
+    operacoes = [{acao: 'cadastrar_socorrido', temp_uuid: id, dados, endereco: endereco || {}}];
   } else {
     if (entraNoApp(f) && f.email) {
       dados.email = f.email;
     }
-    operacoes = [{acao: 'cadastrar_pessoa', temp_uuid: id, id_papel: papel, dados}];
+    operacoes = [{acao: 'cadastrar_pessoa', temp_uuid: id, id_papel: papel, dados, ...(endereco && papel !== 'AST' ? {endereco} : {})}];
     if (papel === 'AST') {
-      operacoes.push(...familiaDoAssistido(id, exibicao, null)); // uma família de uma pessoa, que se completa depois
+      operacoes.push(...familiaDoAssistido(id, exibicao, endereco)); // uma família de uma pessoa, que se completa depois
     }
     if (estado.daCargo && cargoDe(f)) {
       operacoes.push({acao: 'inserir', aba: 'pessoas_cargos', dados: {id_pessoa: id, id_cargo: cargoDe(f), data_inicio: hoje}});

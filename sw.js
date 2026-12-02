@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.35.0';
+const VERSAO = 'ssvp-casca-v0.35.1';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,9 +17,7 @@ const VERSAO = 'ssvp-casca-v0.35.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Na tela Importar pessoas, dá para trazer contatos da agenda do celular. No Android, a agenda abre direto. No iPhone, usa-se um arquivo de contatos (.vcf). Você marca quem entra e escolhe o papel e o cargo de cada um. Quem já está na conferência aparece desmarcado. Por enquanto, só nas conferências de teste.",
-  "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
-  "O presidente pode excluir um cadastro feito por engano, se a pessoa ainda não tem histórico na conferência; senão, Desativar."
+  "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
 ];
 const NECESSARIA = false;
 
@@ -31,6 +29,11 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.35.0", "necessaria": false, "novidades": [
+    "Na tela Importar pessoas, dá para trazer contatos da agenda do celular. No Android, a agenda abre direto. No iPhone, usa-se um arquivo de contatos (.vcf). Você marca quem entra e escolhe o papel e o cargo de cada um. Quem já está na conferência aparece desmarcado. Por enquanto, só nas conferências de teste.",
+    "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
+    "O presidente pode excluir um cadastro feito por engano, se a pessoa ainda não tem histórico na conferência; senão, Desativar."
+  ]},
   {"versao": "0.34.0", "necessaria": false, "novidades": [
     "O resumo da visita agora é escrito para a ata: 3 ou 4 frases, sem sobrenomes e sem detalhes íntimos. O campo aparece para todos e pode ser digitado.",
     "No resumo e nos combinados, o app usa os nomes de exibição e avisa dos outros nomes, para você conferir."
@@ -67,10 +70,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.30.4", "necessaria": false, "novidades": [
     "\"O que mudou\" mostra as últimas 10 versões, com a nova em destaque."
-  ]},
-  {"versao": "0.30.3", "necessaria": false, "novidades": [
-    "Corrigido: a data de nascimento pode ser apagada e digitada de novo em qualquer parte do campo.",
-    "A vela mostra a palavra \"Aniversário\", com a data e o dia da semana embaixo. O de hoje tem fundo vermelho."
   ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

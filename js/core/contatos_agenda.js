@@ -145,10 +145,110 @@ export function lerNomeDaAgenda(escrito) {
   return r;
 }
 
+/** Estados pelo nome (sem acento, minúsculas) → UF. */
+const UFS = {acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA', ceara: 'CE', 'distrito federal': 'DF',
+  'espirito santo': 'ES', goias: 'GO', maranhao: 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'minas gerais': 'MG',
+  para: 'PA', paraiba: 'PB', parana: 'PR', pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ', 'rio grande do norte': 'RN',
+  'rio grande do sul': 'RS', rondonia: 'RO', roraima: 'RR', 'santa catarina': 'SC', 'sao paulo': 'SP', sergipe: 'SE',
+  tocantins: 'TO'};
+const SIGLAS_UF = new Set(Object.values(UFS));
+
+/** @param {string} t @return {string} "SP" (pela sigla ou pelo nome do estado), ou ''. */
+function ufDe(t) {
+  const s = limpo(t);
+  if (SIGLAS_UF.has(s.toUpperCase())) {
+    return s.toUpperCase();
+  }
+  return UFS[semAcento(s)] || '';
+}
+
 /**
- * @param {!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>}>} contatos
+ * Endereço da agenda (Contact Picker: addressLine, dependentLocality, city, region, postalCode, country; o .vcf vem no
+ * mesmo formato, de ADR) → os campos do app (pessoas_enderecos e familias_enderecos). Só do Brasil.
+ * "Rua das Flores, 123, apto 4 - Vila Teste" → logradouro "Rua das Flores", número "123", complemento "apto 4", bairro
+ * "Vila Teste". O endereço entra "a conferir nos Correios" (o app marca endereco_conferido = NÃO).
+ * @param {?Object} a
+ * @return {?{logradouro: string, numero: string, complemento: string, bairro: string, cidade: string, estado_uf: string,
+ *     cep: string}} null se não há endereço (ou é de fora do Brasil).
+ */
+export function lerEndereco(a) {
+  if (!a || typeof a !== 'object') {
+    return null;
+  }
+  const pais = semAcento(limpo(a.country));
+  if (pais && !/^(brasil|brazil|br|bra)$/.test(pais)) {
+    return null;
+  }
+  const linhas = [].concat(a.addressLine || []).flatMap((x) => String(x || '').split(/\n|\\n/)).map(limpo).filter(Boolean);
+  let resto = linhas.join(', ').slice(0, 300);
+  const e = {logradouro: '', numero: '', complemento: '', bairro: limpo(a.dependentLocality), cidade: limpo(a.city),
+    estado_uf: ufDe(a.region || ''), cep: String(a.postalCode || '').replace(/\D/g, '')};
+  // O CEP, a cidade, a UF e o país que vieram também na linha da rua (o Android às vezes junta tudo).
+  resto = resto.replace(/(?:cep\s*:?\s*)?\b(\d{5})-?(\d{3})\b/i, (m, x, y) => {
+    e.cep = e.cep || x + y;
+    return '';
+  }).replace(/\b(brasil|brazil)\b/i, '').replace(/[\s,;–-]+$/, '');
+  const fimUf = resto.match(/[,\s]+[-–/]?\s*([A-Za-z]{2})\s*[,.]?\s*$/);
+  if (fimUf && SIGLAS_UF.has(fimUf[1].toUpperCase())) {
+    e.estado_uf = e.estado_uf || fimUf[1].toUpperCase();
+    resto = resto.slice(0, fimUf.index).replace(/[\s,;–-]+$/, '');
+  }
+  const partes = resto.split(/\s*(?:,|\s[-–]\s)\s*/).map(limpo).filter(Boolean);
+  const igual = (x, y) => Boolean(x && y) && semAcento(x) === semAcento(y);
+  while (partes.length > 1 && (igual(partes[partes.length - 1], e.cidade) || igual(partes[partes.length - 1], e.bairro) ||
+      SIGLAS_UF.has(partes[partes.length - 1].toUpperCase()))) { // só a sigla: "São Paulo" também é cidade
+    partes.pop();
+  }
+  const cidadeNaLinha = !e.cidade && partes.length > 2;
+  if (cidadeNaLinha) {
+    e.cidade = partes.pop();
+  }
+  const rua = partes.shift() || '';
+  // "Rua X 123" ou "Rua X, nº 123": o número pode vir junto da rua ou na parte seguinte.
+  const junto = rua.match(/^(.+?)[\s,]+(?:n[º°o.]?\s*)?(\d{1,6}[A-Za-z]?|s\/?n)$/i);
+  if (junto) {
+    e.logradouro = junto[1];
+    e.numero = junto[2];
+  } else {
+    e.logradouro = rua;
+    const num = partes.length && partes[0].match(/^(?:n[º°o.]?\s*)?(\d{1,6}[A-Za-z]?|s\/?n)\b\s*(.*)$/i);
+    if (num) {
+      partes.shift();
+      e.numero = num[1];
+      if (num[2]) {
+        partes.unshift(num[2]);
+      }
+    }
+  }
+  // Com a cidade na linha ("Rua X, 55 - Vila Y, Cidade"), o que sobra depois do número é o bairro.
+  if (!e.bairro && (partes.length > 1 || (cidadeNaLinha && partes.length === 1))) {
+    e.bairro = partes.pop();
+  }
+  e.complemento = partes.join(', ');
+  if (e.cep.length !== 8) {
+    e.cep = '';
+  }
+  const lim = {logradouro: 150, numero: 20, complemento: 100, bairro: 80, cidade: 80};
+  Object.keys(lim).forEach((c) => {
+    e[c] = limpo(e[c]).replace(/^[,.\s-]+|[,.\s-]+$/g, '').slice(0, lim[c]);
+  });
+  return e.logradouro || e.cep ? e : null;
+}
+
+/** @param {?Object} e lerEndereco() @return {string} "Rua das Flores, 123, apto 4 - Vila Teste, São Paulo/SP" */
+export function textoDoEndereco(e) {
+  if (!e) {
+    return '';
+  }
+  const rua = [e.logradouro, e.numero, e.complemento].filter(Boolean).join(', ');
+  const lugar = [e.bairro, [e.cidade, e.estado_uf].filter(Boolean).join('/')].filter(Boolean).join(', ');
+  return [rua, lugar].filter(Boolean).join(' - ') + (e.cep ? ' (CEP ' + e.cep.slice(0, 5) + '-' + e.cep.slice(5) + ')' : '');
+}
+
+/**
+ * @param {!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>, address: (!Array<!Object>|undefined)}>} contatos
  * @param {{ddd: string}} op
- * @return {!Array<!Object>} {nome, papel, cargo, celular, telefones, email, avisos, escrito, marcada}
+ * @return {!Array<!Object>} {nome, papel, cargo, celular, telefones, email, endereco, avisos, escrito, marcada}
  */
 export function lerContatos(contatos, op) {
   const vistos = new Map();
@@ -173,6 +273,12 @@ export function lerContatos(contatos, op) {
     p.email = emails[0] || '';
     if (emails.length > 1) {
       p.avisos.push('Mais de um e-mail: usei o primeiro.');
+    }
+    // O endereço (02/12/2026): o primeiro do Brasil; entra "a conferir nos Correios".
+    const enderecos = (c.address || []).slice(0, 5).map(lerEndereco).filter(Boolean);
+    p.endereco = enderecos[0] || null;
+    if (enderecos.length > 1) {
+      p.avisos.push('Mais de um endereço: usei o primeiro.');
     }
     if (!p.nome) {
       p.avisos.unshift('Sem nome de pessoa.');
@@ -219,7 +325,7 @@ function deQuoted(t, charset) {
 }
 
 /**
- * Arquivo de contatos (vCard 2.1, 3.0 e 4.0) → o mesmo formato do Contact Picker. Só FN, N, TEL e EMAIL.
+ * Arquivo de contatos (vCard 2.1, 3.0 e 4.0) → o mesmo formato do Contact Picker. Só FN, N, TEL, EMAIL e ADR.
  * @param {string} texto
  * @return {!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>}>}
  */
@@ -230,7 +336,7 @@ export function lerVcf(texto) {
   let partes = '';
   for (const linha of t.split('\n')) {
     if (/^BEGIN:VCARD/i.test(linha)) {
-      atual = {name: [], tel: [], email: []};
+      atual = {name: [], tel: [], email: [], address: []};
       partes = '';
     } else if (/^END:VCARD/i.test(linha) && atual) {
       if (!atual.name.length && partes) {
@@ -242,12 +348,18 @@ export function lerVcf(texto) {
         break;
       }
     } else if (atual && linha.length < 2000) {
-      const m = linha.match(/^(?:[\w-]+\.)?(FN|N|TEL|EMAIL)((?:;[^:]*)?):(.*)$/i);
+      const m = linha.match(/^(?:[\w-]+\.)?(FN|N|TEL|EMAIL|ADR)((?:;[^:]*)?):(.*)$/i);
       if (m) {
         let valor = /QUOTED-PRINTABLE/i.test(m[2]) ? deQuoted(m[3], (m[2].match(/CHARSET=([\w-]+)/i) || [])[1]) : m[3];
         valor = valor.replace(/^(tel|mailto):/i, '');
         const campo = m[1].toUpperCase();
-        if (campo === 'N') {
+        if (campo === 'ADR') {
+          // Caixa postal; complemento; rua; cidade; estado; CEP; país.
+          const [, ext, rua, cidade, estado, cep, pais] = valor.split(/(?<!\\);/).map((x) => limpo(x.replace(/\\n/gi, ', ')
+              .replace(/\\([;,\\])/g, '$1')));
+          atual.address.push({addressLine: [rua, ext].filter(Boolean), city: cidade || '', region: estado || '',
+            postalCode: cep || '', country: pais || ''});
+        } else if (campo === 'N') {
           const [sobrenome, nome, meio] = valor.split(/(?<!\\);/).map((x) => limpo(x.replace(/\\([;,\\])/g, '$1')));
           partes = limpo([nome, meio, sobrenome].filter(Boolean).join(' '));
         } else {
@@ -263,10 +375,10 @@ export function lerVcf(texto) {
 export const temAgenda = () => Boolean(window.isSecureContext && navigator.contacts && navigator.contacts.select);
 
 /**
- * Abre a agenda (num toque da pessoa). Só nome, telefone e e-mail.
- * @return {!Promise<!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>}>>}
+ * Abre a agenda (num toque da pessoa). Só nome, telefone, e-mail e endereço (02/12/2026).
+ * @return {!Promise<!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>, address: !Array<!Object>}>>}
  */
 export async function escolherNaAgenda() {
   const oferece = await navigator.contacts.getProperties();
-  return navigator.contacts.select(['name', 'tel', 'email'].filter((x) => oferece.includes(x)), {multiple: true});
+  return navigator.contacts.select(['name', 'tel', 'email', 'address'].filter((x) => oferece.includes(x)), {multiple: true});
 }
