@@ -343,7 +343,7 @@ async function cadastrar(area, sessao, papel) {
  * @param {?Object} endereco
  * @return {!Array<!Object>} Operações do lote.
  */
-function familiaDoAssistido(idPessoa, nome, endereco) {
+export function familiaDoAssistido(idPessoa, nome, endereco) {
   const hoje = new Date().toISOString().slice(0, 10);
   const idFamilia = sync.novoProvisorio();
   const operacoes = [

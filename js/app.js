@@ -195,24 +195,56 @@ async function trocarTrava() {
 /** Quem pode voltar a conferência ao estado inicial (EstadoInicial.gs no script do CC). */
 const CARGOS_QUE_VOLTAM = ['PCF', 'VCF'];
 
-/** O botão das Configurações aparece só para o presidente e o vice, numa conferência de teste. */
+/** Os botões das Configurações aparecem só para o presidente e o vice, numa conferência de teste. */
 function mostrarVoltarAoInicio() {
-  const linha = document.getElementById('linhaVoltarInicio');
-  if (!linha) {
-    return;
-  }
   const s = sessaoAtual();
   const perfil = (s && s.perfil) || {};
-  linha.hidden = !(s && perfil.teste !== false &&
+  const pode = Boolean(s && perfil.teste !== false &&
     (perfil.cargos || []).some((c) => CARGOS_QUE_VOLTAM.includes(siglaDoCargo(c))));
+  ['linhaVoltarInicio', 'linhaLimparDemo'].forEach((id) => {
+    const linha = document.getElementById(id);
+    if (linha) {
+      linha.hidden = !pode;
+    }
+  });
 }
+
+/** O que cada ação de teste explica e faz (a caixa de confirmação é a mesma). */
+const ACOES_DE_TESTE = {
+  voltar: {
+    titulo: (nome) => `Voltar ${nome} ao estado inicial?`,
+    texto: 'É para recomeçar os testes. A conferência volta ao que a importação dos .xlsx deixou.',
+    itens: [
+      '<strong>Tudo o que foi feito depois da importação se perde:</strong> cadastros, mudanças, famílias e visitas novas.',
+      '<strong>Todos os vicentinos desta conferência saem do app</strong>, em todos os aparelhos, inclusive você. O que ' +
+        'ainda não foi enviado é descartado.',
+      '<strong>As contas voltam à senha da demonstração.</strong> Para continuar, entre de novo.',
+      'Só vale para esta conferência de teste. As outras não mudam.'],
+    botao: 'Voltar ao estado inicial', acao: 'voltar_ao_inicio', aguarde: 'Voltando ao estado inicial…',
+    pronto: 'A conferência voltou ao estado inicial. Entre de novo.'},
+  limpar: {
+    titulo: (nome) => `Limpar a demonstração de ${nome}?`,
+    texto: 'É para testar o começo de verdade: a conferência fica só com o presidente e o vice, que cadastram ou ' +
+      'importam os outros.',
+    itens: [
+      '<strong>Saem todas as outras pessoas, famílias e visitas</strong> desta conferência. Ficam só o presidente e o ' +
+        'vice, com os dados, o papel e o cargo de cada um.',
+      '<strong>As outras contas de demonstração deixam de entrar.</strong> Todos saem do app, em todos os aparelhos, ' +
+        'inclusive vocês dois. O que ainda não foi enviado é descartado.',
+      '<strong>As senhas do presidente e do vice continuam as mesmas.</strong> Para continuar, entre de novo.',
+      'Para trazer a demonstração de volta, use "Voltar ao estado inicial".'],
+    botao: 'Limpar a demonstração', acao: 'limpar_demonstracao', aguarde: 'Limpando a demonstração…',
+    pronto: 'Pronto: a conferência ficou só com o presidente e o vice. Entre de novo.'},
+};
 
 /**
  * A tela que explica o que acontece e pede para escrever o nome da conferência.
  * @param {string} nome
+ * @param {string=} qual "voltar" ou "limpar" (ACOES_DE_TESTE).
  * @return {!Promise<?string>} O que foi escrito, ou null se cancelou.
  */
-function confirmarVoltaAoInicio(nome) {
+function confirmarVoltaAoInicio(nome, qual = 'voltar') {
+  const a = ACOES_DE_TESTE[qual];
   return new Promise((resolver) => {
     const fundo = document.createElement('div');
     fundo.className = 'tela-trava tela-voltar-inicio';
@@ -223,21 +255,14 @@ function confirmarVoltaAoInicio(nome) {
       '\'': '&#39;'}[c]));
     fundo.innerHTML = `
       <form class="trava-caixa voltar-caixa" autocomplete="off">
-        <h2 class="trava-titulo" id="voltarTitulo">Voltar ${esc(nome)} ao estado inicial?</h2>
-        <p class="trava-texto">É para recomeçar os testes. A conferência volta ao que a importação dos .xlsx deixou.</p>
-        <ul class="voltar-lista">
-          <li><strong>Tudo o que foi feito depois da importação se perde:</strong> cadastros, mudanças, famílias e
-            visitas novas.</li>
-          <li><strong>Todos os vicentinos desta conferência saem do app</strong>, em todos os aparelhos, inclusive
-            você. O que ainda não foi enviado é descartado.</li>
-          <li><strong>As contas voltam à senha da demonstração.</strong> Para continuar, entre de novo.</li>
-          <li>Só vale para esta conferência de teste. As outras não mudam.</li>
-        </ul>
+        <h2 class="trava-titulo" id="voltarTitulo">${esc(a.titulo(nome))}</h2>
+        <p class="trava-texto">${a.texto}</p>
+        <ul class="voltar-lista">${a.itens.map((i) => `<li>${i}</li>`).join('')}</ul>
         <label class="form-label" for="voltarNome">Para confirmar, escreva o nome da conferência:
           <strong>${esc(nome)}</strong></label>
         <input id="voltarNome" class="form-input" autocomplete="off" autocapitalize="none" required>
         <p class="trava-aviso erro" role="alert"></p>
-        <button type="submit" class="btn-perigo">Voltar ao estado inicial</button>
+        <button type="submit" class="btn-perigo">${a.botao}</button>
         <button type="button" class="link-conexao" data-voltar-cancelar>Cancelar</button>
       </form>`;
     const fechar = (valor) => {
@@ -266,27 +291,28 @@ function confirmarVoltaAoInicio(nome) {
  * "Voltar ao estado inicial" (19/11/2026): o script do CC copia de volta a foto da importação e tira todos do app.
  * Aqui, como numa sessão encerrada: o que esperava envio nesta conferência e os dados guardados saem do celular.
  */
-async function voltarAoInicio() {
+async function voltarAoInicio(qual = 'voltar') {
   const s = sessaoAtual();
   if (!s) {
     return;
   }
+  const a = ACOES_DE_TESTE[qual];
   const nome = (s.perfil && s.perfil.nome_conferencia) || document.getElementById('lblConfName').textContent;
-  const escrito = await confirmarVoltaAoInicio(nome);
+  const escrito = await confirmarVoltaAoInicio(nome, qual);
   if (escrito === null) {
     return;
   }
-  avisar('Voltando ao estado inicial…');
+  avisar(a.aguarde);
   let resposta;
   try {
-    resposta = await chamarNaConferencia(s.id_conferencia, s.url_api, 'voltar_ao_inicio', {confirmacao: escrito});
+    resposta = await chamarNaConferencia(s.id_conferencia, s.url_api, a.acao, {confirmacao: escrito});
   } catch (erro) {
     avisar(erro.message);
     return;
   }
   await sync.apagarDaConferencia(s.id_conferencia);
   await sairDaConferencia();
-  avisar(resposta.mensagem || 'A conferência voltou ao estado inicial. Entre de novo.');
+  avisar(resposta.mensagem || a.pronto);
 }
 
 /** A barra de conexão já carregou as sessões (antes disso, vale a sessão guardada). */
@@ -768,7 +794,11 @@ async function iniciar() {
   }
   const botaoVoltarInicio = document.getElementById('btnVoltarInicio');
   if (botaoVoltarInicio) {
-    botaoVoltarInicio.addEventListener('click', voltarAoInicio);
+    botaoVoltarInicio.addEventListener('click', () => voltarAoInicio('voltar'));
+  }
+  const botaoLimparDemo = document.getElementById('btnLimparDemo');
+  if (botaoLimparDemo) {
+    botaoLimparDemo.addEventListener('click', () => voltarAoInicio('limpar'));
   }
   await abrirApresentacaoNaPrimeiraVez();
   desenharTela();

@@ -334,8 +334,13 @@ Object.assign(TUTORIAIS, {
   importar: {
     titulo: 'Importar pessoas',
     passos: [
-      {alvo: '.selo-construcao', titulo: 'Em construção',
-        texto: 'Esta tela ainda não funciona. Aqui o presidente vai trazer a planilha de vicentinos da conferência.'},
+      {alvo: '#impEscolher', titulo: 'Escolher contatos',
+        texto: 'Abre a agenda do celular. Marque só quem é da conferência: o app não vê os outros contatos.'},
+      {alvo: '#impArquivo', titulo: 'Arquivo de contatos',
+        texto: 'Para o iPhone, ou se a agenda não abrir: exporte os contatos em um arquivo .vcf e abra aqui.'},
+      {alvo: '#impLista', titulo: 'Quem importar',
+        texto: 'Marque quem entra e escolha o papel de cada um. Quem já está na conferência aparece desmarcado.'},
+      {alvo: '#impImportar', titulo: 'Importar', texto: 'Cadastra os marcados. Vai para a planilha assim que houver internet.'},
       AJUDA,
     ],
   },

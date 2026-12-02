@@ -197,6 +197,11 @@ async function sincronizar(cf, chamar, contatos) {
   const abas = ['pessoas', 'pessoas_papeis', 'pessoas_cargos', 'pessoas_enderecos', 'familias_pessoas',
     'familias_enderecos', 'familias', 'visitas'];
   const respostas = await listarVarias(chamar, abas.map((aba) => ({aba, desde})));
+  // Excluídas pelo presidente (Exclusao.gs, 02/12/2026): a cópia sai do celular; não há o que buscar.
+  const excluidas = (r, campo) => new Set(r.registros.filter((x) => String(x.excluido).toUpperCase() === 'SIM')
+      .map((x) => String(x[campo])));
+  const pessoasExcluidas = excluidas(respostas[0], 'id_pessoa');
+  const familiasExcluidas = excluidas(respostas[6], 'id_familia');
   const afetadas = new Set();
   respostas.slice(0, 5).forEach((r) => r.registros.forEach((x) => afetadas.add(String(x.id_pessoa))));
   const familias = new Set(respostas[5].registros.map((x) => String(x.id_familia).toUpperCase()));
@@ -214,6 +219,14 @@ async function sincronizar(cf, chamar, contatos) {
   }
   afetadas.delete('undefined');
   familiasMudadas.delete('undefined');
+  pessoasExcluidas.forEach((id) => afetadas.delete(id));
+  familiasExcluidas.forEach((id) => familiasMudadas.delete(id));
+  for (const id of pessoasExcluidas) {
+    await guardar(cf, id, null);
+  }
+  for (const id of familiasExcluidas) {
+    await guardarFamilia(cf, id, null);
+  }
   if (afetadas.size + familiasMudadas.size > LIMITE_PESSOAS_MUDADAS) {
     await baixarTudo(cf, chamar, contatos);
     return ['*'];
@@ -225,6 +238,8 @@ async function sincronizar(cf, chamar, contatos) {
     await guardarFamilia(cf, id, await buscarDetalheFamilia(id, chamar, contatos));
     afetadas.add(id); // o evento "guardados" avisa a tela da família também
   }
+  pessoasExcluidas.forEach((id) => afetadas.add(id)); // o evento "guardados" avisa as telas
+  familiasExcluidas.forEach((id) => afetadas.add(id));
   if (cofre.aberto(cf)) {
     await db.salvarConfig(chaveDesde(cf), proximoDesde(respostas));
     await db.salvarConfig(chaveBaixados(cf), new Date().toISOString()); // a cópia está em dia agora

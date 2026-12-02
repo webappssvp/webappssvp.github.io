@@ -2628,6 +2628,20 @@ body.tema-claro .selo-aniversario.e-hoje {
 .nomes-conferir { margin: 0.4rem 0; padding: 0.6rem 0.7rem; border-radius: 0.6rem; border: 2px solid var(--md-warning, #d97706); line-height: 1.4; }
 .nomes-conferir:empty { display: none; }
 
+/* Importar da agenda (01/12/2026) */
+.imp-lista { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.imp-item { display: grid; grid-template-columns: 3rem minmax(0, 1fr); padding: 0.6rem 0; border-top: 1px solid var(--md-border-subtle); overflow-wrap: anywhere; }
+.imp-marca { display: grid; place-items: start center; min-height: 3rem; padding-top: 0.2rem; cursor: pointer; }
+.imp-marca input { width: 1.6rem; height: 1.6rem; accent-color: var(--md-secondary); }
+.imp-item strong, .imp-item .detalhe-nota { display: block; margin: 0; }
+.imp-item .imp-aviso { display: block; margin: 0.2rem 0 0; font-size: 0.95rem; font-weight: 700; }
+.imp-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.4rem 0; }
+.imp-campos .form-select { min-width: 0; min-height: 3rem; }
+.imp-item .form-input { width: 100%; margin: 0.2rem 0; }
+.imp-item summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; }
+.imp-rodape { position: sticky; bottom: 0; margin-top: 0.6rem; padding: 0.5rem 0; background: var(--md-surface-1); border-top: 1px solid var(--md-border-subtle); }
+.imp-rodape .btn-submit { width: 100%; }
+
 /* Lembrete da visita guardada para transcrever */
 .lembrete-visita {
   position: fixed;

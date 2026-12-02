@@ -1,11 +1,13 @@
 /**
- * @fileoverview Detalhes de uma pessoa (#pessoas/<id_pessoa>): ver, editar e desativar.
+ * @fileoverview Detalhes de uma pessoa (#pessoas/<id_pessoa>): ver, editar, desativar e excluir.
  * Decisões: mvp/telas/02_pessoas.md
  *
  * O que cada um pode fazer vem de perfil.permissoes (o servidor confere de novo cada pedido):
  * - editar: a ação de cadastro de cada papel ativo da pessoa (VICENTINOS_, ASSISTIDOS_ ou SOCORRIDOS_CADASTRAR);
  * - desativar: isso mais PESSOAS_DESATIVAR;
- * - ver contatos e endereço decifrados: CONTATOS_VER.
+ * - ver contatos e endereço decifrados: CONTATOS_VER;
+ * - excluir (02/12/2026): só o presidente, e só quem não tem histórico (o servidor confere: Exclusao.gs). Precisa de
+ *   internet na hora: não vai pela fila, porque não dá para desfazer.
  * Endereço: membros em pessoas_enderecos; assistidos e socorridos na família (familias_enderecos).
  *
  * Salvar, mudar papel e desativar vão pela fila de sincronização (js/core/sync.js), com ou sem internet.
@@ -14,7 +16,7 @@
  */
 
 import {campoSenha, esc, voltar} from './comum.js';
-import {nomeDoCargo} from '../core/cargos.js';
+import {nomeDoCargo, siglaDoCargo} from '../core/cargos.js';
 import {definirBarra} from '../componentes/barra_tela.js';
 import {CARD_BAIXANDO, mostrarCarregando} from '../componentes/carregando.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
@@ -47,7 +49,8 @@ const estado = {
   dados: null, // {pessoa, papeis, cargo, endereco, aba_endereco, id_familia}
   carregando: false,
   erro: '',
-  modo: 'ver', // ver | editar | desativar | papel
+  modo: 'ver', // ver | editar | desativar | papel | excluir
+  exclusao: null, // {conferindo} | {erro} | {pode, motivos, familias}: a resposta do servidor ao abrir "Excluir"
   papelEscolhido: '',
   salvando: false,
   aviso: '',
@@ -104,7 +107,8 @@ export function renderizarDetalhe(area, sessao, id, opcoes) {
   areaAtual = area;
   sessaoAtual = sessao;
   // Sempre busca de novo ao abrir: outra pessoa pode ter mudado os dados.
-  Object.assign(estado, {id, dados: null, erro: '', modo: 'ver', aviso: '', resumo: opcoes.resumo || null, fila: []});
+  Object.assign(estado, {id, dados: null, erro: '', modo: 'ver', aviso: '', resumo: opcoes.resumo || null, fila: [],
+    exclusao: null});
   lerFila(id).then((fila) => {
     if (estado.id === id) {
       estado.fila = fila;
@@ -171,6 +175,12 @@ function podeMudarPapel() {
 function podeDesativar(papeis) {
   // Ninguém se desativa (nem o presidente): o servidor também recusa.
   return !eProprio() && podeEditar(papeis) && permissoes().includes('PESSOAS_DESATIVAR');
+}
+
+/** Excluir (02/12/2026): só o presidente, e nunca a si mesmo. O histórico, o servidor confere. @return {boolean} */
+function podeExcluir() {
+  const cargos = (sessaoAtual && sessaoAtual.perfil && sessaoAtual.perfil.cargos) || [];
+  return !eProprio() && permissoes().includes('PESSOAS_DESATIVAR') && cargos.some((c) => siglaDoCargo(c) === 'PCF');
 }
 
 function veContatos() {
@@ -306,11 +316,13 @@ function desenhar() {
     corpo = formularioPapel(d);
   } else if (estado.modo === 'desativar') {
     corpo = formularioDesativar(d);
+  } else if (estado.modo === 'excluir') {
+    corpo = formularioExcluir(d);
   } else {
     corpo = visualizacao(d);
   }
   // Compartilhar (18/11/2026): só vendo os dados, e não num cadastro que ainda está só no celular.
-  const vendo = d && !estado.bloqueado && !sync.ehProvisorio(estado.id) && !['editar', 'papel', 'desativar']
+  const vendo = d && !estado.bloqueado && !sync.ehProvisorio(estado.id) && !['editar', 'papel', 'desativar', 'excluir']
       .includes(estado.modo);
   definirBarra({titulo: nome, voltar: '#pessoas', compartilhar: vendo && sessaoAtual ? {rota: '#pessoas/' +
     encodeURIComponent(estado.id), cf: sessaoAtual.id_conferencia, oQue: 'uma pessoa'} : null});
@@ -383,6 +395,8 @@ function visualizacao(d) {
     '<button type="button" class="btn-secundario" data-acao-detalhe="papel">Mudar papel</button>' : '';
   const desativar = podeDesativar(d.papeis) ?
     '<button type="button" class="btn-perigo" data-acao-detalhe="desativar">Desativar</button>' : '';
+  const excluir = podeExcluir() ?
+    '<button type="button" class="btn-perigo" data-acao-detalhe="excluir">Excluir</button>' : '';
   return `
     <p class="detalhe-papeis">${esc(papeis)}${eProprio() ? ' · <strong>seus dados</strong>' : ''}</p>
     ${cargo || exemplo ? `<div class="cartao-pessoa-selos">${cargo}${exemplo}</div>` : ''}
@@ -393,8 +407,8 @@ function visualizacao(d) {
     ${situacaoDoEnvio()}
     <div data-familia-pessoa></div>
     ${contatos}
-    ${editar || promover || papel || desativar ?
-    `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}</div>` : ''}`;
+    ${editar || promover || papel || desativar || excluir ?
+    `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}${excluir}</div>` : ''}`;
 }
 
 /** @return {string} Pior estado dos itens da fila desta pessoa ('confirmado' se não há nenhum). */
@@ -706,6 +720,94 @@ function formularioDesativar(d) {
     </form>`;
 }
 
+/** @param {!Object} d @return {string} HTML: conferindo, não pode (e por quê) ou a confirmação. */
+function formularioExcluir(d) {
+  const nome = esc(d.pessoa.nome_exibicao);
+  const ex = estado.exclusao || {conferindo: true};
+  const cancelar = '<button type="button" class="btn-secundario" data-acao-detalhe="cancelar">Cancelar</button>';
+  if (ex.conferindo || ex.erro) {
+    return `
+    <section class="md-card detalhe-secao">
+      <h2 class="detalhe-titulo">Excluir ${nome}?</h2>
+      ${ex.erro ? `<p class="feedback-msg erro" role="alert">${esc(ex.erro)}</p>` :
+    `<p class="tela-texto" role="status">Conferindo se dá para excluir${CARD_BAIXANDO}</p>`}
+      <div class="detalhe-acoes">${cancelar}</div>
+    </section>`;
+  }
+  if (!ex.pode) {
+    const desativar = podeDesativar(d.papeis) ?
+      '<button type="button" class="btn-perigo" data-acao-detalhe="desativar">Desativar</button>' : '';
+    return `
+    <section class="md-card detalhe-secao">
+      <h2 class="detalhe-titulo">Não dá para excluir ${nome}</h2>
+      <ul class="voltar-lista">${(ex.motivos || []).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+      <p class="tela-texto">Quem já tem histórico na conferência não se apaga. Use Desativar: a pessoa sai da lista,
+        e o que ela viveu na conferência continua registrado.</p>
+      <div class="detalhe-acoes">${desativar}${cancelar}</div>
+    </section>`;
+  }
+  return `
+    <form id="formExcluirPessoa" class="md-card detalhe-secao detalhe-form" novalidate>
+      <h2 class="detalhe-titulo">Excluir ${nome}?</h2>
+      <p class="tela-texto">É para o cadastro feito por engano: repetido, ou importado sem querer. Sai de vez da
+        planilha da conferência: os dados, o papel, o cargo, o endereço e os telefones${ex.familias ?
+    ', e a família de uma pessoa só' : ''}.</p>
+      <p class="tela-texto"><strong>Não dá para desfazer.</strong> Se a pessoa só deixou de participar, use Desativar.</p>
+      <p class="feedback-msg" id="msgExcluir" role="status"></p>
+      <div class="detalhe-acoes">
+        <button type="submit" class="btn-perigo" id="btnConfirmarExcluir">Excluir de vez</button>
+        ${cancelar}
+      </div>
+    </form>`;
+}
+
+/** Pergunta ao servidor se dá para excluir (só com internet). */
+async function conferirExclusao() {
+  const id = estado.id;
+  if (!navigator.onLine) {
+    estado.exclusao = {erro: 'Excluir precisa de internet. Tente de novo quando ela voltar.'};
+  } else {
+    try {
+      const r = await chamarComSessao('excluir_pessoa', {id_registro: id, conferir: true});
+      estado.exclusao = {pode: Boolean(r.pode), motivos: r.motivos || [], familias: Number(r.familias) || 0};
+    } catch (erro) {
+      estado.exclusao = {erro: erro.message || 'Não deu para conferir. Tente de novo.'};
+    }
+  }
+  if (estado.id === id && estado.modo === 'excluir') {
+    desenhar();
+  }
+}
+
+/** @param {!HTMLElement} area */
+async function excluir(area) {
+  const msg = area.querySelector('#msgExcluir');
+  const botao = area.querySelector('#btnConfirmarExcluir');
+  const id = estado.id;
+  const cf = sessaoAtual.id_conferencia;
+  const nome = estado.dados.pessoa.nome_exibicao;
+  if (!navigator.onLine) {
+    mostrar(msg, 'Excluir precisa de internet. Tente de novo quando ela voltar.');
+    return;
+  }
+  botao.disabled = true;
+  mostrarCarregando(botao, 'Excluindo');
+  let resposta;
+  try {
+    resposta = await chamarComSessao('excluir_pessoa', {id_registro: id});
+  } catch (erro) {
+    botao.disabled = false;
+    botao.textContent = 'Excluir de vez';
+    mostrar(msg, erro.message || 'Não deu para excluir. Tente de novo.');
+    return;
+  }
+  // Sai deste celular na hora; a lista e os outros celulares, pelo "o que mudou" (o servidor marca como excluída).
+  await db.apagar(db.STORES.PESSOAS, [cf + '|' + id]).catch(() => {});
+  await guardar(cf, id, null).catch(() => {});
+  sync.pedirListas();
+  voltarParaLista(resposta.mensagem || nome + ' foi excluído(a).');
+}
+
 /** @param {!HTMLElement} area */
 function ligarEventos(area) {
   area.querySelectorAll('[data-fila-acao]').forEach((b) => b.addEventListener('click', async () => {
@@ -737,7 +839,11 @@ function ligarEventos(area) {
     estado.papelEscolhido = acao === 'promover' ? 'AST' : '';
     estado.modo = acao === 'cancelar' ? 'ver' : acao === 'promover' ? 'papel' : acao;
     estado.aviso = '';
+    estado.exclusao = acao === 'excluir' ? {conferindo: true} : null;
     desenhar();
+    if (acao === 'excluir') {
+      conferirExclusao();
+    }
     // Sem focar o 1º campo: no celular o teclado abriria sozinho e esconderia o topo do formulário.
     area.scrollTop = 0;
   }));
@@ -788,6 +894,13 @@ function ligarEventos(area) {
     formPapel.addEventListener('submit', (e) => {
       e.preventDefault();
       mudarPapel(area);
+    });
+  }
+  const formExcluir = area.querySelector('#formExcluirPessoa');
+  if (formExcluir) {
+    formExcluir.addEventListener('submit', (e) => {
+      e.preventDefault();
+      excluir(area);
     });
   }
   const formDesativar = area.querySelector('#formDesativarPessoa');

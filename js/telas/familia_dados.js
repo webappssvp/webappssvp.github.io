@@ -76,6 +76,10 @@ export function aplicarLinhas(porId, linhas) {
   const tocadas = new Set();
   linhas.familias.forEach((f) => {
     const id = String(f.id_familia);
+    if (String(f.excluido).toUpperCase() === 'SIM') { // excluída pelo presidente (Exclusao.gs): sai da lista
+      delete porId[id];
+      return;
+    }
     const antes = porId[id] || {moradores_ids: {}, enderecos_ids: {}, ultima_visita: ''};
     porId[id] = {...antes, id, nome: String(f.nome_referencia || '(sem nome)'),
       situacao: String(f.id_status_familia || '').toUpperCase(), desde: dia(f.data_inicio),
