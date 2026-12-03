@@ -25,6 +25,13 @@ const PADRAO = {
   trancar: '15',
   // Homologação (19/11/2026, uso.js): manda ao CC um resumo de como o app é usado (telas, tempos, erros).
   ajudarApp: true,
+  // Proposta E da TCC (02/12/2026, dev_local/TCC/10_tcc_no_webapp.md): antes de bater na porta, respirar devagar e
+  // chegar presente. Para o vicentino, nunca para a família. Desligado por padrão.
+  minutoAntes: false,
+  // Card "Ouvir" da visita (03/12/2026): os grupos lidos no Início e na ida do Modo Bolso (oracao, familia, visitas,
+  // perguntas, separados por vírgula; nenhum no começo) e se o card fica aberto.
+  ouvirNoInicio: '',
+  ouvirAberto: true,
 };
 
 const SIMULACOES = ['deuteranopia', 'protanopia', 'tritanopia', 'monocromia', 'alto-contraste'];

@@ -231,16 +231,18 @@ function atualizar() {
 }
 
 /**
- * Lê a partir da parte i até o fim (Pausar, Próxima e Anterior cortam e recomeçam).
+ * Lê a partir da parte i até a parte "ate" (padrão: o fim). Pausar, Próxima e Anterior cortam e recomeçam.
  * @param {number} i
+ * @param {number=} ate A última parte a ler (os botões da faixa da visita leem só um grupo; 03/12/2026).
  */
-export async function lerDesde(i) {
+export async function lerDesde(i, ate = Infinity) {
   if (!leitor.partes.length || silencio()) {
     return;
   }
   const vez = ++leitor.vez;
   ligarSessaoDeMidia();
-  for (let j = Math.max(0, Math.min(i, leitor.partes.length - 1)); j < leitor.partes.length; j++) {
+  const ultima = Math.min(ate, leitor.partes.length - 1);
+  for (let j = Math.max(0, Math.min(i, leitor.partes.length - 1)); j <= ultima; j++) {
     leitor.parte = j;
     leitor.falando = true;
     atualizar();
@@ -258,6 +260,43 @@ export async function lerDesde(i) {
   if (comandoDoFone && vez === leitor.vez && !silencio()) {
     await dizer('fim'); // no bolso, a pessoa não vê que acabou
   }
+}
+
+/**
+ * Lê um texto que não é parte do resumo (a oração antes da visita, pela faixa; 03/12/2026). Pausar corta.
+ * @param {string} texto
+ * @return {!Promise<void>}
+ */
+export function lerAvulso(texto) {
+  return lerSequencia([{titulo: '', texto}]);
+}
+
+/**
+ * Lê uma lista que não é a do tocador (o Início fora do Modo Bolso lê só os grupos marcados; 03/12/2026). Pausar corta.
+ * @param {!Array<{titulo: string, texto: string}>} lista
+ * @return {!Promise<void>}
+ */
+export async function lerSequencia(lista) {
+  if (silencio() || !lista.length) {
+    return;
+  }
+  pausar();
+  const vez = ++leitor.vez;
+  ligarSessaoDeMidia();
+  leitor.falando = true;
+  avisarMudou();
+  for (const p of lista) {
+    await falarTexto((p.titulo ? p.titulo + '. ' : '') + p.texto);
+    if (vez !== leitor.vez) {
+      return; // outro comando assumiu
+    }
+    await esperar(600);
+    if (vez !== leitor.vez) {
+      return;
+    }
+  }
+  leitor.falando = false;
+  avisarMudou();
 }
 
 /** Para de ler (a parte atual fica marcada). */

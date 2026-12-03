@@ -342,7 +342,20 @@ function achaNaBusca(f, busca) {
       .some((nome) => simplificar(nome).includes(busca));
 }
 
-/** @return {!Array<!Object>} As famílias visíveis: as mais tempo sem visita primeiro, depois por nome. */
+/**
+ * A ordem da situação na lista (03/12/2026): assistidas primeiro, depois socorridas, em sindicância e as que não são
+ * mais atendidas (a ordem de SITUACOES). Situação desconhecida, por último.
+ * @param {!Object} f @return {number}
+ */
+const ordemDaSituacao = (f) => {
+  const i = SITUACOES.findIndex((s) => s.sigla === f.situacao);
+  return i < 0 ? SITUACOES.length : i;
+};
+
+/**
+ * @return {!Array<!Object>} As famílias visíveis: por situação (assistidas, depois socorridas…); em cada uma, as mais
+ *     tempo sem visita primeiro, depois por nome.
+ */
 function visiveis() {
   if (!estado.lista) {
     return [];
@@ -352,7 +365,8 @@ function visiveis() {
       .filter((f) => passaNoFiltro(f, estado.filtro))
       .filter((f) => !estado.bairro || f.bairro === estado.bairro)
       .filter((f) => !busca || achaNaBusca(f, busca))
-      .sort((a, b) => diasDesde(b.ultima_visita) - diasDesde(a.ultima_visita) || a.nome.localeCompare(b.nome, 'pt-BR'));
+      .sort((a, b) => ordemDaSituacao(a) - ordemDaSituacao(b) || diasDesde(b.ultima_visita) - diasDesde(a.ultima_visita) ||
+        a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 // ---------------------------------------------------------------------------

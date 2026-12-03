@@ -17,14 +17,14 @@
 import {esc, visitaAberta, voltar} from './comum.js';
 import {avisar} from '../casca.js';
 import {definirBarra} from '../componentes/barra_tela.js';
-import {botaoCombinado, botaoRegra, botaoRegraCurto} from '../componentes/de_onde_vem.js';
+import {botaoCombinado, botaoRegraCurto, textoDaRegra} from '../componentes/de_onde_vem.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as cofre from '../core/cofre.js';
 import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {lerEmVozAlta} from '../core/voz.js';
-import {vibrar} from '../core/preferencias.js';
+import {definirPreferencia, prefs, vibrar} from '../core/preferencias.js';
 import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, desdeVisitas, dia, guardarFamilia,
   lerFamiliaGuardada} from './familia_dados.js';
 import * as completar from './visita_completar.js';
@@ -35,6 +35,7 @@ import {nomesAConferir, trocarNomes} from '../core/nomes_ata.js';
 import {lerGuardado} from './pessoa_dados.js';
 import * as resumo from '../componentes/resumo_falado.js';
 import {transcrever} from '../componentes/transcricao.js';
+import {AVISO_PERGUNTAS, PERGUNTAS_GERAIS, dominioMaisBaixo, perguntasSugeridas} from '../core/perguntas_conversa.js';
 
 /**
  * Os 4 toques (indicadores_presidentes.md §4.7). Nomes curtos de 29/11/2026 (eram "Estou saindo", "Cheguei à casa da
@@ -106,6 +107,7 @@ const estado = {
   transcrevendo: false,
   resumindo: false,
   situacaoRelato: '', // o andamento ou o resultado da transcrição
+  atencao: false, // o Gemini viu risco à vida no relato (proposta H da TCC): aviso só na tela
   limite: false, // o script recusou por limite (do dia, da visita ou do mês): "amanhã" ou "digitar"
 };
 
@@ -294,7 +296,7 @@ export function renderizar(area, sessao, id) {
   }
   Object.assign(estado, {cf: sessao.id_conferencia, id, sessao, d: null, rascunho: null, erro: '', carregando: true,
     salvando: false, escolhaAudio: false, audioDecidido: false, perguntaTermino: false,
-    terminoDecidido: false, perguntaFone: false});
+    terminoDecidido: false, perguntaFone: false, ouvindo: ''});
   carregar();
   return textoParaOuvir;
 }
@@ -311,6 +313,16 @@ async function catalogo(arquivo) {
 async function carregar() {
   const {cf, id} = estado;
   desenhar();
+  if (!estado.oracao) {
+    // A oração antes da visita, para ler no caminho (card "Ouvir"; 03/12/2026).
+    textoDaRegra('oracao_visita').then((t) => {
+      estado.oracao = t;
+      const el = document.getElementById('textoOracao');
+      if (el) {
+        el.innerHTML = htmlTextoOracao();
+      }
+    }).catch(() => {});
+  }
   const [guardadas, fila, meios, auxilios, vinculos] = await Promise.all([db.listar(db.STORES.PESSOAS, cf), sync.itens(),
     estado.meios.length ? estado.meios : catalogo('siglas_meios_transporte.json'),
     estado.auxilios.length ? estado.auxilios : catalogo('siglas_auxilios.json'),
@@ -347,6 +359,7 @@ async function carregar() {
     estado.rascunho.trechos = estado.rascunho.trechos || [];
     estado.rascunho.id = estado.rascunho.id || 'V' + Date.now();
     estado.situacaoRelato = '';
+    estado.atencao = false; // aviso de risco do Gemini: só na tela, não é guardado
     estado.limite = false;
     if (!estado.rascunho.meio) {
       estado.rascunho.meio = meioDaUltimaVisita();
@@ -418,6 +431,92 @@ export function textoDaVisita(v, nome) {
 }
 
 /** @param {string} data "AAAA-MM-DD" @return {string} "20 de novembro" */
+/**
+ * "Um minuto antes da visita" (proposta E da TCC, 02/12/2026): para o vicentino, só se ligou em Configurações. O texto
+ * ainda não foi revisado por profissionais de saúde mental.
+ */
+export const MINUTO_ANTES = 'Antes de bater na porta, pare um minuto. Respire devagar três vezes, sentindo o ar ' +
+  'entrar e sair. Deixe a pressa e as preocupações do dia do lado de fora. Você vai para escutar, sem julgar, e não ' +
+  'precisa ter todas as respostas.';
+
+/**
+ * O domínio da OMS a olhar primeiro (proposta C da TCC): o de rostinho mais baixo na última visita avaliada. Só para
+ * quem vê o relato (CONTATOS_VER): a avaliação é dado da visita.
+ * @return {string} a chave do domínio, ou ''
+ */
+function dominioDaConversa() {
+  if (!veRelato() || !estado.d) {
+    return '';
+  }
+  const avaliada = (estado.d.visitas || []).find((v) => v.situacao === 'REA' && Object.keys(v.oms || {}).length);
+  return avaliada ? dominioMaisBaixo(avaliada.oms, DOMINIOS_OMS) : '';
+}
+
+/** As perguntas sugeridas, para o Modo Bolso ler no caminho. @return {{titulo: string, texto: string}} */
+function parteDasPerguntas() {
+  const dominio = dominioDaConversa();
+  return {titulo: 'Perguntas para conversar', texto: AVISO_PERGUNTAS + ' ' +
+    (dominio ? 'Na última visita, ' + NOMES_OMS[dominio].toLowerCase() + ' ficou mais baixo. ' : '') +
+    perguntasSugeridas(dominio).join(' ')};
+}
+
+/** No fim do caminho: as perguntas e, se ligado, o minuto antes. @param {!Array<{titulo: string, texto: string}>} partes */
+const comMinutoAntes = (partes) => partes.concat([parteDasPerguntas()],
+    prefs.minutoAntes ? [{titulo: 'Um minuto antes', texto: MINUTO_ANTES}] : []);
+
+/**
+ * "Perguntas para conversar" na tela da visita (fechado por padrão): as sugeridas para esta família e todas as gerais.
+ * @return {string} HTML
+ */
+function htmlPerguntas(aberto = false) {
+  const dominio = dominioDaConversa();
+  return `<details class="visita-perguntas visita-ler"${aberto ? ' open' : ''}>
+    <summary>${iconeOuvir('perguntas')}Perguntas para conversar</summary>
+    <p class="detalhe-nota">${esc(AVISO_PERGUNTAS)}</p>
+    <p class="tela-texto"><strong>${dominio ? 'Para esta visita (na última, ' + esc(NOMES_OMS[dominio].toLowerCase()) +
+      ' ficou mais baixo):' : 'Para esta visita:'}</strong></p>
+    <ul>${perguntasSugeridas(dominio).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    <p class="tela-texto"><strong>Ao longo da conversa:</strong></p>
+    <ul>${PERGUNTAS_GERAIS.map((p) => `<li><span class="detalhe-nota">${esc(p.momento)}:</span> ${esc(p.texto)}</li>`).join('')}</ul>
+    <p class="detalhe-nota">Escute mais do que fale. Se aparecer sofrimento sério, não é com o vicentino: fale com o
+      presidente e lembre a família do CVV (188), do SAMU (192), da UBS ou do CAPS.</p>
+  </details>`;
+}
+
+/** @param {string} texto Com parágrafos separados por linha em branco. @return {string} HTML */
+const paragrafos = (texto) => String(texto || '').split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
+
+/** @return {string} HTML do texto da oração (ou "Abrindo…" enquanto o arquivo carrega). */
+const htmlTextoOracao = () => (estado.oracao ? paragrafos(estado.oracao) +
+  '<p class="detalhe-nota">Regulamento da SSVP, Orações complementares, 2.7.</p>' :
+  '<p class="detalhe-nota">Abrindo a oração…</p>');
+
+/**
+ * Para ler antes do Início (03/12/2026): os textos de tudo que o card "Ouvir" lê, na mesma ordem e com as mesmas
+ * palavras. Abertos antes do Início; depois, fechados (um toque abre).
+ * @return {string} HTML
+ */
+function htmlParaLer() {
+  const r = estado.rascunho;
+  const aberto = r.modo === 'agora' && !r.toques[0];
+  const partes = resumo.leitor.partes.length && !modoBolso.ativo() ? resumo.leitor.partes : montarPartes();
+  const secao = (icone, titulo, corpo) => `<details class="visita-ler"${aberto ? ' open' : ''}>
+    <summary>${iconeOuvir(icone)}${esc(titulo)}</summary>${corpo}</details>`;
+  const doGrupo = (g) => partes.slice(g.de, g.ate + 1).map((p) => g.qual === 'familia' ? paragrafos(p.texto) :
+    `<p><strong>${esc(p.titulo)}.</strong> ${esc(p.texto)}</p>`).join('');
+  return gruposParaOuvir(partes).map((g) => {
+    if (g.qual === 'oracao') {
+      return `<details class="visita-ler"${aberto ? ' open' : ''}><summary>${iconeOuvir('oracao')}Oração antes da visita</summary>
+        <div id="textoOracao">${htmlTextoOracao()}</div></details>`;
+    }
+    if (g.qual === 'perguntas') {
+      return htmlPerguntas(aberto);
+    }
+    return secao(g.icone, {familia: 'A família', relatos: 'Relatos das últimas visitas',
+      combinados: 'Acordos das últimas visitas'}[g.qual] || g.rotulo, doGrupo(g));
+  }).join('');
+}
+
 const diaLongo = (data) => new Date(data + 'T12:00').toLocaleDateString('pt-BR', {day: 'numeric', month: 'long'});
 
 /**
@@ -440,6 +539,9 @@ function semVisitaGuardada() {
     'Última visita em ' + diaLongo(estado.ultimaNaLista) + '.';
 }
 
+/** @param {!Array<string>} nomes @return {string} "Ana", "Ana e Luiz", "Ana, Luiz e Maria" */
+const listaComE = (nomes) => (nomes.length < 2 ? nomes.join('') : nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1]);
+
 function montarPartes() {
   const d = estado.d;
   if (!d) {
@@ -451,8 +553,8 @@ function montarPartes() {
   const desde = dia(f.data_inicio) ? ' desde ' + diaLongo(dia(f.data_inicio)) : '';
   const visitas = (d.visitas || []).filter((v) => v.situacao === 'REA');
   if (!veRelato()) {
-    return [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') + '. ' +
-      (visitas[0] ? 'Última visita em ' + diaLongo(visitas[0].data) + '.' : semVisitaGuardada())}];
+    return comMinutoAntes([{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() +
+      desde : '') + '. ' + (visitas[0] ? 'Última visita em ' + diaLongo(visitas[0].data) + '.' : semVisitaGuardada())}]);
   }
   const moradores = (d.moradores || []).slice().sort((a, b) => (a.id_vinculo === 'TIT' ? -1 : 0) - (b.id_vinculo === 'TIT' ? -1 : 0))
       .map((m) => {
@@ -463,14 +565,27 @@ function montarPartes() {
   const partes = [{titulo: 'A família', texto: f.nome_referencia + (situacao ? ', ' + situacao.toLowerCase() + desde : '') +
     '. ' + (moradores.length ? 'Moram na casa: ' + moradores.join('; ') + '.' : '') +
     (visitas.length ? '' : ' ' + semVisitaGuardada())}];
-  visitas.slice(0, 5).forEach((v, i) => {
-    const quem = (v.participantes || []).map((p) => nomeDe(p.id_pessoa)).filter(Boolean).join(' e ');
-    const titulo = (i === 0 ? 'Última visita' : 'Visita') + ', ' + diaLongo(v.data);
-    // Os combinados primeiro; depois, só o resumo: o relato nunca é lido aqui (decisões de 30/11/2026).
-    partes.push({titulo, texto: (v.combinados ? 'Combinamos: ' + ponto(v.combinados) : 'Nada anotado como combinado.') +
-      (quem ? ' Com ' + quem + '.' : '') + ' ' + (v.resumo ? ponto(v.resumo) : 'Visita sem resumo.')});
+  // 03/12/2026: os relatos e os combinados em partes separadas (botões Relatos e Acordos do card "Ouvir"). Primeiro
+  // os relatos das últimas visitas, com a data e quem foi (nomes de exibição); depois os combinados. Do relato, só o
+  // resumo: o relato nunca é lido aqui (decisões de 30/11/2026).
+  const ultimas = visitas.slice(0, 5);
+  const quando = (v, i) => (i === 0 ? 'última visita, ' : 'visita de ') + diaLongo(v.data);
+  // Os relatos antes dos combinados (03/12/2026), na ordem dos botões Relatos e Acordos.
+  ultimas.forEach((v, i) => {
+    const quem = listaComE((v.participantes || []).map((p) => nomeDe(p.id_pessoa)).filter(Boolean));
+    partes.push({titulo: 'Relato da ' + quando(v, i), texto: (quem ? 'Foram ' + quem + '. ' : '') +
+      (v.resumo ? ponto(v.resumo) : 'Visita sem resumo.')});
   });
-  return partes;
+  const comCombinados = ultimas.filter((v) => v.combinados);
+  if (ultimas.length && !comCombinados.length) {
+    partes.push({titulo: 'Combinados', texto: 'Nada anotado como combinado nas últimas visitas.'});
+  }
+  ultimas.forEach((v, i) => {
+    if (v.combinados) {
+      partes.push({titulo: 'Combinados da ' + quando(v, i), texto: 'Combinamos: ' + ponto(v.combinados)});
+    }
+  });
+  return comMinutoAntes(partes);
 }
 
 // O tocador se redesenha sozinho (sem redesenhar a tela, que pararia os áudios dos trechos).
@@ -479,7 +594,193 @@ resumo.eventos.addEventListener('mudou', () => {
   if (el) {
     el.outerHTML = resumo.htmlTocador();
   }
+  if (!resumo.leitor.falando && estado.ouvindo) {
+    estado.ouvindo = '';
+  }
+  if (document.querySelector('#faixaDeslocamento .faixa-ouvir-card')) {
+    desenharFaixa();
+  }
 });
+
+/**
+ * Ícones do Material Symbols (outlined, viewBox 0 -960 960 960) dos botões de ouvir da faixa: folded_hands,
+ * family_home, history, forum e stop.
+ */
+const ICONES_OUVIR = {
+  oracao: 'M620-320v-109l-45-81q-7 5-11 13t-4 17v229L663-80h-93l-90-148v-252q0-31 15-57t41-43l-56-99q-20-38-17.5-80.5' +
+    'T495-832l68-68 276 324 41 496h-80l-39-464-203-238-6 6q-10 10-11.5 23t4.5 25l155 278v130h-80Zm-360 0v-130l155-278' +
+    'q6-12 4.5-25T408-776l-6-6-203 238-39 464H80l41-496 276-324 68 68q30 30 32.5 72.5T480-679l-56 99q26 17 41 43t15 57' +
+    'v252L390-80h-93l103-171v-229q0-9-4-17t-11-13l-45 81v109h-80Z',
+  familia: 'm480-840 440 330-48 64-72-54v380H160v-380l-72 54-48-64 440-330ZM294-478q0 53 57 113t129 125q72-65 129-125' +
+    't57-113q0-44-30-73t-72-29q-26 0-47.5 10.5T480-542q-15-17-37.5-27.5T396-580q-42 0-72 29t-30 73Zm426 278v-360L480-740' +
+    ' 240-560v360h480Zm0 0H240h480Z',
+  visitas: 'M480-120q-138 0-240.5-91.5T122-440h82q14 104 92.5 172T480-200q117 0 198.5-81.5T760-480q0-117-81.5-198.5' +
+    'T480-760q-69 0-129 32t-101 88h110v80H120v-240h80v94q51-64 124.5-99T480-840q75 0 140.5 28.5t114 77q48.5 48.5 77 114' +
+    'T840-480q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-120Zm112-192L440-464v-216h80v184l128 128-56 56Z',
+  perguntas: 'M880-80 720-240H320q-33 0-56.5-23.5T240-320v-40h440q33 0 56.5-23.5T760-440v-280h40q33 0 56.5 23.5T880-640' +
+    'v560ZM160-473l47-47h393v-280H160v327ZM80-280v-520q0-33 23.5-56.5T160-880h440q33 0 56.5 23.5T680-800v280q0 33-23.5' +
+    ' 56.5T600-440H240L80-280Zm80-240v-280 280Z',
+  parar: 'M320-640v320-320Zm-80 400v-480h480v480H240Zm80-80h320v-320H320v320Z',
+  // handshake: os combinados
+  combinados: 'M475-160q4 0 8-2t6-4l328-328q12-12 17.5-27t5.5-30q0-16-5.5-30.5T817-607L647-777q-11-12-25.5-17.5' +
+    'T591-800q-15 0-30 5.5T534-777l-11 11 74 75q15 14 22 32t7 38q0 42-28.5 70.5T527-522q-20 0-38.5-7T456-550l-75-74' +
+    '-175 175q-3 3-4.5 6.5T200-435q0 8 6 14.5t14 6.5q4 0 8-2t6-4l136-136 56 56-135 136q-3 3-4.5 6.5T285-350q0 8 6 14' +
+    't14 6q4 0 8-2t6-4l136-135 56 56-135 136q-3 2-4.5 6t-1.5 8q0 8 6 14t14 6q4 0 7.5-1.5t6.5-4.5l136-135 56 56-136 136' +
+    'q-3 3-4.5 6.5T454-180q0 8 6.5 14t14.5 6Zm-1 80q-37 0-65.5-24.5T375-166q-34-5-57-28t-28-57q-34-5-56.5-28.5T206-336' +
+    'q-38-5-62-33t-24-66q0-20 7.5-38.5T149-506l232-231 131 131q2 3 6 4.5t8 1.5q9 0 15-5.5t6-14.5q0-4-1.5-8t-4.5-6' +
+    'L398-777q-11-12-25.5-17.5T342-800q-15 0-30 5.5T285-777L144-635q-9 9-15 21t-8 24q-2 12 0 24.5t8 23.5l-58 58' +
+    'q-17-23-25-50.5T40-590q2-28 14-54.5T87-692l141-141q24-23 53.5-35t60.5-12q31 0 60.5 12t52.5 35l11 11 11-11' +
+    'q24-23 53.5-35t60.5-12q31 0 60.5 12t52.5 35l169 169q23 23 35 53t12 61q0 31-12 60.5T873-437L545-110q-14 14-32.5 22' +
+    'T474-80Zm-99-560Z',
+  // volume_up e expand_more: o título do card "Ouvir"
+  ouvir: 'M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131Z' +
+    'M120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320ZM400-606l-86 86H200' +
+    'v80h114l86 86v-252ZM300-480Z',
+  abrir: 'M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z',
+};
+
+/** @param {string} nome Chave em ICONES_OUVIR. @return {string} SVG */
+const iconeOuvir = (nome) => `<svg class="faixa-ouvir-icone" viewBox="0 -960 960 960" aria-hidden="true"
+  focusable="false"><path d="${ICONES_OUVIR[nome]}"/></svg>`;
+
+/**
+ * Os grupos que a faixa da visita lê (03/12/2026): a oração, a família, as últimas visitas (os combinados e o resumo
+ * de cada uma; o relato nunca é lido, decisão de 30/11/2026) e as perguntas para conversar.
+ * @param {!Array<{titulo: string, texto: string}>=} partes As partes do resumo (padrão: as do leitor).
+ * @return {!Array<{qual: string, icone: string, rotulo: string, nome: string, de: number, ate: number}>} de/ate: as
+ *     partes do resumo (-1 na oração).
+ */
+function gruposParaOuvir(partes = resumo.leitor.partes) {
+  const indice = (fn) => partes.findIndex(fn);
+  const faixa = (re) => {
+    const i = partes.map((p, j) => (re.test(p.titulo) ? j : -1)).filter((j) => j >= 0);
+    return i.length ? {de: i[0], ate: i[i.length - 1]} : null;
+  };
+  const combinados = faixa(/^Combinados/);
+  const relatos = faixa(/^Relato da /);
+  const perguntas = indice((p) => p.titulo === 'Perguntas para conversar');
+  return [{qual: 'oracao', icone: 'oracao', rotulo: 'Oração', nome: 'a oração', de: -1, ate: -1},
+    {qual: 'familia', icone: 'familia', rotulo: 'Família', nome: 'o resumo da família', de: 0, ate: 0},
+    // Relatos antes de Acordos (03/12/2026): primeiro como foram as visitas, depois o que ficou combinado.
+    ...(relatos ? [{qual: 'relatos', icone: 'visitas', rotulo: 'Relatos',
+      nome: 'os relatos das últimas visitas, com a data e quem foi', ...relatos}] : []),
+    ...(combinados ? [{qual: 'combinados', icone: 'combinados', rotulo: 'Acordos',
+      nome: 'os combinados das últimas visitas', ...combinados}] : []),
+    ...(perguntas >= 0 ? [{qual: 'perguntas', icone: 'perguntas', rotulo: 'Perguntas', nome: 'as perguntas para conversar',
+      de: perguntas, ate: perguntas}] : [])];
+}
+
+/** @return {!Array<string>} Os grupos marcados para ler no Início e no Modo Bolso (preferência ouvirNoInicio). */
+const gruposDoInicio = () => String(prefs.ouvirNoInicio || '').split(',').filter(Boolean)
+    .flatMap((q) => (q === 'visitas' ? ['combinados', 'relatos'] : [q])); // "visitas" (antes de 03/12/2026) virou dois
+
+/**
+ * O que ler no caminho (03/12/2026): só os grupos com o interruptor ligado, na ordem dos botões. Vale no Início (fora
+ * do Modo Bolso) e na ida do Modo Bolso. O "Um minuto antes" (se ligado em Configurações) vem por último.
+ * @return {!Array<{titulo: string, texto: string}>} vazio se nada estiver marcado.
+ */
+function partesDoCaminho() {
+  const todas = montarPartes();
+  const marcados = gruposDoInicio();
+  const lista = [];
+  gruposParaOuvir(todas).filter((g) => marcados.includes(g.qual)).forEach((g) => {
+    if (g.qual === 'oracao') {
+      if (estado.oracao) {
+        lista.push({titulo: 'Oração antes da visita', texto: estado.oracao});
+      }
+    } else {
+      lista.push(...todas.slice(g.de, g.ate + 1));
+    }
+  });
+  const minuto = todas.find((p) => p.titulo === 'Um minuto antes');
+  return lista.length && minuto ? lista.concat([minuto]) : lista;
+}
+
+/** Liga ou desliga um grupo para ler no Início e no Modo Bolso. @param {string} qual @param {boolean} ligado */
+function marcarNoInicio(qual, ligado) {
+  const ordem = gruposParaOuvir(montarPartes()).map((g) => g.qual);
+  const marcados = new Set(gruposDoInicio());
+  if (ligado) {
+    marcados.add(qual);
+  } else {
+    marcados.delete(qual);
+  }
+  definirPreferencia('ouvirNoInicio', ordem.filter((q) => marcados.has(q)).join(','));
+}
+
+/** O título do card "Ouvir": o que está lendo, ou o que será lido no Início. @return {string} HTML */
+function tituloDoOuvir() {
+  const grupos = gruposParaOuvir();
+  if (resumo.leitor.falando && estado.ouvindo) {
+    const g = grupos.find((x) => x.qual === estado.ouvindo);
+    return `<strong>Lendo</strong><span class="faixa-ouvir-resumo">${esc(g ? g.rotulo : 'no caminho')}</span>`;
+  }
+  const marcados = grupos.filter((g) => gruposDoInicio().includes(g.qual)).map((g) => g.rotulo);
+  return `<strong>Ouvir</strong><span class="faixa-ouvir-resumo">${marcados.length ? 'no Início: ' +
+    esc(marcados.join(', ')) : 'nada no Início'}</span>`;
+}
+
+/** Um botão "Ouvir" da faixa: lê o grupo; tocado de novo enquanto lê, para. @param {string} qual */
+async function ouvirGrupo(qual) {
+  if (estado.ouvindo === qual && resumo.leitor.falando) {
+    resumo.pausar();
+    return;
+  }
+  const g = gruposParaOuvir().find((x) => x.qual === qual);
+  if (!g) {
+    return;
+  }
+  estado.ouvindo = qual;
+  if (qual === 'oracao') {
+    const texto = await textoDaRegra('oracao_visita');
+    if (texto) {
+      resumo.lerAvulso(texto);
+    } else {
+      estado.ouvindo = '';
+      avisar('Não deu para abrir a oração agora.');
+    }
+  } else {
+    resumo.lerDesde(g.de, g.ate);
+  }
+  desenharFaixa();
+}
+
+/**
+ * O card "Ouvir" da faixa (03/12/2026): fechado, o título diz o que será lido no Início (ou o que está lendo, com
+ * Parar); aberto, os botões de ouvir e, abaixo de cada um, o interruptor "ler no Início e no Modo Bolso". Abre ou
+ * fecha como o vicentino deixou da última vez (preferência ouvirAberto).
+ * @return {string} HTML
+ */
+function htmlCardOuvir() {
+  const aberto = prefs.ouvirAberto;
+  const lendo = resumo.leitor.falando && estado.ouvindo;
+  const grupos = gruposParaOuvir();
+  const marcados = gruposDoInicio();
+  return `<div class="faixa-ouvir-card${aberto ? ' aberto' : ''}">
+    <div class="faixa-ouvir-topo">
+      <button type="button" class="faixa-ouvir-titulo" data-faixa="ouvir-abrir" aria-expanded="${aberto}"
+        aria-controls="faixaOuvirCorpo">${iconeOuvir('ouvir')}${tituloDoOuvir()}${iconeOuvir('abrir')}</button>
+      ${lendo ? `<button type="button" class="faixa-ouvir-parar" data-faixa="ouvir-parar" aria-label="Parar de ler">${
+    iconeOuvir('parar')}</button>` : ''}
+    </div>
+    ${aberto ? `<div id="faixaOuvirCorpo">
+      <div class="faixa-ouvir" role="group" aria-label="Ouvir agora">
+        ${grupos.map((g) => {
+    const esteLendo = estado.ouvindo === g.qual && resumo.leitor.falando;
+    return `<button type="button" class="chip-escolha" data-faixa="ouvir" data-grupo="${g.qual}" aria-pressed="${esteLendo}"
+          aria-label="${esteLendo ? 'Parar' : 'Ouvir ' + esc(g.nome)}">${iconeOuvir(esteLendo ? 'parar' : g.icone)}${
+  esteLendo ? 'Parar' : esc(g.rotulo)}</button>`;
+  }).join('')}
+      </div>
+      <p class="faixa-ouvir-legenda" aria-hidden="true">Ler no Início e no Modo Bolso:</p>
+      <div class="faixa-ouvir faixa-ouvir-chaves">
+        ${grupos.map((g) => `<label class="m3-switch"><input type="checkbox" role="switch" data-inicio="${g.qual}"${
+    marcados.includes(g.qual) ? ' checked' : ''} aria-label="Ler ${esc(g.nome)} no Início e no Modo Bolso">
+          <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label>`).join('')}
+      </div>
+    </div>` : ''}
+  </div>`;
+}
 
 /**
  * A faixa fixa do alto (abaixo da barra da tela): o próximo passo, o Modo Bolso e o "?". Só na visita de agora, com
@@ -505,6 +806,7 @@ function desenharFaixa() {
       <button type="button" class="btn-ajuda-redonda" data-faixa="explica" aria-expanded="${estado.explicaAberta}"
         aria-controls="explicaBolso" aria-label="Modo Bolso: por que e como usar">?</button>
     </div>
+    ${n <= 1 && resumo.leitor.partes.length ? htmlCardOuvir() : ''}
     ${n === 3 ? '<button type="button" class="btn-link-texto faixa-ainda" data-faixa="ainda">Ainda estou na visita</button>' : ''}
     ${estado.perguntaFone ? `<div class="faixa-explica" role="alertdialog" aria-labelledby="perguntaFone">
       <h3 id="perguntaFone">Está com fone de ouvido?</h3>
@@ -516,6 +818,17 @@ function desenharFaixa() {
       <button type="button" class="btn-link-texto" data-faixa="explica">Fechar</button></div>` : ''}`;
   if (!faixa.dataset.ligada) {
     faixa.dataset.ligada = 'sim';
+    faixa.addEventListener('change', (e) => {
+      if (e.target.matches('[data-inicio]')) {
+        vibrar(25);
+        marcarNoInicio(e.target.dataset.inicio, e.target.checked);
+        desenharFaixa(); // o título mostra o que ficou marcado
+        const igual = document.querySelector(`#faixaDeslocamento [data-inicio="${e.target.dataset.inicio}"]`);
+        if (igual) {
+          igual.focus();
+        }
+      }
+    });
     faixa.addEventListener('click', (e) => {
       const b = e.target.closest('[data-faixa]');
       if (!b || !areaAtual || !estado.rascunho) {
@@ -528,6 +841,12 @@ function desenharFaixa() {
         aindaNaVisita();
       } else if (b.dataset.faixa === 'bolso') {
         pedirBolso();
+      } else if (b.dataset.faixa === 'ouvir') {
+        ouvirGrupo(b.dataset.grupo);
+      } else if (b.dataset.faixa === 'ouvir-abrir') {
+        definirPreferencia('ouvirAberto', !prefs.ouvirAberto).then(desenharFaixa);
+      } else if (b.dataset.faixa === 'ouvir-parar') {
+        resumo.pausar();
       } else if (b.dataset.faixa === 'fone-cancelar') {
         estado.perguntaFone = false;
         desenharFaixa();
@@ -577,7 +896,8 @@ function terminoSugerido() {
 /** O botão Modo Bolso: na ida, pergunta uma vez por visita se está com fone (o navegador não sabe dizer). */
 function pedirBolso() {
   const r = estado.rascunho;
-  if (veRelato() && !r.toques[1] && !r.fone) {
+  // Só pergunta do fone se houver o que ler na ida (os interruptores do card "Ouvir"; 03/12/2026).
+  if (partesDoCaminho().length && !r.toques[1] && !r.fone) {
     vibrar();
     estado.perguntaFone = true;
     estado.explicaAberta = false;
@@ -599,6 +919,10 @@ function entrarNoBolso(gravar) {
   }
   const r = estado.rascunho;
   estado.audioDecidido = false; // pode gravar mais: Salvar pergunta de novo
+  // Na ida, o Modo Bolso lê só os grupos com o interruptor ligado no card "Ouvir" (03/12/2026). Enquanto ele está
+  // ativo, o leitor fica com essas partes (desenhar() devolve as de sempre quando ele sai).
+  const caminho = partesDoCaminho();
+  resumo.definirPartes(estado.d ? estado.d.familia.nome_referencia : 'Família', caminho);
   modoBolso.entrar({
     faltaRoteiro: () => !r.roteiro,
     marcarRoteiro: () => {
@@ -613,7 +937,7 @@ function entrarNoBolso(gravar) {
     },
     cf: estado.cf,
     idFamilia: estado.id,
-    lerResumo: veRelato() && r.fone === 'SIM',
+    lerResumo: caminho.length > 0 && r.fone === 'SIM',
     gravarAoEntrar: gravar,
     passo: () => r.toques.findIndex((t) => !t),
     registrarPasso: async (i) => {
@@ -641,6 +965,10 @@ function entrarNoBolso(gravar) {
         alvo.scrollIntoView({block: 'start'});
       }
     },
+  }).then(() => {
+    if (!modoBolso.ativo() && estado.d) {
+      resumo.definirPartes(estado.d.familia.nome_referencia, montarPartes()); // não entrou (microfone, cofre)
+    }
   });
 }
 
@@ -720,6 +1048,7 @@ async function transcreverAgora(area) {
       r.resumo = r.transcrito ? juntar(r.resumo, res.resumo, ' ') : res.resumo;
     }
     r.nomes_citados = [...new Set((r.nomes_citados || []).concat(res.nomes || []))];
+    estado.atencao = estado.atencao || res.atencao === true;
     trocarNomesDaAta();
     res.feitos.forEach((id) => {
       const t = r.trechos.find((x) => x.id === id);
@@ -764,6 +1093,25 @@ async function transcreverAgora(area) {
   }
 }
 
+/**
+ * O relato fala de risco à vida ou à segurança (o Gemini marca "atencao"; proposta H da TCC, 02/12/2026). O aviso fica
+ * só na tela: não vai para o resumo, que é lido na reunião, nem é guardado. Quem decide é o vicentino.
+ * @return {string} HTML
+ */
+function htmlAtencao() {
+  return `<div class="relato-atencao" role="alert">
+    <p><strong>Atenção:</strong> o relato parece falar de risco à vida ou à segurança de alguém. Fale com o presidente
+      da conferência e, se for o caso, ajude a família a buscar ajuda:</p>
+    <ul>
+      <li>CVV, apoio emocional, 24 horas: <a href="tel:188">188</a></li>
+      <li>SAMU, emergência de saúde: <a href="tel:192">192</a></li>
+      <li>Polícia, violência acontecendo: <a href="tel:190">190</a></li>
+      <li>Disque 100, violência contra criança, idoso ou pessoa com deficiência</li>
+    </ul>
+    <p class="detalhe-nota">Este aviso é do Gemini e pode errar. Ele não vai para o resumo nem fica guardado.</p>
+  </div>`;
+}
+
 /** "✨ Gerar resumo": o relato revisado (texto) vai ao script do CC (rota "resumir"). @param {!HTMLElement} area */
 async function resumirAgora(area) {
   const r = estado.rascunho;
@@ -786,6 +1134,7 @@ async function resumirAgora(area) {
     const resposta = await chamarComSessao('resumir', {id_visita: r.id, relato: r.relato, combinados: r.combinados,
       _esperaMs: 120000});
     r.resumo = resposta.resumo || '';
+    estado.atencao = resposta.atencao === true;
     trocarNomesDaAta();
     estado.situacaoRelato = 'Resumo gerado. Confira: é o que o celular lê na próxima ida.';
   } catch (erro) {
@@ -850,7 +1199,7 @@ function desenhar() {
   } else if (!podeRegistrar()) {
     corpo = '<p class="tela-texto">Seu papel na conferência não registra visitas.</p>';
   } else {
-    resumo.definirPartes(nome, montarPartes());
+    resumo.definirPartes(nome, modoBolso.ativo() ? partesDoCaminho() : montarPartes());
     corpo = formulario();
   }
   area.innerHTML = `<div class="tela-pessoas tela-detalhe tela-visita">${corpo}</div>`;
@@ -866,13 +1215,17 @@ function formulario() {
   return `
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Antes de bater na porta</h2>
-      <div class="visita-antes">
-        ${botaoRegra('oracao_visita', 'Oração antes da visita', {titulo: 'Oração antes da visita', classe: 'origem-grande'})}
-      </div>
-      <p class="detalhe-nota">${veRelato() ? 'A família e as últimas visitas, para chegar com tudo fresco na memória. No ' +
-        'Modo Bolso, o celular lê no fone.' : (ultima ? 'Última visita em ' + esc(diaCurto(ultima.data)) + '.' :
+      ${prefs.minutoAntes ? `<div class="visita-minuto">
+        <p><strong>Um minuto antes</strong></p>
+        <p>${esc(MINUTO_ANTES)}</p>
+        <p class="detalhe-nota">Texto escrito por vicentinos, ainda não revisado por profissionais de saúde mental. Para
+          não ver, desligue "Um minuto antes da visita" nas Configurações.</p>
+      </div>` : ''}
+      <p class="detalhe-nota">${veRelato() ? 'A família, as últimas visitas e o que foi combinado: toque em Ouvir para ' +
+        'ouvir em casa, antes de sair. No card Ouvir, no alto, escolha o que o app lê no Início e no Modo Bolso.' : (ultima ? 'Última visita em ' + esc(diaCurto(ultima.data)) + '.' :
     esc(semVisitaGuardada()))}</p>
       ${resumo.htmlTocador()}
+      <div class="visita-para-ler">${htmlParaLer()}</div>
       <p class="origens">${botaoRegraCurto('oracao_antes')}</p>
     </section>
     ${r.modo === 'agora' ? cartaoToques() : cartaoPassada()}
@@ -904,6 +1257,7 @@ function formulario() {
       <p class="detalhe-nota">O áudio fica só neste celular, protegido pela sua senha, e sai dele quando a visita chega à
         planilha (ou quando você a descarta).</p>` : ''}
       ${estado.situacaoRelato ? `<p class="relato-situacao" role="status">${esc(estado.situacaoRelato)}</p>` : ''}
+      ${estado.atencao ? htmlAtencao() : ''}
       <div class="form-grupo resumo-destaque"><label class="form-label" for="vis_resumo">Resumo da visita, para a ata</label>
         <textarea id="vis_resumo" class="form-input form-textarea" rows="5" maxlength="700" aria-describedby="nomesConferir"
           placeholder="Três ou quatro frases: como a família está, o que fizeram e do que ela precisa.">${esc(r.resumo || '')}</textarea>
@@ -1230,6 +1584,12 @@ async function acao(area, qual) {
     r.toques[i] = new Date().toISOString();
     if (i === 1) {
       resumo.pausar(); // chegou: silêncio
+    }
+    // Início fora do Modo Bolso (03/12/2026): lê os grupos com o interruptor ligado no card "Ouvir", no toque.
+    const caminho = i === 0 ? partesDoCaminho() : [];
+    if (caminho.length) {
+      estado.ouvindo = 'caminho';
+      resumo.lerSequencia(caminho);
     }
     vibrar(80);
     await gravarRascunho().catch(() => {});

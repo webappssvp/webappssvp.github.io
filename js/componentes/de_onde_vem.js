@@ -135,6 +135,16 @@ function mostrar(titulo, classe, corpo, botoes) {
   folha.querySelector('.origem-fechar').focus();
 }
 
+/**
+ * O texto de um trecho da Regra, para ler em voz alta (a oração antes da visita, na faixa da visita; 03/12/2026).
+ * @param {string} id Chave em "trechos".
+ * @return {!Promise<string>} vazio se não abriu.
+ */
+export async function textoDaRegra(id) {
+  const d = await carregar();
+  return d && d.trechos[id] ? d.trechos[id].map((t) => t.texto).join(' ') : '';
+}
+
 /** @param {string} id @param {string=} titulo */
 async function abrirRegra(id, titulo = '') {
   const d = await carregar();

@@ -66,7 +66,8 @@ async function pedacosWav(blob) {
  *     blobDe: function(string): !Promise<?Blob>, chamar: function(string, !Object): !Promise<!Object>,
  *     aoAvancar: function(string)}} op
  * @return {!Promise<{relato: string, combinados: string, resumo: string, avisos: !Array<string>, segundos: number,
- *     completo: boolean, feitos: !Array<string>}>} feitos: os trechos que saíram. Lança o erro do servidor (ex.: limite
+ *     completo: boolean, feitos: !Array<string>, atencao: boolean}>} atencao: o relato fala de risco à vida (não vai ao
+ *     resumo; proposta H da TCC). feitos: os trechos que saíram. Lança o erro do servidor (ex.: limite
  *     do dia), com o que já saiu em erro.parcial.
  */
 export async function transcrever(op) {
@@ -91,6 +92,7 @@ export async function transcrever(op) {
     }
     return {relato, combinados, resumo: completo ? completo.resumo || '' : '',
       nomes: completo && Array.isArray(completo.nomes) ? completo.nomes.map(String) : [], avisos, feitos,
+      atencao: Boolean(completo && completo.atencao === true),
       segundos: Math.round((Date.now() - inicio) / 1000), completo: Boolean(completo)};
   };
   try {

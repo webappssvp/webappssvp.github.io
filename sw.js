@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.35.1';
+const VERSAO = 'ssvp-casca-v0.36.0';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,7 +17,13 @@ const VERSAO = 'ssvp-casca-v0.35.1';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
+  "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
+  "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
+  "Perguntas para conversar: sugestões escolhidas pela avaliação da última visita. Foram escritas por vicentinos e ainda não foram revisadas por profissionais.",
+  "Nas Configurações, \"Um minuto antes da visita\": respirar devagar e chegar presente.",
+  "O resumo do Gemini não usa palavras de diagnóstico. Se o relato falar de risco à vida, a tela mostra um aviso com os números de ajuda, e o aviso não vai para o resumo.",
+  "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
+  "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
 ];
 const NECESSARIA = false;
 
@@ -29,6 +35,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.35.1", "necessaria": false, "novidades": [
+    "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
+  ]},
   {"versao": "0.35.0", "necessaria": false, "novidades": [
     "Na tela Importar pessoas, dá para trazer contatos da agenda do celular. No Android, a agenda abre direto. No iPhone, usa-se um arquivo de contatos (.vcf). Você marca quem entra e escolhe o papel e o cargo de cada um. Quem já está na conferência aparece desmarcado. Por enquanto, só nas conferências de teste.",
     "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
@@ -68,9 +77,6 @@ const ANTERIORES = [
     "Os passos da visita agora são Início, Chegada, Saída e Término, numa faixa fixa no alto da tela. Dá para excluir uma visita em andamento.",
     "Na tela Visitas: botão Opções (buscar e filtrar), e as visitadas nos últimos 7 dias aparecem antes das que precisam de visita. O botão Regra ficou menor."
   ]},
-  {"versao": "0.30.4", "necessaria": false, "novidades": [
-    "\"O que mudou\" mostra as últimas 10 versões, com a nova em destaque."
-  ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -103,6 +109,7 @@ const ARQUIVOS = [
   './js/core/audios.js',
   './js/core/contatos_agenda.js',
   './js/core/nomes_ata.js',
+  './js/core/perguntas_conversa.js',
   './js/core/listar_varias.js',
   './js/componentes/modo_bolso.js',
   './js/componentes/resumo_falado.js',

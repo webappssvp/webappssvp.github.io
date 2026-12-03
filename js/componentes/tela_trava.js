@@ -75,11 +75,17 @@ function desenhar(aviso = '', tipoAviso = '') {
   const explica = criando ? (repetindo ? 'Para conferir.' : `O app tranca quando fica parado e pede o ${nome}. ` +
     `Se o celular for perdido, ninguém abre a conferência sem ele.` +
     (t.usarPin ? ' De 4 a 6 números.' : ` Ligue ${MINIMO_PONTOS} pontos ou mais.`)) :
-    (trocando ? 'Para trocar, primeiro confirme que é você.' : 'Por segurança, o app trancou.');
+    (trocando ? 'Para trocar, primeiro confirme que é você.' : 'O app tranca quando fica parado: assim, se o ' +
+      'celular for perdido ou ficar com outra pessoa, ninguém vê os dados das famílias.');
+  // Ao abrir (03/12/2026): por que tranca, que dá para trocar e que, se esquecer, entra com o e-mail e a senha.
+  const ajuda = criando || trocando ? '' : `Dá para trocar o ${nome} em ⋮ → Configurações. ` +
+    (t.opcoes.aposLogin ? `Se esquecer, toque em "Esqueci o ${nome}" e crie outro.` :
+      `Se esquecer, toque em "Esqueci o ${nome}" e entre com o seu e-mail e a sua senha.`);
   t.fundo.innerHTML = `
     <div class="trava-caixa">
       <h2 class="trava-titulo" id="travaTitulo">${esc(titulo)}</h2>
       <p class="trava-texto">${esc(explica)}</p>
+      ${ajuda ? `<p class="trava-dica">${esc(ajuda)}</p>` : ''}
       ${criando && !repetindo ? `<p class="trava-dica">${t.usarPin ?
     'Dica: 6 números, sem data de nascimento, sequência (123456) ou repetidos (111111).' :
     'Dica: diferente do desenho que desbloqueia o celular, com 5 pontos ou mais. Evite L, Z, quadrado e linha reta.'}</p>` : ''}
