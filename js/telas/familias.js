@@ -23,6 +23,7 @@ import {NOME_DA_SITUACAO, SITUACOES, atualizarLista, chaveFamiliasAtualizada, ev
   moradoresComFila} from './familia_dados.js';
 import {renderizarFamilia} from './familia_detalhe.js';
 import {papeisQuePodeCadastrar, renderizarNova} from './pessoa_nova.js';
+import {guardarFiltros, lerFiltros} from '../core/filtros_guardados.js';
 
 /**
  * Filtros (decisões de 14/11/2026): Todas (as atendidas hoje) | Assistidas | Socorridas | Promovidas | Encerradas.
@@ -41,7 +42,7 @@ const estado = {
   fila: [],
   carregando: false,
   erro: '',
-  filtro: 'TODAS',
+  filtro: [], // situações escolhidas em Mostrar (vazio: Todas; mais de uma, 04/12/2026)
   busca: '',
   bairro: '',
   guardados: {}, // id -> hora em que os detalhes foram guardados no celular (ícone de banco de dados)
@@ -168,7 +169,7 @@ eventosDados.addEventListener('guardados', () => lerGuardados());
 eventosDados.addEventListener('mudou', () => lerGuardados());
 eventosFamilias.addEventListener('saiu', (e) => {
   if (e.detail.conferencia === estado.conferencia) {
-    Object.assign(estado, {conferencia: '', lista: null, erro: '', filtro: 'TODAS', busca: '', bairro: '', guardados: {},
+    Object.assign(estado, {conferencia: '', lista: null, erro: '', filtro: [], busca: '', bairro: '', guardados: {},
       nomes: {}, pessoasDaRede: null, carregando: false});
   }
 });
@@ -212,7 +213,7 @@ export function renderizar(area, sessao, rota = '') {
     return pedirConexao(area, 'Famílias');
   }
   if (estado.conferencia !== sessao.id_conferencia) {
-    Object.assign(estado, {conferencia: sessao.id_conferencia, lista: null, erro: '', filtro: 'TODAS', busca: '',
+    Object.assign(estado, {conferencia: sessao.id_conferencia, lista: null, erro: '', filtro: [], busca: '',
       bairro: '', guardados: {}, nomes: {}, pessoasDaRede: null, aniversarios: {}});
     abrirConferencia(sessao.id_conferencia);
   }
@@ -241,11 +242,12 @@ export function renderizar(area, sessao, rota = '') {
 
 /** @param {string} id */
 async function abrirConferencia(id) {
-  const [guardadas, quando, fila] = await Promise.all([db.listar(db.STORES.FAMILIAS, id),
-    db.lerConfig(chaveFamiliasAtualizada(id)), sync.itens()]);
+  const [guardadas, quando, fila, filtros] = await Promise.all([db.listar(db.STORES.FAMILIAS, id),
+    db.lerConfig(chaveFamiliasAtualizada(id)), sync.itens(), lerFiltros('familias', id, {filtro: 'lista', bairro: 'texto'})]);
   if (estado.conferencia !== id) {
     return;
   }
+  Object.assign(estado, filtros); // os filtros da última vez (04/12/2026)
   estado.fila = fila;
   if (guardadas.length && !estado.lista) {
     estado.lista = {familias: guardadas, atualizado_em: quando || ''};
@@ -287,10 +289,14 @@ const simplificar = (texto) => String(texto).normalize('NFD').replace(/[̀-ͯ]/g
 
 /**
  * @param {!Object} f
- * @param {string} filtro TODAS, AST, SOC ou ENCERRADAS.
+ * @param {string|!Array<string>} filtro TODAS, AST, SOC, PRM ou ENCERRADAS, ou a lista dos escolhidos.
  * @return {boolean}
  */
 function passaNoFiltro(f, filtro) {
+  // Mais de uma situação escolhida: passa se estiver em qualquer uma; nenhuma = Todas (04/12/2026).
+  if (Array.isArray(filtro)) {
+    return filtro.length ? filtro.some((x) => passaNoFiltro(f, x)) : passaNoFiltro(f, 'TODAS');
+  }
   const s = SITUACOES.find((x) => x.sigla === f.situacao) || {};
   const ativa = !f.encerrada && Boolean(s.ativa);
   if (filtro === 'PRM') {
@@ -402,19 +408,21 @@ function opcoesDaBarra() {
   const esperando = todas.filter((x) => sync.A_ENVIAR.includes(estados[x.id]));
   const filtros = FILTROS.map((f) => ({valor: f.id, texto: f.plural, n: todas.filter((x) => passaNoFiltro(x, f.id)).length,
     aEnviar: esperando.filter((x) => passaNoFiltro(x, f.id)).length, sempre: f.sempre}))
-      .filter((f) => f.n || f.sempre || f.valor === estado.filtro || f.valor === 'TODAS');
-  const bairros = [...new Set(todas.filter((f) => passaNoFiltro(f, estado.filtro)).map((f) => f.bairro).filter(Boolean))]
+      .filter((f) => f.n || f.sempre || estado.filtro.includes(f.valor) || f.valor === 'TODAS');
+  // O bairro escolhido fica na lista mesmo sem família nele (filtro guardado de outra vez).
+  const bairros = [...new Set(todas.filter((f) => passaNoFiltro(f, estado.filtro)).map((f) => f.bairro).filter(Boolean)
+      .concat(estado.bairro || []))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const grupos = [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODAS', itens: filtros, aoEscolher: (v) => {
+  const grupos = [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODAS', multi: true, itens: filtros, aoEscolher: (v) => {
     estado.filtro = v;
-    desenharLista();
+    filtrosMudaram();
   }}];
   if (bairros.length > 1 || estado.bairro) {
     grupos.push({titulo: 'Bairro', tipo: 'select', valor: estado.bairro, padrao: '',
       itens: [{valor: '', texto: 'Todos os bairros'}].concat(bairros.map((b) => ({valor: b, texto: b}))),
       aoEscolher: (v) => {
         estado.bairro = v;
-        desenharLista();
+        filtrosMudaram();
       }});
   }
   return {
@@ -429,11 +437,17 @@ function opcoesDaBarra() {
     resultado: visiveis().length,
     aoLimpar: () => {
       estado.busca = '';
-      estado.filtro = 'TODAS';
+      estado.filtro = [];
       estado.bairro = '';
-      desenharLista();
+      filtrosMudaram();
     },
   };
+}
+
+/** Um filtro mudou: guarda no celular (volta aplicado na próxima vez; a busca, não) e redesenha a lista. */
+function filtrosMudaram() {
+  guardarFiltros('familias', estado.conferencia, {filtro: estado.filtro, bairro: estado.bairro});
+  desenharLista();
 }
 
 function desenharLista() {

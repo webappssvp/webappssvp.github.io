@@ -19,13 +19,16 @@ import {avisar} from '../casca.js';
 import {vibrar} from '../core/preferencias.js';
 import {botaoDoItem, guardadosDaLista} from '../componentes/folha_item.js';
 import {eventosDados} from './pessoa_dados.js';
+import {guardarFiltros, lerFiltros} from '../core/filtros_guardados.js';
 
 /** Opções → Mostrar (30/11/2026): os grupos da tela. */
 const FILTROS = [{id: 'TODAS', texto: 'Todas'}, {id: 'andamento', texto: 'Em andamento'}, {id: 'visitadas', texto: 'Visitadas'},
   {id: 'precisam', texto: 'Precisam'}];
 
 /** Busca e filtros, ao abrir e em "Limpar". */
-const SEM_FILTRO = {filtro: 'TODAS', busca: '', bairro: ''};
+// filtro: os grupos escolhidos em Mostrar (vazio: Todas; mais de um, 04/12/2026). A lista vazia nunca muda (frozen):
+// cada escolha monta uma lista nova.
+const SEM_FILTRO = {filtro: Object.freeze([]), busca: '', bairro: ''};
 
 const estado = {
   ...SEM_FILTRO,
@@ -74,6 +77,7 @@ export function renderizar(area, sessao) {
   sessaoAtual = sessao;
   if (estado.conferencia !== sessao.id_conferencia) {
     Object.assign(estado, {conferencia: sessao.id_conferencia, familias: null, erro: '', ...SEM_FILTRO});
+    lerFiltrosGuardados(sessao.id_conferencia);
   }
   definirBarra({titulo: 'Visitas', regra: 'visita_semanal', opcoes: opcoesDaBarra()});
   area.innerHTML = '<div class="tela-pessoas tela-visitas" id="telaVisitas"></div>';
@@ -172,11 +176,14 @@ function opcoesDaBarra() {
   n.TODAS = n.andamento + n.visitadas + n.precisam;
   const mudar = (campo) => (valor) => {
     estado[campo] = valor;
+    if (campo !== 'busca') { // só os filtros voltam aplicados na próxima vez (04/12/2026)
+      guardarFiltros('visitas', estado.conferencia, {filtro: estado.filtro, bairro: estado.bairro});
+    }
     desenhar();
   };
-  const filtros = [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODAS', aoEscolher: mudar('filtro'),
+  const filtros = [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODAS', multi: true, aoEscolher: mudar('filtro'),
     itens: FILTROS.map((f) => ({valor: f.id, texto: f.texto, n: n[f.id]}))}];
-  const bairros = [...new Set((estado.filtro === 'TODAS' ? Object.values(todos).flat() : todos[estado.filtro])
+  const bairros = [...new Set((!estado.filtro.length ? Object.values(todos).flat() : estado.filtro.flatMap((x) => todos[x]))
       .map((f) => f.bairro).filter(Boolean).concat(estado.bairro || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   if (bairros.length > 1 || estado.bairro) {
     filtros.push({titulo: 'Bairro', tipo: 'select', valor: estado.bairro, padrao: '', aoEscolher: mudar('bairro'),
@@ -186,11 +193,26 @@ function opcoesDaBarra() {
     busca: {valor: estado.busca, rotulo: 'Buscar família', aoMudar: mudar('busca')},
     filtros,
     acoes: [acaoSincronizar(estado.fila, estado.conferencia, () => carregar(true))],
+    resultado: Object.values(grupos()).flat().length, // o "Ver a lista (n)" da gaveta
     aoLimpar: () => {
       Object.assign(estado, SEM_FILTRO);
+      guardarFiltros('visitas', estado.conferencia, {filtro: [], bairro: ''});
       desenhar();
     },
   };
+}
+
+/** Os filtros da última vez (04/12/2026): só os grupos que existem. @param {string} cf */
+async function lerFiltrosGuardados(cf) {
+  const f = await lerFiltros('visitas', cf, {filtro: 'lista', bairro: 'texto'});
+  if (estado.conferencia !== cf) {
+    return;
+  }
+  if (f.filtro) {
+    f.filtro = f.filtro.filter((x) => FILTROS.some((g) => g.id === x && g.id !== 'TODAS'));
+  }
+  Object.assign(estado, f);
+  desenhar();
 }
 
 /** @return {{andamento: !Array, precisam: !Array, visitadas: !Array}} Os grupos, com a busca e os filtros. */
@@ -198,7 +220,14 @@ function grupos() {
   const busca = simplificar(estado.busca.trim());
   const g = separar((estado.familias || []).filter(atendida).filter((f) => (!estado.bairro || f.bairro === estado.bairro) &&
     (!busca || simplificar(f.nome).includes(busca))));
-  return estado.filtro === 'TODAS' ? g : {andamento: [], precisam: [], visitadas: [], [estado.filtro]: g[estado.filtro]};
+  if (!estado.filtro.length) {
+    return g;
+  }
+  const so = {andamento: [], precisam: [], visitadas: []};
+  estado.filtro.forEach((x) => {
+    so[x] = g[x];
+  });
+  return so;
 }
 
 /** @param {!Array<!Object>} familias @return {{andamento: !Array, precisam: !Array, visitadas: !Array}} */
@@ -281,7 +310,7 @@ function desenhar() {
   const total = g.andamento.length + g.precisam.length + g.visitadas.length;
   tela.innerHTML = `
     ${estado.erro ? `<p class="pessoas-situacao com-erro" role="status">${esc('Lista guardada no celular. ' + estado.erro)}</p>` : ''}
-    ${total ? '' : `<p class="tela-texto">${estado.filtro !== 'TODAS' || estado.busca.trim() || estado.bairro ?
+    ${total ? '' : `<p class="tela-texto">${estado.filtro.length || estado.busca.trim() || estado.bairro ?
     'Nenhuma família com esta busca ou filtro.' : 'Nenhuma família atendida nesta conferência.'}</p>`}
     ${secao('Visitas em andamento', g.andamento, true)}
     ${secao('Visitadas nos últimos 7 dias', g.visitadas, false)}
@@ -303,7 +332,7 @@ function textoParaOuvir() {
   if (g.visitadas.length) {
     partes.push('Visitadas nos últimos 7 dias: ' + g.visitadas.slice(0, 10).map((f) => f.nome).join(', ') + '.');
   }
-  const filtrando = estado.filtro !== 'TODAS' || estado.busca.trim() || estado.bairro;
+  const filtrando = estado.filtro.length || estado.busca.trim() || estado.bairro;
   partes.push(filtrando && !g.precisam.length ? '' : g.precisam.length ? 'Precisam de visita: ' + g.precisam.slice(0, 10).map((f) => f.nome + ', ' +
     ultimaVisita(f).texto.toLowerCase()).join('; ') + '.' : 'Todas as famílias foram visitadas nos últimos 7 dias.');
   return partes.join(' ');

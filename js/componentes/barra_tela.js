@@ -57,8 +57,11 @@ const esc = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({'&': '&amp;', 
  * regra: chave de siglas/regra_trechos.json (botão "Regra", 30/11/2026)
  * opcoes:
  *   busca:    {valor, rotulo, aoMudar(texto)}
- *   filtros:  [{titulo, valor, padrao, tipo?: 'lista'|'select', itens: [{valor, texto, n?, aEnviar?}], aoEscolher(valor)}]
+ *   filtros:  [{titulo, valor, padrao, tipo?: 'lista'|'select', multi?, itens: [{valor, texto, n?, aEnviar?}], aoEscolher(valor)}]
  *             (aEnviar: quantos do filtro têm mudança esperando; o filtro ganha destaque)
+ *             multi (04/12/2026): valor é a lista dos escolhidos ([] = o item padrao, "Todos"); cada toque marca ou
+ *             desmarca, a gaveta fica aberta, e aoEscolher recebe a lista nova. A tela mostra quem está em qualquer um.
+ *   resultado: quantos a lista mostra (o botão "Ver a lista", com filtro de escolha múltipla)
  *   acoes:    [{texto, aoTocar(), destaque?, contador?, rotulo?}] (destaque: fundo azul; contador: número ao lado)
  *   aoLimpar(): volta busca e filtros ao padrão
  */
@@ -130,12 +133,19 @@ export function barraOcupada(ocupado) {
   }
 }
 
+/** @param {!Object} g Grupo de filtros. @return {boolean} Tem algo escolhido além do padrão. */
+const grupoAtivo = (g) => (g.multi ? g.valor.length > 0 : g.valor !== g.padrao);
+
+/** @param {!Object} g @param {string} valor @return {boolean} O item está marcado. */
+const marcado = (g, valor) => (g.multi ? (valor === g.padrao ? !g.valor.length : g.valor.includes(valor)) :
+  valor === g.valor);
+
 /** @param {?Object} o opcoes @return {number} Quantos filtros e buscas estão ativos. */
 function ativos(o) {
   if (!o) {
     return 0;
   }
-  return (o.busca && o.busca.valor ? 1 : 0) + (o.filtros || []).filter((g) => g.valor !== g.padrao).length;
+  return (o.busca && o.busca.valor ? 1 : 0) + (o.filtros || []).filter(grupoAtivo).length;
 }
 
 /** @param {string} texto @return {string} "Vicentinos" → "vic", "Assistidas" → "ass", "Promovidas" → "pro". */
@@ -153,10 +163,11 @@ function resumo(o, completo = false) {
     return '';
   }
   const curto = !completo && Boolean(o.busca && o.busca.valor);
-  const partes = (o.filtros || []).filter((g) => g.valor !== g.padrao).map((g) => {
-    const texto = (g.itens.find((i) => i.valor === g.valor) || {}).texto || g.valor;
+  // Escolha múltipla: "Assistidas + Socorridas" ("ass + soc" com busca).
+  const partes = (o.filtros || []).filter(grupoAtivo).map((g) => (g.multi ? g.valor : [g.valor]).map((v) => {
+    const texto = (g.itens.find((i) => i.valor === v) || {}).texto || v;
     return curto && g.tipo !== 'select' ? abreviar(texto) : texto;
-  });
+  }).join(' + '));
   if (o.busca && o.busca.valor) {
     partes.push('“' + o.busca.valor + '”');
   }
@@ -173,16 +184,20 @@ function resumo(o, completo = false) {
 function botaoOpcoes(n, linha) {
   // Sem nada: só "Opções". Filtro: funil. Busca: lupa. Os dois: funil e lupa (15/11/2026).
   const o = estado.config && estado.config.opcoes;
-  const iconesAtivos = () => ((o && (o.filtros || []).some((g) => g.valor !== g.padrao) ? icone('funilCheio') : '') +
+  const iconesAtivos = () => ((o && (o.filtros || []).some(grupoAtivo) ? icone('funilCheio') : '') +
     (o && o.busca && o.busca.valor ? icone('busca') : ''));
   if (estado.ocupado) {
     return `<button type="button" class="barra-tela-opcoes atualizando" data-barra="opcoes" aria-haspopup="dialog"
       aria-label="Atualizando a lista. Toque para as opções">${icone('atualizar')}<span class="barra-tela-opcoes-rotulo"
       role="status">Atualizando</span></button>`;
   }
+  // Com filtro (que fica guardado e volta na próxima vez), o botão diz "Lista filtrada" (04/12/2026); só com a busca,
+  // o texto buscado. O leitor de tela lê o que está aplicado, por extenso.
+  const filtrada = Boolean(o && (o.filtros || []).some(grupoAtivo));
   return `<button type="button" class="barra-tela-opcoes${n ? ' ativo' : ''}" data-barra="opcoes" aria-haspopup="dialog"
-    aria-label="${n ? 'Aplicado: ' + esc(resumo(o, true)) + '. Toque para mudar' : 'Opções: buscar, filtrar e ações'}">
-    ${iconesAtivos()}<span class="barra-tela-opcoes-rotulo">${esc(n ? linha : 'Opções')}</span>
+    aria-label="${n ? (filtrada ? 'Lista filtrada. ' : '') + 'Aplicado: ' + esc(resumo(o, true)) + '. Toque para mudar' :
+    'Opções: buscar, filtrar e ações'}">
+    ${iconesAtivos()}<span class="barra-tela-opcoes-rotulo">${esc(filtrada ? 'Lista filtrada' : n ? linha : 'Opções')}</span>
   </button>`;
 }
 
@@ -257,12 +272,16 @@ function htmlDoGrupo(g, indice) {
       <select class="form-select" data-grupo="${indice}">${g.itens.map((i) => `<option value="${esc(i.valor)}"${
   i.valor === g.valor ? ' selected' : ''}>${esc(i.texto)}</option>`).join('')}</select></label>`;
   }
-  return `<fieldset class="gaveta-grupo"><legend class="gaveta-secao">${esc(g.titulo)}</legend>
+  // Escolha múltipla: caixas de marcar (☑ ☐) e "dá para marcar mais de um" no título (04/12/2026).
+  const sim = g.multi ? '☑' : '●';
+  const nao = g.multi ? '☐' : '○';
+  return `<fieldset class="gaveta-grupo${g.multi ? ' gaveta-grupo-multi' : ''}"><legend class="gaveta-secao">${
+    esc(g.titulo)}${g.multi ? ' <span class="gaveta-secao-nota">(pode marcar mais de um)</span>' : ''}</legend>
     ${g.itens.map((i) => `<button type="button" class="gaveta-filtro${i.aEnviar ? ' gaveta-filtro-a-enviar' : ''}"
-      data-grupo="${indice}" data-valor="${esc(i.valor)}" aria-pressed="${i.valor === g.valor}"${i.aEnviar ?
+      data-grupo="${indice}" data-valor="${esc(i.valor)}" aria-pressed="${marcado(g, i.valor)}"${i.aEnviar ?
     ` aria-label="${esc(i.texto + (i.n !== undefined ? ', ' + i.n : '') + ', ' + i.aEnviar +
       (i.aEnviar === 1 ? ' com mudança a enviar' : ' com mudanças a enviar'))}"` : ''}>
-      <span class="gaveta-marca" aria-hidden="true">${i.valor === g.valor ? '●' : '○'}</span>
+      <span class="gaveta-marca" aria-hidden="true">${marcado(g, i.valor) ? sim : nao}</span>
       <span class="gaveta-filtro-texto">${esc(i.texto)}</span>${i.aEnviar ? `<span class="gaveta-filtro-envio" aria-hidden="true">${
   iconeSync('local')}</span>` : ''}${i.n !== undefined ? `<span class="chip-numero">${i.n}</span>` : ''}
     </button>`).join('')}</fieldset>`;
@@ -281,8 +300,12 @@ function desenharGaveta(tudo) {
     return;
   }
   const n = ativos(o);
+  // Com escolha múltipla, a gaveta fica aberta a cada toque: "Ver a lista" fecha (04/12/2026).
+  const multi = (o.filtros || []).some((g) => g.multi);
   const variavel = `
     ${(o.filtros || []).map(htmlDoGrupo).join('')}
+    ${multi ? `<button type="button" class="btn-submit gaveta-ver-lista" data-acao="ver-lista">Ver a lista${
+  o.resultado !== undefined ? ` (${o.resultado})` : ''}</button>` : ''}
     ${(o.acoes || []).length || n ? `<div class="gaveta-grupo gaveta-grupo-acoes"><span class="gaveta-secao">Ações</span>
       ${(o.acoes || []).map((a, i) => `<button type="button" class="nav-item-btn gaveta-acao${
   a.destaque ? ' gaveta-acao-destaque' : ''}" data-acao="${i}"${a.rotulo ? ` aria-label="${esc(a.rotulo)}"` : ''}>
@@ -353,8 +376,15 @@ function ligarVariavel(folha) {
   const o = estado.config.opcoes;
   folha.querySelectorAll('.gaveta-filtro').forEach((b) => b.addEventListener('click', () => {
     vibrar();
+    const g = o.filtros[Number(b.dataset.grupo)];
+    const v = b.dataset.valor;
+    if (g.multi) {
+      // Marca ou desmarca; "Todos" desmarca os outros. A gaveta fica aberta, e a tela a redesenha (atualizarOpcoes).
+      g.aoEscolher(v === g.padrao ? [] : g.valor.includes(v) ? g.valor.filter((x) => x !== v) : g.valor.concat(v));
+      return;
+    }
     fecharGaveta(); // tocar numa opção já mostra a lista (15/11/2026)
-    o.filtros[Number(b.dataset.grupo)].aoEscolher(b.dataset.valor);
+    g.aoEscolher(v);
   }));
   folha.querySelectorAll('select[data-grupo]').forEach((s) => s.addEventListener('change', () => {
     fecharGaveta();
@@ -362,7 +392,12 @@ function ligarVariavel(folha) {
   }));
   folha.querySelectorAll('[data-acao]').forEach((b) => {
     const acao = b.dataset.acao;
-    if (acao === 'limpar') {
+    if (acao === 'ver-lista') {
+      b.addEventListener('click', () => {
+        vibrar();
+        fecharGaveta();
+      });
+    } else if (acao === 'limpar') {
       b.addEventListener('click', () => {
         vibrar();
         fecharGaveta();

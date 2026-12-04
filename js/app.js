@@ -30,6 +30,7 @@ import * as sobre from './telas/sobre.js';
 import * as cuidados from './telas/cuidados.js';
 import * as consolidacao from './telas/consolidacao.js';
 import * as aniversarios from './core/aniversarios.js';
+import * as filtrosGuardados from './core/filtros_guardados.js';
 import * as audios from './core/audios.js';
 import * as modoBolso from './componentes/modo_bolso.js';
 import {desligarSessaoDeMidia} from './componentes/resumo_falado.js';
@@ -138,7 +139,8 @@ async function apagarDadosDaConferencia(cf) {
     // banco indisponível: nada a apagar
   }
   await Promise.all(['pessoas_atualizada:', 'pessoas_desde:', 'pessoas_lista:', 'familias_atualizada:',
-    'familias_desde:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA].map((k) => db.apagarConfig(k + cf)));
+    'familias_desde:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA, ...filtrosGuardados.PREFIXOS]
+      .map((k) => db.apagarConfig(k + cf)));
 }
 
 /**

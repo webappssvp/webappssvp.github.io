@@ -29,6 +29,7 @@ import {vibrar} from '../core/preferencias.js';
 import * as sync from '../core/sync.js';
 import {renderizarDetalhe} from './pessoa_detalhe.js';
 import {papeisQuePodeCadastrar, renderizarNova} from './pessoa_nova.js';
+import {guardarFiltros, lerFiltros} from '../core/filtros_guardados.js';
 
 /** Papéis na ordem dos filtros. */
 const PAPEIS = [
@@ -67,13 +68,13 @@ const estado = {
   carregando: false,
   deNovo: false, // um envio foi confirmado durante a busca: busca de novo no fim
   erro: '',
-  filtro: 'TODOS',
+  filtro: [], // papéis escolhidos em Mostrar (vazio: todos; mais de um, 04/12/2026)
   busca: '',
   guardados: {}, // id -> hora em que os detalhes foram guardados no celular (ícone de banco de dados)
   veAcessos: false, // diretoria: semáforo de acesso ao app
   acessos: null, // {ID_PESSOA: {entrou, ultimo, agora}} do servidor (acessos_da_conferencia)
   acessosEm: 0,
-  filtroAcesso: 'TODOS', // TODOS, verde, amarelo ou vermelho
+  filtroAcesso: [], // verde, amarelo e/ou vermelho (vazio: todos)
   familias: null, // lista guardada (familia_dados.js), para saber quem é responsável e quem é morador
   veMoradores: false, // CONTATOS_VER: a busca acha os moradores e diz em que família moram
   aniversarios: {}, // id -> aniversário de hoje até 6 dias depois (js/core/aniversarios.js): a vela no cartão
@@ -160,8 +161,8 @@ eventosFamilias.addEventListener('mudou', async (e) => {
 // A sessão acabou: nada desta conferência fica na memória da tela.
 eventosFamilias.addEventListener('saiu', (e) => {
   if (e.detail.conferencia === estado.conferencia) {
-    Object.assign(estado, {conferencia: '', lista: null, erro: '', filtro: 'TODOS', busca: '', guardados: {},
-      acessos: null, acessosEm: 0, filtroAcesso: 'TODOS', familias: null, carregando: false, deNovo: false});
+    Object.assign(estado, {conferencia: '', lista: null, erro: '', filtro: [], busca: '', guardados: {},
+      acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, carregando: false, deNovo: false});
   }
 });
 
@@ -200,8 +201,8 @@ export function renderizar(area, sessao, rota = '') {
     return pedirConexao(area, 'Pessoas');
   }
   if (estado.conferencia !== sessao.id_conferencia) {
-    Object.assign(estado, {conferencia: sessao.id_conferencia, lista: null, erro: '', filtro: 'TODOS', busca: '',
-      guardados: {}, acessos: null, acessosEm: 0, filtroAcesso: 'TODOS', familias: null, aniversarios: {}});
+    Object.assign(estado, {conferencia: sessao.id_conferencia, lista: null, erro: '', filtro: [], busca: '',
+      guardados: {}, acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, aniversarios: {}});
     abrirConferencia(sessao.id_conferencia);
   }
   estado.euMesmo = String((sessao.perfil && sessao.perfil.id_pessoa) || '');
@@ -251,11 +252,12 @@ async function lerGuardada(id) {
 
 /** Mostra a cópia guardada e busca a lista nova em seguida. @param {string} id */
 async function abrirConferencia(id) {
-  const [, fila, familias] = await Promise.all([estado.lista ? null : lerGuardada(id), sync.itens(),
-    db.listar(db.STORES.FAMILIAS, id)]);
+  const [, fila, familias, filtros] = await Promise.all([estado.lista ? null : lerGuardada(id), sync.itens(),
+    db.listar(db.STORES.FAMILIAS, id), lerFiltros('pessoas', id, {filtro: 'lista', filtroAcesso: 'lista'})]);
   if (estado.conferencia !== id) {
     return;
   }
+  Object.assign(estado, filtros); // os filtros da última vez (04/12/2026); o desenharLista abaixo os mostra
   estado.fila = fila;
   estado.familias = familias.length ? familias : null;
   desenharLista();
@@ -541,8 +543,9 @@ function visiveis() {
   const ligadas = ligacoes();
   return pessoasComFila()
       .filter((p) => !ehMorador(p, ligadas) || (estado.veMoradores && busca && simplificar(p.nome).includes(busca)))
-      .filter((p) => estado.filtroAcesso === 'TODOS' || corDoAcesso(p) === estado.filtroAcesso)
-      .filter((p) => estado.filtro === 'TODOS' || p.papeis.includes(estado.filtro))
+      .filter((p) => !estado.filtroAcesso.length || !estado.veAcessos || !estado.acessos ||
+        estado.filtroAcesso.includes(corDoAcesso(p)))
+      .filter((p) => !estado.filtro.length || estado.filtro.some((f) => p.papeis.includes(f)))
       .filter((p) => !busca || simplificar(p.nome).includes(busca))
       .sort(ordenar);
 }
@@ -580,7 +583,7 @@ function filtrosDisponiveis() {
   const aEnviar = (sigla) => esperando.filter((p) => p.papeis.includes(sigla)).length;
   return [{valor: 'TODOS', texto: 'Todos', n: pessoas.length, aEnviar: esperando.length}]
       .concat(PAPEIS.map((p) => ({valor: p.sigla, texto: p.plural, n: conta(p.sigla), aEnviar: aEnviar(p.sigla)}))
-          .filter((p) => p.n || p.valor === estado.filtro));
+          .filter((p) => p.n || estado.filtro.includes(p.valor)));
 }
 
 /** @return {!Array<!Object>} Diretoria, com os acessos: o filtro pelo semáforo (Opções > Acesso ao app). */
@@ -590,12 +593,12 @@ function filtroDeAcesso() {
   }
   const pessoas = pessoasComFila();
   const conta = (cor) => pessoas.filter((p) => corDoAcesso(p) === cor).length;
-  return [{titulo: 'Acesso ao app', valor: estado.filtroAcesso, padrao: 'TODOS',
+  return [{titulo: 'Acesso ao app', valor: estado.filtroAcesso, padrao: 'TODOS', multi: true,
     itens: [{valor: 'TODOS', texto: 'Todos'}].concat(['verde', 'amarelo', 'vermelho']
         .map((cor) => ({valor: cor, texto: ACESSO[cor].plural, n: conta(cor)}))),
     aoEscolher: (v) => {
       estado.filtroAcesso = v;
-      desenharLista();
+      filtrosMudaram();
     }}];
 }
 
@@ -606,10 +609,10 @@ function opcoesDaBarra() {
       estado.busca = v;
       desenharLista();
     }},
-    filtros: [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODOS', itens: filtrosDisponiveis(),
+    filtros: [{titulo: 'Mostrar', valor: estado.filtro, padrao: 'TODOS', multi: true, itens: filtrosDisponiveis(),
       aoEscolher: (v) => {
         estado.filtro = v;
-        desenharLista();
+        filtrosMudaram();
       }}].concat(filtroDeAcesso()),
     // "+ Nova pessoa" saiu daqui (04/12/2026): fica à vista, em cima da lista (montar).
     // Envia o que espera e baixa tudo (pega também o que foi mudado à mão na planilha).
@@ -617,11 +620,17 @@ function opcoesDaBarra() {
     resultado: visiveis().length,
     aoLimpar: () => {
       estado.busca = '';
-      estado.filtro = 'TODOS';
-      estado.filtroAcesso = 'TODOS';
-      desenharLista();
+      estado.filtro = [];
+      estado.filtroAcesso = [];
+      filtrosMudaram();
     },
   };
+}
+
+/** Um filtro mudou: guarda no celular (volta aplicado na próxima vez; a busca, não) e redesenha a lista. */
+function filtrosMudaram() {
+  guardarFiltros('pessoas', estado.conferencia, {filtro: estado.filtro, filtroAcesso: estado.filtroAcesso});
+  desenharLista();
 }
 
 /** Filtros, situação e cartões. */
@@ -770,7 +779,7 @@ function situacao(n) {
   const data = hoje ? 'hoje às ' + hora : quando.toLocaleDateString('pt-BR') + ' às ' + hora;
   const vazio = n ? '' : (estado.busca ? 'Ninguém com esse nome. ' : 'Ninguém com esse papel. ');
   const ligadas = ligacoes();
-  const moradores = estado.busca.trim() || estado.filtro !== 'TODOS' || estado.filtroAcesso !== 'TODOS' ? 0 :
+  const moradores = estado.busca.trim() || estado.filtro.length || estado.filtroAcesso.length ? 0 :
     pessoasComFila().filter((p) => ehMorador(p, ligadas)).length;
   const contagem = vazio + (n === 1 ? '1 pessoa' : n + ' pessoas') +
     (moradores ? ' + ' + moradores + (moradores === 1 ? ' morador' : ' moradores') + ' em Famílias' : '');

@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.36.1';
+const VERSAO = 'ssvp-casca-v0.37.0';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,8 +17,9 @@ const VERSAO = 'ssvp-casca-v0.36.1';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
-  "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
+  "Em Opções, dá para marcar mais de um filtro, por exemplo Assistidas e Socorridas juntas. A gaveta fica aberta enquanto você marca, e \"Ver a lista\" mostra o resultado.",
+  "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
+  "Com filtro, o botão da barra diz \"Lista filtrada\". Para ver a lista inteira, abra Opções e toque em \"Todos\" ou em \"Limpar busca e filtros\"."
 ];
 const NECESSARIA = false;
 
@@ -30,6 +31,10 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.36.1", "necessaria": false, "novidades": [
+    "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
+    "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
+  ]},
   {"versao": "0.36.0", "necessaria": false, "novidades": [
     "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
     "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
@@ -71,9 +76,6 @@ const ANTERIORES = [
     "Ao entrar e ao abrir o app, os dados são buscados com menos pedidos ao servidor.",
     "Na tela Pessoas, a espera aparece num lugar só: primeiro a lista, depois os dados para usar sem internet."
   ]},
-  {"versao": "0.31.1", "necessaria": false, "novidades": [
-    "Excluir a visita em andamento agora é um botão vermelho, abaixo do Continuar, em Visitas e na família. O app pergunta antes de excluir."
-  ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -97,6 +99,7 @@ const ARQUIVOS = [
   './js/core/cofre.js',
   './js/core/conselhos.js',
   './js/core/db.js',
+  './js/core/filtros_guardados.js',
   './js/core/preferencias.js',
   './js/core/sync.js',
   './js/core/voz.js',

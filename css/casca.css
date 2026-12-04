@@ -1751,6 +1751,19 @@ fieldset.gaveta-grupo > legend,
   display: none;
 }
 
+/* Escolha múltipla (04/12/2026): a nota no título do grupo e o "Ver a lista", que fecha a gaveta */
+.gaveta-secao-nota {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--md-on-surface-variant);
+}
+
+.gaveta-ver-lista {
+  width: 100%;
+  min-height: 3rem;
+}
+
 /* Atualizando a lista (ao abrir a tela ou pelo "Atualizar a lista"): o botão da barra fica vermelho, com
    "Atualizando" e a seta girando (15/11/2026). Com "Reduzir animações", a seta para (regra geral de base.css). */
 .barra-tela-opcoes.atualizando {
