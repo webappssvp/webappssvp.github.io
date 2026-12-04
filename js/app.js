@@ -473,7 +473,8 @@ function desenharAvisoVersao() {
       .map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const corpo = `<ol class="aviso-versao-historico">${lista.map((g) => `
         <li class="historico-${g.tipo || 'antes'}">
-          <h3>v${esc(g.versao)}${ROTULO[g.tipo] ? ` <span class="historico-rotulo">${ROTULO[g.tipo]}</span>` : ''}</h3>
+          <h3>v${esc(g.versao)}${ROTULO[g.tipo] ? ` <span class="historico-rotulo">${ROTULO[g.tipo]}</span>` : ''}${
+  g.data ? ` <span class="historico-data">${esc(dataDaVersao(g.data))}</span>` : ''}</h3>
           ${itens(g)}
         </li>`).join('')}</ol>`;
   faixa.classList.toggle('necessaria', necessaria);
@@ -543,6 +544,16 @@ function compararVersoes(a, b) {
   return 0;
 }
 
+/**
+ * Data e hora da publicação, do sw.js (04/12/2026): "04/12/2026 17:37" → "04/12/2026 às 17:37".
+ * @param {*} texto
+ * @return {string} '' se não vier no formato.
+ */
+function dataDaVersao(texto) {
+  const achado = String(texto || '').match(/^(\d{2}\/\d{2}\/\d{4}) (\d{2}:\d{2})$/);
+  return achado ? achado[1] + ' às ' + achado[2] : '';
+}
+
 /** Quantas versões o "O que mudou" mostra (a nova e as anteriores guardadas no sw.js). */
 const VERSOES_NO_HISTORICO = 10;
 
@@ -562,9 +573,10 @@ function guardarInfoDaVersaoNova(dados) {
     compararVersoes(v.versao, versao) < 0) : [];
   const tipoDe = (v) => (!atual ? 'antes' : compararVersoes(v, atual) > 0 ? 'pulada' :
     compararVersoes(v, atual) === 0 ? 'sua' : 'antes');
-  const grupos = [{versao, tipo: 'nova', novidades: textos(dados.novidades)}]
+  // data: quando cada versão foi publicada (sw.js a partir da v0.37.1; as de antes ficam sem).
+  const grupos = [{versao, tipo: 'nova', novidades: textos(dados.novidades), data: dataDaVersao(dados.data) && dados.data}]
       .concat(anteriores.map((v) => ({versao: String(v.versao), tipo: tipoDe(String(v.versao)),
-        novidades: textos(v.novidades)})))
+        novidades: textos(v.novidades), data: dataDaVersao(v.data) && v.data})))
       .filter((g, i) => i === 0 || g.novidades.length)
       .slice(0, VERSOES_NO_HISTORICO);
   const puladas = anteriores.filter((v) => tipoDe(String(v.versao)) === 'pulada');
@@ -594,6 +606,7 @@ function lerVersaoNovaPeloArquivo() {
       // fica o texto padrão
     }
     guardarInfoDaVersaoNova({versao: versao[1], novidades, anteriores,
+      data: (texto.match(/const DATA_VERSAO = "([^"]+)";/) || [])[1] || '',
       necessaria: /const NECESSARIA = true;/.test(texto)});
   }).catch(() => {
     // sem conexão: o card fica sem o número

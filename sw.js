@@ -8,7 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.37.0';
+const VERSAO = 'ssvp-casca-v0.37.1';
+// Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
+// Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
+const DATA_VERSAO = "04/12/2026 20:44";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,9 +20,7 @@ const VERSAO = 'ssvp-casca-v0.37.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Em Opções, dá para marcar mais de um filtro, por exemplo Assistidas e Socorridas juntas. A gaveta fica aberta enquanto você marca, e \"Ver a lista\" mostra o resultado.",
-  "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
-  "Com filtro, o botão da barra diz \"Lista filtrada\". Para ver a lista inteira, abra Opções e toque em \"Todos\" ou em \"Limpar busca e filtros\"."
+  "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
 ];
 const NECESSARIA = false;
 
@@ -31,11 +32,16 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
-  {"versao": "0.36.1", "necessaria": false, "novidades": [
+  {"versao": "0.37.0", "data": "04/12/2026 17:37", "necessaria": false, "novidades": [
+    "Em Opções, dá para marcar mais de um filtro, por exemplo Assistidas e Socorridas juntas. A gaveta fica aberta enquanto você marca, e \"Ver a lista\" mostra o resultado.",
+    "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
+    "Com filtro, o botão da barra diz \"Lista filtrada\". Para ver a lista inteira, abra Opções e toque em \"Todos\" ou em \"Limpar busca e filtros\"."
+  ]},
+  {"versao": "0.36.1", "data": "04/12/2026 15:16", "necessaria": false, "novidades": [
     "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
     "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
   ]},
-  {"versao": "0.36.0", "necessaria": false, "novidades": [
+  {"versao": "0.36.0", "data": "03/12/2026 11:05", "necessaria": false, "novidades": [
     "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
     "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
     "Perguntas para conversar: sugestões escolhidas pela avaliação da última visita. Foram escritas por vicentinos e ainda não foram revisadas por profissionais.",
@@ -44,39 +50,35 @@ const ANTERIORES = [
     "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
     "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
   ]},
-  {"versao": "0.35.1", "necessaria": false, "novidades": [
+  {"versao": "0.35.1", "data": "02/12/2026 16:24", "necessaria": false, "novidades": [
     "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
   ]},
-  {"versao": "0.35.0", "necessaria": false, "novidades": [
+  {"versao": "0.35.0", "data": "02/12/2026 11:02", "necessaria": false, "novidades": [
     "Na tela Importar pessoas, dá para trazer contatos da agenda do celular. No Android, a agenda abre direto. No iPhone, usa-se um arquivo de contatos (.vcf). Você marca quem entra e escolhe o papel e o cargo de cada um. Quem já está na conferência aparece desmarcado. Por enquanto, só nas conferências de teste.",
     "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
     "O presidente pode excluir um cadastro feito por engano, se a pessoa ainda não tem histórico na conferência; senão, Desativar."
   ]},
-  {"versao": "0.34.0", "necessaria": false, "novidades": [
+  {"versao": "0.34.0", "data": "01/12/2026 10:43", "necessaria": false, "novidades": [
     "O resumo da visita agora é escrito para a ata: 3 ou 4 frases, sem sobrenomes e sem detalhes íntimos. O campo aparece para todos e pode ser digitado.",
     "No resumo e nos combinados, o app usa os nomes de exibição e avisa dos outros nomes, para você conferir."
   ]},
-  {"versao": "0.33.0", "necessaria": false, "novidades": [
+  {"versao": "0.33.0", "data": "01/12/2026 10:24", "necessaria": false, "novidades": [
     "Na volta, o Modo Bolso lembra o que contar sobre a visita, e avisa aos 8 minutos de gravação e quando a bateria está fraca (no Android).",
     "\"Ainda estou na visita\" desfaz a Saída registrada sem querer.",
     "Ao revisar, o resumo vem primeiro e pode ser ouvido. Se faltou o Término, o app pergunta a hora ao salvar.",
     "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
     "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
   ]},
-  {"versao": "0.32.1", "necessaria": false, "novidades": [
+  {"versao": "0.32.1", "data": "01/12/2026 08:44", "necessaria": false, "novidades": [
     "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
   ]},
-  {"versao": "0.32.0", "necessaria": false, "novidades": [
+  {"versao": "0.32.0", "data": "30/11/2026 18:57", "necessaria": false, "novidades": [
     "Modo Bolso, na ida: os botões do fone agora funcionam em mais celulares. 1 toque pausa ou continua, 2 toques vão para a próxima visita e 3 voltam. O celular fala cada comando.",
     "De cada visita, o celular lê primeiro o que ficou combinado e depois o resumo. O relato não é lido.",
     "Antes de ler, o app pergunta se você está com fone. Sem fone, ele não lê, para outras pessoas não ouvirem.",
     "Corrigido: família visitada há mais de 2 meses não aparece mais como primeira visita."
   ]},
-  {"versao": "0.31.2", "necessaria": false, "novidades": [
-    "Ao entrar e ao abrir o app, os dados são buscados com menos pedidos ao servidor.",
-    "Na tela Pessoas, a espera aparece num lugar só: primeiro a lista, depois os dados para usar sem internet."
-  ]},
-  {"versao": "0.28.0", "necessaria": true, "novidades": [
+  {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
 ];
@@ -196,7 +198,7 @@ self.addEventListener('message', (evento) => {
   if (evento.data === 'versao' && evento.source) {
     // anteriores: só o app a partir da v0.29.1 lê; os de antes usam novidades e necessaria, como sempre.
     evento.source.postMessage({versao: VERSAO.replace(/^ssvp-casca-v/, ''), novidades: NOVIDADES, necessaria: NECESSARIA,
-      anteriores: ANTERIORES});
+      anteriores: ANTERIORES, data: DATA_VERSAO});
   } else if (evento.data === 'atualizar') {
     self.skipWaiting();
   }

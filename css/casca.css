@@ -2174,6 +2174,13 @@ body.tema-claro .header-version-pill.versao-espera {
   color: var(--md-on-surface-variant);
 }
 
+/* Quando a versão foi publicada (04/12/2026): à direita do número, sem destaque */
+.historico-data {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--md-on-surface-variant);
+}
+
 .aviso-versao-historico ul {
   margin: 0;
 }
