@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.37.1';
+const VERSAO = 'ssvp-casca-v0.37.2';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "04/12/2026 20:44";
+const DATA_VERSAO = "04/12/2026 18:48";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,7 @@ const DATA_VERSAO = "04/12/2026 20:44";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
+  "O botão \"Atualizar agora\" não fica mais parado em \"Atualizando…\" quando sai uma versão nova com o aviso aberto: ele troca para a mais nova e recarrega."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +32,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.37.1", "data": "04/12/2026 17:45", "necessaria": false, "novidades": [
+    "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
+  ]},
   {"versao": "0.37.0", "data": "04/12/2026 17:37", "necessaria": false, "novidades": [
     "Em Opções, dá para marcar mais de um filtro, por exemplo Assistidas e Socorridas juntas. A gaveta fica aberta enquanto você marca, e \"Ver a lista\" mostra o resultado.",
     "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
@@ -71,12 +74,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.32.1", "data": "01/12/2026 08:44", "necessaria": false, "novidades": [
     "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
-  ]},
-  {"versao": "0.32.0", "data": "30/11/2026 18:57", "necessaria": false, "novidades": [
-    "Modo Bolso, na ida: os botões do fone agora funcionam em mais celulares. 1 toque pausa ou continua, 2 toques vão para a próxima visita e 3 voltam. O celular fala cada comando.",
-    "De cada visita, o celular lê primeiro o que ficou combinado e depois o resumo. O relato não é lido.",
-    "Antes de ler, o app pergunta se você está com fone. Sem fone, ele não lê, para outras pessoas não ouvirem.",
-    "Corrigido: família visitada há mais de 2 meses não aparece mais como primeira visita."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

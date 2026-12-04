@@ -419,6 +419,16 @@ function versaoPeloArquivo() {
  */
 function oferecerAtualizacao(espera) {
   if (document.getElementById('avisoVersao')) {
+    // Saiu outra versão com o card aberto (04/12/2026): a que esperava foi descartada pelo navegador. O card passa a
+    // falar da mais nova; senão, o "Atualizar agora" mandaria o pedido para a descartada e ficaria em "Atualizando…".
+    if (estadoAtualizacao.espera !== espera) {
+      estadoAtualizacao.espera = espera;
+      estadoAtualizacao.info = {versao: '', grupos: [], necessaria: false};
+      estadoAtualizacao.dados = null;
+      desenharAvisoVersao();
+      espera.postMessage('versao');
+      setTimeout(lerVersaoNovaPeloArquivo, 1500);
+    }
     return;
   }
   const faixa = document.createElement('div');
@@ -434,7 +444,7 @@ function oferecerAtualizacao(espera) {
       botao.disabled = true;
       botao.textContent = 'Atualizando…';
       estadoAtualizacao.recarregar = true;
-      espera.postMessage('atualizar');
+      pedirTrocaDeVersao();
     } else if (e.target.closest('.aviso-versao-fechar')) {
       fecharAvisoVersao();
     }
@@ -453,6 +463,33 @@ function oferecerAtualizacao(espera) {
   desenharAvisoVersao();
   espera.postMessage('versao');
   setTimeout(lerVersaoNovaPeloArquivo, 1500); // sem resposta do service worker novo: o que está escrito no sw.js
+}
+
+/** Quanto o "Atualizar agora" espera a versão nova assumir antes do plano B. */
+const ESPERA_TROCA_MS = 6000;
+
+/**
+ * "Atualizar agora" (04/12/2026): pede a troca à versão que espera agora (a do registro; a guardada pelo card pode ter
+ * sido descartada por uma mais nova). Plano B, se a nova não assumir em 6 s: pede de novo e, se ainda nada, recarrega a
+ * página (ela volta com o card ligado à versão certa, ou já na nova). Nunca fica parado em "Atualizando…".
+ */
+async function pedirTrocaDeVersao() {
+  const registro = () => navigator.serviceWorker.getRegistration().catch(() => null);
+  const r = await registro();
+  const alvo = (r && r.waiting) || estadoAtualizacao.espera;
+  const mandou = Boolean(alvo && alvo.state !== 'redundant');
+  if (mandou) {
+    alvo.postMessage('atualizar');
+  }
+  setTimeout(async () => {
+    const agora = await registro();
+    if (agora && agora.waiting) {
+      agora.waiting.postMessage('atualizar');
+      setTimeout(() => location.reload(), ESPERA_TROCA_MS);
+    } else {
+      location.reload(); // nada esperando: a nova já assumiu, ou foi descartada
+    }
+  }, mandou ? ESPERA_TROCA_MS : 0);
 }
 
 /** Monta o card com o que se sabe da versão nova (o código pode chegar depois). */
