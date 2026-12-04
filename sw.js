@@ -8,7 +8,7 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.36.0';
+const VERSAO = 'ssvp-casca-v0.36.1';
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -17,13 +17,8 @@ const VERSAO = 'ssvp-casca-v0.36.0';
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
-  "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
-  "Perguntas para conversar: sugestões escolhidas pela avaliação da última visita. Foram escritas por vicentinos e ainda não foram revisadas por profissionais.",
-  "Nas Configurações, \"Um minuto antes da visita\": respirar devagar e chegar presente.",
-  "O resumo do Gemini não usa palavras de diagnóstico. Se o relato falar de risco à vida, a tela mostra um aviso com os números de ajuda, e o aviso não vai para o resumo.",
-  "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
-  "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
+  "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
+  "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
 ];
 const NECESSARIA = false;
 
@@ -35,6 +30,15 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.36.0", "necessaria": false, "novidades": [
+    "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
+    "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
+    "Perguntas para conversar: sugestões escolhidas pela avaliação da última visita. Foram escritas por vicentinos e ainda não foram revisadas por profissionais.",
+    "Nas Configurações, \"Um minuto antes da visita\": respirar devagar e chegar presente.",
+    "O resumo do Gemini não usa palavras de diagnóstico. Se o relato falar de risco à vida, a tela mostra um aviso com os números de ajuda, e o aviso não vai para o resumo.",
+    "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
+    "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
+  ]},
   {"versao": "0.35.1", "necessaria": false, "novidades": [
     "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
   ]},
@@ -69,13 +73,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.31.1", "necessaria": false, "novidades": [
     "Excluir a visita em andamento agora é um botão vermelho, abaixo do Continuar, em Visitas e na família. O app pergunta antes de excluir."
-  ]},
-  {"versao": "0.31.0", "necessaria": false, "novidades": [
-    "Modo Bolso: o celular fica guardado do começo ao fim da visita. Segurando a faixa do alto da tela, você registra a chegada e a saída e grava o relato na volta. Na casa da família, ele não fala nem grava.",
-    "Na ida, o celular lê no fone o resumo da família e das últimas visitas, com os botões do fone para pausar, avançar e voltar.",
-    "Transcrever agora: o áudio gravado vira relato, combinados e resumo, para você revisar antes de salvar. Por enquanto, só nas conferências de teste.",
-    "Os passos da visita agora são Início, Chegada, Saída e Término, numa faixa fixa no alto da tela. Dá para excluir uma visita em andamento.",
-    "Na tela Visitas: botão Opções (buscar e filtrar), e as visitadas nos últimos 7 dias aparecem antes das que precisam de visita. O botão Regra ficou menor."
   ]},
   {"versao": "0.28.0", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

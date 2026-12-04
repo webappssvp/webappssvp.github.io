@@ -555,6 +555,7 @@ function visiveis() {
 function montar(area) {
   area.innerHTML = `
     <div class="tela-pessoas">
+      ${estado.podeCadastrar ? '<a class="btn-secundario btn-link btn-nova-lista" href="#pessoas/novo">+ Nova pessoa</a>' : ''}
       <p class="pessoas-situacao" id="situacaoPessoas" role="status"></p>
       <div class="pessoas-offline" id="offlinePessoas"></div>
       <ul class="lista-pessoas" id="listaPessoas"></ul>
@@ -610,11 +611,9 @@ function opcoesDaBarra() {
         estado.filtro = v;
         desenharLista();
       }}].concat(filtroDeAcesso()),
-    acoes: [estado.podeCadastrar ? {texto: '+ Nova pessoa', aoTocar: () => {
-      location.hash = '#pessoas/novo';
-    }} : null,
+    // "+ Nova pessoa" saiu daqui (04/12/2026): fica à vista, em cima da lista (montar).
     // Envia o que espera e baixa tudo (pega também o que foi mudado à mão na planilha).
-    acaoSincronizar(estado.fila, estado.conferencia, () => atualizar({completo: true}))].filter(Boolean),
+    acoes: [acaoSincronizar(estado.fila, estado.conferencia, () => atualizar({completo: true}))],
     resultado: visiveis().length,
     aoLimpar: () => {
       estado.busca = '';

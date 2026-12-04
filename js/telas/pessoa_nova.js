@@ -1,5 +1,6 @@
 /**
- * @fileoverview Nova pessoa (#pessoas/novo). Decisões: mvp/telas/02_pessoas.md
+ * @fileoverview Nova pessoa (#pessoas/novo) e Nova família (#familias/nova: só socorrido e assistido, 04/12/2026).
+ * Decisões: mvp/telas/02_pessoas.md
  *
  * Os papéis que aparecem vêm das permissões do login (a tela não decide pelo cargo; o servidor confere de novo):
  *   SOCORRIDOS_CADASTRAR → socorrido; ASSISTIDOS_CADASTRAR → assistido;
@@ -81,21 +82,26 @@ export function sugerirNomeDeExibicao(nome, existentes) {
 /**
  * @param {!HTMLElement} area
  * @param {!Object} sessao
- * @param {{nomesNaConferencia: (?Array<string>|undefined)}} opcoes
+ * @param {{nomesNaConferencia: (?Array<string>|undefined), familia: (boolean|undefined)}} opcoes familia: veio do
+ *     "+ Nova família" (#familias/nova, 04/12/2026): só socorrido e assistido, e volta para Famílias.
  * @return {string} Texto para o modo Ouvir.
  */
 export function renderizarNova(area, sessao, opcoes) {
-  const papeis = papeisQuePodeCadastrar((sessao.perfil && sessao.perfil.permissoes) || []);
+  const familia = Boolean(opcoes.familia);
+  const volta = familia ? '#familias' : '#pessoas';
+  const papeis = papeisQuePodeCadastrar((sessao.perfil && sessao.perfil.permissoes) || [])
+      .filter((p) => !familia || ATENDIDOS.includes(p.sigla));
   if (!papeis.length) {
-    definirBarra({titulo: 'Nova pessoa', voltar: '#pessoas'});
+    definirBarra({titulo: familia ? 'Nova família' : 'Nova pessoa', voltar: volta});
     area.innerHTML = `
       <div class="tela-pessoas tela-detalhe">
-        <p class="tela-texto">Você não pode cadastrar pessoas nesta conferência. Fale com o presidente.</p>
+        <p class="tela-texto">Você não pode cadastrar ${familia ? 'famílias' : 'pessoas'} nesta conferência. Fale com o
+          presidente.</p>
       </div>`;
-    return 'Você não pode cadastrar pessoas nesta conferência.';
+    return 'Você não pode cadastrar ' + (familia ? 'famílias' : 'pessoas') + ' nesta conferência.';
   }
   const soUm = papeis.length === 1 ? papeis[0] : null;
-  const titulo = soUm ? 'Novo ' + soUm.nome.toLowerCase() : 'Nova pessoa';
+  const titulo = familia ? 'Nova família' : soUm ? 'Novo ' + soUm.nome.toLowerCase() : 'Nova pessoa';
   const campo = (id, rotulo, extra = '', ajuda = '') => `
     <div class="form-grupo" data-campo="${id}"><label class="form-label" for="${id}">${esc(rotulo)}</label>
       <input id="${id}" class="form-input" ${extra}${/autocomplete=/.test(extra) ? '' : ' autocomplete="off"'}>${ajuda ? `<p class="detalhe-nota">${esc(ajuda)}</p>` : ''}</div>`;
@@ -110,10 +116,12 @@ export function renderizarNova(area, sessao, opcoes) {
             </label>`).join('')}
           </div>
         </fieldset>`;
-  definirBarra({titulo, voltar: '#pessoas'});
+  definirBarra({titulo, voltar: volta});
   area.innerHTML = `
     <div class="tela-pessoas tela-detalhe">
-      <p class="tela-texto">${soUm && soUm.sigla === 'SOC' ?
+      <p class="tela-texto">${familia ? 'Cadastre o(a) responsável pela família. Os outros moradores entram depois, ' +
+    'na família, em "+ Adicionar morador".' + (soUm && soUm.sigla === 'SOC' ? ' A família começa como socorrida; o ' +
+    'presidente ou o vice podem passá-la para assistida.' : '') : soUm && soUm.sigla === 'SOC' ?
     'Para quem a conferência atende. Depois, o presidente ou o vice podem passá-lo(a) para assistido.' :
     'Escolha o papel e preencha os dados.'}</p>
       <form id="formNovaPessoa" class="detalhe-form" novalidate autocomplete="off">
@@ -150,13 +158,13 @@ export function renderizarNova(area, sessao, opcoes) {
     const atendido = !papel || ATENDIDOS.includes(papel);
     area.querySelector('[data-campo="novo_email"]').hidden = atendido;
     area.querySelector('[data-campo="novo_ponto_referencia"]').hidden = !atendido;
-    area.querySelector('#legendaEndereco').textContent = papel && atendido ? 'Endereço da família' : 'Endereço';
+    area.querySelector('#legendaEndereco').textContent = familia || (papel && atendido) ? 'Endereço da família' : 'Endereço';
   };
   form.addEventListener('change', ajustarCampos);
   ajustarCampos();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    cadastrar(area, sessao, papelEscolhido());
+    cadastrar(area, sessao, papelEscolhido(), volta);
   });
   ligarNomeDeExibicao(area, opcoes.nomesNaConferencia || null);
   confirmacaoEmail = ligarConfirmarEmail(form, 'novo_email', 'novo_email_confirma');
@@ -168,6 +176,10 @@ export function renderizarNova(area, sessao, opcoes) {
     e.target.value = formatarCelular(e.target.value.replace(/\D/g, '')) || e.target.value;
   });
   area.scrollTop = 0; // sem focar o nome: o teclado só abre quando a pessoa tocar no campo
+  if (familia) {
+    return 'Nova família. ' + (soUm ? '' : 'Escolha se é socorrida ou assistida. ') + 'Escreva o nome completo do ' +
+      'responsável, confira o nome de exibição, o celular e o endereço da família, e toque em Cadastrar.';
+  }
   return soUm ? titulo + '. Escreva o nome completo, confira o nome de exibição, o celular e o endereço, e toque em ' +
     'Cadastrar.' : 'Nova pessoa. Escolha o papel, escreva o nome completo, confira o nome de exibição, o celular e o ' +
     'endereço, e toque em Cadastrar.';
@@ -236,8 +248,9 @@ function erro(msg, texto) {
  * @param {!HTMLElement} area
  * @param {!Object} sessao
  * @param {string} papel Sigla escolhida.
+ * @param {string} volta Para onde vai depois de guardar (#pessoas ou #familias).
  */
-async function cadastrar(area, sessao, papel) {
+async function cadastrar(area, sessao, papel, volta) {
   const msg = area.querySelector('#msgNovo');
   const valor = (id) => area.querySelector('#' + id).value.trim();
   const nome = valor('novo_nome').replace(/\s+/g, ' ');
@@ -332,7 +345,7 @@ async function cadastrar(area, sessao, papel) {
     erro(msg, 'Não deu para guardar no celular: ' + e.message);
     return;
   }
-  voltar('#pessoas');
+  voltar(volta);
   avisar(avisoDaFila(nomeExibicao + ' cadastrado(a).'));
 }
 

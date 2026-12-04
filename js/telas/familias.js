@@ -22,6 +22,7 @@ import * as sync from '../core/sync.js';
 import {NOME_DA_SITUACAO, SITUACOES, atualizarLista, chaveFamiliasAtualizada, eventosFamilias,
   moradoresComFila} from './familia_dados.js';
 import {renderizarFamilia} from './familia_detalhe.js';
+import {papeisQuePodeCadastrar, renderizarNova} from './pessoa_nova.js';
 
 /**
  * Filtros (decisões de 14/11/2026): Todas (as atendidas hoje) | Assistidas | Socorridas | Promovidas | Encerradas.
@@ -216,6 +217,13 @@ export function renderizar(area, sessao, rota = '') {
     abrirConferencia(sessao.id_conferencia);
   }
   estado.veMoradores = ((sessao.perfil && sessao.perfil.permissoes) || []).includes('CONTATOS_VER');
+  // "+ Nova família" à vista (04/12/2026): quem pode cadastrar socorrido ou assistido.
+  estado.podeCadastrar = papeisQuePodeCadastrar((sessao.perfil && sessao.perfil.permissoes) || [])
+      .some((p) => p.sigla === 'SOC' || p.sigla === 'AST');
+  if (rota === 'nova') {
+    areaAtual = null;
+    return renderizarNova(area, sessao, {nomesNaConferencia: null, familia: true});
+  }
   if (rota) {
     areaAtual = null;
     const resumo = familiasComFila().find((f) => f.id === rota) || null;
@@ -377,6 +385,7 @@ function visiveis() {
 function montar(area) {
   area.innerHTML = `
     <div class="tela-pessoas tela-familias">
+      ${estado.podeCadastrar ? '<a class="btn-secundario btn-link btn-nova-lista" href="#familias/nova">+ Nova família</a>' : ''}
       <p class="pessoas-situacao" id="situacaoFamilias" role="status"></p>
       <ul class="lista-pessoas" id="listaFamilias"></ul>
     </div>`;
