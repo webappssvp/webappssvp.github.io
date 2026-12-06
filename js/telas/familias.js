@@ -8,7 +8,7 @@
  * responsável e o número de moradores: os nomes das crianças e os vínculos não aparecem na lista.
  */
 
-import {esc, pedirConexao} from './comum.js';
+import {esc, pedirConexao, trocarLista} from './comum.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
 import {atualizarOpcoes, barraOcupada, definirBarra} from '../componentes/barra_tela.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
@@ -463,8 +463,8 @@ function desenharLista() {
   s.className = 'pessoas-situacao' + (estado.erro ? ' com-erro' : '');
   barraOcupada(estado.carregando);
   const estados = sync.estadosPorPessoa(estado.fila, estado.conferencia);
-  area.querySelector('#listaFamilias').innerHTML = lista.map((f) => cartao(f, estados[f.id] || sync.ESTADOS.CONFIRMADO))
-      .join('');
+  trocarLista(area.querySelector('#listaFamilias'), lista.map((f) => cartao(f, estados[f.id] || sync.ESTADOS.CONFIRMADO))
+      .join(''));
 }
 
 /** @param {number} n @return {string} HTML */

@@ -709,6 +709,14 @@ a.cartao-pessoa:active {
   position: relative;
 }
 
+/* Desempenho (06/12/2026, dev_local/desempenho.md item 2): o navegador só desenha os cartões que aparecem na tela;
+   os de fora ficam com a altura estimada (e a medida depois de vistos). Pesava a rolagem nos celulares simples. */
+.lista-pessoas > li.cartao-com-icones,
+.visitas-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4.5rem;
+}
+
 .cartao-com-icones > .cartao-pessoa .cartao-pessoa-seta {
   margin-left: auto;
   padding-left: 5.1rem;
@@ -736,9 +744,10 @@ a.cartao-pessoa:active {
   background-color: var(--md-surface-2, rgba(255, 255, 255, 0.06));
 }
 
+/* Contorno por dentro: o cartão só desenha o que fica dentro dele (content-visibility), e um contorno por fora seria cortado. */
 .botao-item:focus-visible {
   outline: 2px solid var(--md-secondary);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .botao-item .icone-sync {
@@ -2967,4 +2976,20 @@ body.no-bolso .modo-bolso { display: flex; flex-direction: column; }
   border-radius: 0.5rem;
   color: var(--md-on-surface);
   font-size: 0.92rem;
+}
+
+/* Dados da conferência (06/12/2026): o que o conselho decide aparece em pares rótulo e valor, só para ler. */
+.dados-fixos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.9rem;
+  margin: 0.5rem 0 0;
+}
+.dados-fixos dt {
+  color: var(--md-on-surface-variant, var(--md-on-surface));
+  font-weight: 600;
+}
+.dados-fixos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

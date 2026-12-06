@@ -11,7 +11,7 @@
  * e a busca ainda os encontra, para quem pode ver os contatos (21/11/2026).
  */
 
-import {campoSenha, esc, pedirConexao} from './comum.js';
+import {campoSenha, esc, pedirConexao, trocarLista} from './comum.js';
 import {NOMES_DOS_CARGOS, ORDEM_DOS_CARGOS, siglaDoCargo} from '../core/cargos.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
 import {atualizarOpcoes, barraOcupada, definirBarra} from '../componentes/barra_tela.js';
@@ -651,8 +651,8 @@ function desenharLista() {
       .forEach((i) => {
         motivos[i.id_pessoa] = i.ultimo_erro;
       });
-  area.querySelector('#listaPessoas').innerHTML = lista.map((p) => cartao(p, estados[p.id] || sync.ESTADOS.CONFIRMADO,
-      motivos[p.id] || '', ligadas)).join('');
+  trocarLista(area.querySelector('#listaPessoas'), lista.map((p) => cartao(p, estados[p.id] || sync.ESTADOS.CONFIRMADO,
+      motivos[p.id] || '', ligadas)).join(''));
 }
 
 // ---------------------------------------------------------------------------

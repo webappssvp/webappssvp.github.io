@@ -12,9 +12,8 @@
   <link rel="apple-touch-icon" href="img/icones/apple_touch_icon_180.png">
   <meta name="apple-mobile-web-app-title" content="SSVP">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+  <!-- A fonte vem do próprio app (06/12/2026, dev_local/desempenho.md item 4): sem esperar o Google, e funciona sem internet. -->
+  <link rel="preload" href="fontes/montserrat_latin.woff2" as="font" type="font/woff2" crossorigin>
 
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/casca.css">
@@ -343,6 +342,8 @@
       <!-- Só para a Diretoria (CONSOLIDACAO_VER): app.js mostra o item (27/11/2026) -->
       <a class="nav-item-btn" href="#consolidacao" id="itemConsolidacao" hidden><span>📊 Consolidação</span></a>
       <a class="nav-item-btn" href="#importar"><span>📥 Importar pessoas</span></a>
+      <!-- Só para o suporte (06/12/2026): app.js mostra o item -->
+      <a class="nav-item-btn" href="#dados-conferencia" id="itemDadosConferencia" hidden><span>🏛️ Dados da conferência</span></a>
     </nav>
   </div>
 

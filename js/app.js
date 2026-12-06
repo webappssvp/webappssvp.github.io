@@ -29,6 +29,7 @@ import * as sugestoes from './telas/sugestoes.js';
 import * as sobre from './telas/sobre.js';
 import * as cuidados from './telas/cuidados.js';
 import * as consolidacao from './telas/consolidacao.js';
+import * as dadosConferencia from './telas/dados_conferencia.js';
 import * as aniversarios from './core/aniversarios.js';
 import * as filtrosGuardados from './core/filtros_guardados.js';
 import * as audios from './core/audios.js';
@@ -55,6 +56,7 @@ const TELAS = {
   '#importar': importarPessoas,
   '#sobre': sobre, // apresentação para quem ainda não usa, sem login (22/11/2026)
   '#sugestoes': sugestoes, // sugestões, opiniões e dúvidas para o CC (homologação, 19/11/2026)
+  '#dados-conferencia': dadosConferencia, // só o suporte (06/12/2026, fase de treino)
 };
 const TELA_INICIAL = '#pessoas';
 
@@ -84,12 +86,19 @@ function desenharTela() {
   area.scrollTop = 0;
 }
 
-/** "📊 Consolidação" no Menu só para quem pode ver (CONSOLIDACAO_VER: Diretoria da conferência ou de um conselho). */
+/**
+ * "📊 Consolidação" no Menu só para quem pode ver (CONSOLIDACAO_VER: Diretoria da conferência ou de um conselho).
+ * "🏛️ Dados da conferência" só para o suporte (06/12/2026).
+ */
 function mostrarItensDaDiretoria() {
+  const s = sessaoAtual();
   const item = document.getElementById('itemConsolidacao');
   if (item) {
-    const s = sessaoAtual();
     item.hidden = !(s && s.perfil && (s.perfil.permissoes || []).includes('CONSOLIDACAO_VER'));
+  }
+  const dados = document.getElementById('itemDadosConferencia');
+  if (dados) {
+    dados.hidden = !dadosConferencia.podeVer(s);
   }
 }
 

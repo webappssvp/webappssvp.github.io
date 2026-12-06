@@ -12,7 +12,9 @@
  * - erro_app: erro do programa (mensagem e arquivo:linha);
  * - abrir_app: quanto o app levou para abrir;
  * - servidor: quanto o servidor levou para responder, por ação (e quantas falharam);
- * - aparelho: instalado ou no navegador, e o tamanho da tela.
+ * - aparelho: instalado ou no navegador, e o tamanho da tela;
+ * - travou: a tela ficou sem responder por mais de 1 segundo (06/12/2026, Moto E7 e celulares simples), com a tela, o
+ *   tempo e se estava rolando a lista.
  *
  * Desliga em Configurações ("Ajudar a melhorar o app", preferência ajudarApp): o que estava juntado é apagado.
  * Guardado no IndexedDB (config "uso_resumo"), até USO_DIAS dias e USO_MAX_ITENS itens.
@@ -320,6 +322,38 @@ export function appAberto() {
   }
 }
 
+/** Sem resposta por mais que isso conta como travou. */
+const TRAVOU_MS = 1000;
+/** O relógio que percebe o travamento: um tique a cada TIQUE_MS. */
+const TIQUE_MS = 250;
+
+/**
+ * Percebe quando a tela fica sem responder (06/12/2026): o tique deveria vir a cada TIQUE_MS; se demorou mais de
+ * TRAVOU_MS, o app estava ocupado e não respondia a toques. Com o app em segundo plano não conta (o celular atrasa
+ * os tiques de propósito).
+ */
+function vigiarTravamentos() {
+  let ultimo = performance.now();
+  let rolouEm = -Infinity;
+  const area = document.getElementById('areaConteudo');
+  if (area) {
+    area.addEventListener('scroll', () => {
+      rolouEm = performance.now();
+    }, {passive: true});
+  }
+  document.addEventListener('visibilitychange', () => {
+    ultimo = performance.now();
+  });
+  setInterval(() => {
+    const agora = performance.now();
+    const parado = agora - ultimo - TIQUE_MS;
+    ultimo = agora;
+    if (parado > TRAVOU_MS && !document.hidden) {
+      contar('travou', {nome: agora - parado - rolouEm < 2000 ? 'rolando a lista' : 'sem rolar', ms: parado});
+    }
+  }, TIQUE_MS);
+}
+
 /** Liga a coleta (uma vez, ao abrir o app). */
 export async function iniciar() {
   try {
@@ -368,6 +402,7 @@ export async function iniciar() {
     new MutationObserver(aoMudarAviso).observe(area, {subtree: true, attributes: true, attributeFilter: ['class'],
       characterData: true, childList: true});
   }
+  vigiarTravamentos();
   // Desligou: apaga o que estava junto.
   eventosPreferencias.addEventListener('mudou', (e) => {
     if (e.detail.chave === 'ajudarApp' && !e.detail.valor) {

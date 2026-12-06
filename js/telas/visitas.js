@@ -6,7 +6,7 @@
  * semanal). Cada uma abre a família ou vai direto para "Registrar visita" (#visita/<id>).
  */
 
-import {esc, pedirConexao} from './comum.js';
+import {esc, pedirConexao, trocarLista} from './comum.js';
 import {atualizarOpcoes, definirBarra, barraOcupada} from '../componentes/barra_tela.js';
 import {CARD_BAIXANDO} from '../componentes/carregando.js';
 import {acaoSincronizar} from '../componentes/painel_sync.js';
@@ -301,14 +301,14 @@ function desenhar() {
   }
   atualizarOpcoes(opcoesDaBarra());
   if (!estado.familias) {
-    tela.innerHTML = `<p class="pessoas-situacao${estado.erro ? ' com-erro' : ''}" role="status">${estado.erro ? esc(estado.erro) :
+    trocarLista(tela, `<p class="pessoas-situacao${estado.erro ? ' com-erro' : ''}" role="status">${estado.erro ? esc(estado.erro) :
       estado.carregando || navigator.onLine ? 'Buscando as famílias da conferência' + CARD_BAIXANDO :
-        'Sem internet, e a lista de famílias ainda não foi guardada no celular.'}</p>`;
+        'Sem internet, e a lista de famílias ainda não foi guardada no celular.'}</p>`);
     return;
   }
   const g = grupos();
   const total = g.andamento.length + g.precisam.length + g.visitadas.length;
-  tela.innerHTML = `
+  trocarLista(tela, `
     ${estado.erro ? `<p class="pessoas-situacao com-erro" role="status">${esc('Lista guardada no celular. ' + estado.erro)}</p>` : ''}
     ${total ? '' : `<p class="tela-texto">${estado.filtro.length || estado.busca.trim() || estado.bairro ?
     'Nenhuma família com esta busca ou filtro.' : 'Nenhuma família atendida nesta conferência.'}</p>`}
@@ -316,7 +316,7 @@ function desenhar() {
     ${secao('Visitadas nos últimos 7 dias', g.visitadas, false)}
     ${secao('Precisam de visita', g.precisam, false,
       `<p class="detalhe-nota">Mais de 7 dias sem visita, ou nenhuma: em amarelo; mais de 14 dias, em vermelho.</p>`)}
-    <p class="detalhe-nota">A agenda (minhas visitas, agendar e designar as duplas na reunião) chega na próxima etapa.</p>`;
+    <p class="detalhe-nota">A agenda (minhas visitas, agendar e designar as duplas na reunião) chega na próxima etapa.</p>`);
 }
 
 /** @return {string} */

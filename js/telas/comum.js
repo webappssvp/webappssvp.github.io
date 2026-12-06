@@ -59,6 +59,61 @@ export function visitaAberta(cf, idFamilia) {
   return '#familias/' + encodeURIComponent(idFamilia);
 }
 
+// ---------------------------------------------------------------------------
+// Listas redesenhadas sem pesar a rolagem (06/12/2026, dev_local/desempenho.md item 1)
+// ---------------------------------------------------------------------------
+
+/** A rolagem parou há pelo menos isto: pode redesenhar. */
+const ROLAGEM_PARADA_MS = 300;
+let rolouEm = -Infinity;
+document.addEventListener('scroll', () => {
+  rolouEm = performance.now();
+}, {capture: true, passive: true});
+/** O último conteúdo escrito em cada lista. @type {!WeakMap<!Element, string>} */
+const ultimoConteudo = new WeakMap();
+/** O conteúdo que espera a rolagem parar. @type {!Map<!Element, string>} */
+const esperandoRolagem = new Map();
+let timerRolagem = 0;
+
+/**
+ * Troca o conteúdo de uma lista (Pessoas, Famílias, Visitas). As listas são redesenhadas a cada aviso (a fila mudou,
+ * chegou a lista do servidor, terminou de guardar): igual ao que está na tela, não faz nada; com o vicentino rolando,
+ * espera a rolagem parar. Montar centenas de cartões no meio da rolagem travava os celulares simples.
+ * Toda escrita nesse elemento tem de passar por aqui (o "igual" é conferido com a última escrita).
+ * @param {!Element} elemento
+ * @param {string} html
+ */
+export function trocarLista(elemento, html) {
+  esperandoRolagem.delete(elemento);
+  if (ultimoConteudo.get(elemento) === html) {
+    return;
+  }
+  if (performance.now() - rolouEm < ROLAGEM_PARADA_MS) {
+    esperandoRolagem.set(elemento, html);
+    esperarRolagemParar();
+    return;
+  }
+  elemento.innerHTML = html;
+  ultimoConteudo.set(elemento, html);
+}
+
+function esperarRolagemParar() {
+  clearTimeout(timerRolagem);
+  timerRolagem = setTimeout(() => {
+    if (performance.now() - rolouEm < ROLAGEM_PARADA_MS) {
+      esperarRolagemParar();
+      return;
+    }
+    const pendentes = [...esperandoRolagem];
+    esperandoRolagem.clear();
+    pendentes.forEach(([elemento, html]) => {
+      if (elemento.isConnected) {
+        trocarLista(elemento, html);
+      }
+    });
+  }, ROLAGEM_PARADA_MS);
+}
+
 /**
  * Volta para a lista como o Voltar do celular: se a tela anterior era ela, recua no histórico
  * (o Voltar seguinte não reabre os detalhes). Se a pessoa chegou por outro caminho

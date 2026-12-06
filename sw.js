@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.37.2';
+const VERSAO = 'ssvp-casca-v0.38.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "04/12/2026 18:48";
+const DATA_VERSAO = "06/12/2026 16:12";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,11 @@ const DATA_VERSAO = "04/12/2026 18:48";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "O botão \"Atualizar agora\" não fica mais parado em \"Atualizando…\" quando sai uma versão nova com o aviso aberto: ele troca para a mais nova e recarrega."
+  "O app ficou mais leve nos celulares simples. As listas de Pessoas, Famílias e Visitas não travam mais ao rolar, porque não se redesenham sem necessidade e esperam a rolagem parar.",
+  "As gavetas abrem sem o desfoque no fundo, e os botões que pulsam (Ajuda e nuvem) gastam menos o celular.",
+  "A letra do app vem junto com ele e aparece igual mesmo sem internet. As próximas atualizações baixam menos dados.",
+  "O menu de Telas cabe na tela. Sobra uma faixa escura no alto: tocar nela fecha o menu.",
+  "Quem é do suporte de um conselho particular vê a tela \"Dados da conferência\" no menu, para corrigir o nome, o dia, o horário e o local da reunião."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +36,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.37.2", "data": "04/12/2026 18:48", "necessaria": false, "novidades": [
+    "O botão \"Atualizar agora\" não fica mais parado em \"Atualizando…\" quando sai uma versão nova com o aviso aberto: ele troca para a mais nova e recarrega."
+  ]},
   {"versao": "0.37.1", "data": "04/12/2026 17:45", "necessaria": false, "novidades": [
     "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
   ]},
@@ -72,9 +79,6 @@ const ANTERIORES = [
     "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
     "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
   ]},
-  {"versao": "0.32.1", "data": "01/12/2026 08:44", "necessaria": false, "novidades": [
-    "Quando o servidor demora, o app avisa e tenta de novo sozinho. No login, se não der certo, o botão \"Tentar de novo\" mantém o e-mail e a senha preenchidos."
-  ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -99,6 +103,7 @@ const ARQUIVOS = [
   './js/core/conselhos.js',
   './js/core/db.js',
   './js/core/filtros_guardados.js',
+  './js/telas/dados_conferencia.js',
   './js/core/preferencias.js',
   './js/core/sync.js',
   './js/core/voz.js',
@@ -170,6 +175,7 @@ const ARQUIVOS = [
   './siglas/regra_trechos.json',
   './siglas/siglas_auxilios.json',
   './siglas/siglas_meios_transporte.json',
+  './fontes/montserrat_latin.woff2',
   './img/marca_ssvp.svg',
   './img/mic.svg',
   './img/home_app_logo.svg',
@@ -180,8 +186,27 @@ const ARQUIVOS = [
 /** Endereços completos da casca, para saber se um pedido é dela. */
 const CASCA = new Set(ARQUIVOS.map((a) => new URL(a, self.location).href));
 
+/**
+ * Arquivos que quase nunca mudam (06/12/2026, dev_local/desempenho.md item 6): a versão nova copia do cache da
+ * anterior, sem baixar de novo (os sons são 852 KB do ~2 MB do app). Para mudar um deles, mude o nome do arquivo.
+ */
+const REAPROVEITAR = /\/(sons|fontes)\//;
+
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(caches.open(VERSAO).then((cache) => cache.addAll(ARQUIVOS)));
+  evento.waitUntil((async () => {
+    const cache = await caches.open(VERSAO);
+    const baixar = [];
+    await Promise.all(ARQUIVOS.map(async (arquivo) => {
+      const url = new URL(arquivo, self.location.href).href;
+      const guardado = REAPROVEITAR.test(url) ? await caches.match(url) : null;
+      if (guardado && guardado.ok) {
+        await cache.put(url, guardado);
+      } else {
+        baixar.push(arquivo);
+      }
+    }));
+    await cache.addAll(baixar);
+  })());
 });
 
 self.addEventListener('activate', (evento) => {

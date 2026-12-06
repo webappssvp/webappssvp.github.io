@@ -214,8 +214,6 @@ body.tema-claro .header-conf-name {
   width: 100%;
   height: 100%;
   background-color: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   z-index: 80;
   display: flex;
   align-items: center;
@@ -227,6 +225,8 @@ body.tema-claro .header-conf-name {
   transition: opacity 0.25s ease;
 }
 
+/* Sem desfoque atrás das gavetas (06/12/2026): pesava a rolagem nos celulares simples (Moto E7, Galaxy A03), e o
+   fundo escuro basta. */
 .scrim-overlay-top.aberto {
   opacity: 1;
   pointer-events: auto;
@@ -577,8 +577,9 @@ body.tema-claro .badge-status-nuvem {
 }
 
 @keyframes pulsoAjuda {
-  0%, 100% { transform: scale(1); filter: none; }
-  50% { transform: scale(1.25); filter: drop-shadow(0 0 4px var(--md-secondary)); }
+  /* Só tamanho e transparência (06/12/2026): o brilho (filter) redesenhava o ícone a cada quadro e pesava a rolagem. */
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.7; }
 }
 
 body.sem-animacoes .barra-tela-ajuda.pulsando svg {
@@ -966,7 +967,6 @@ body.layout-canhoto .popup-menu-card {
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(3px);
   z-index: 80;
   opacity: 0;
   pointer-events: none;
@@ -1014,6 +1014,23 @@ body.layout-canhoto .popup-menu-card {
   cursor: pointer;
   font-weight: 700;
   text-align: left;
+}
+
+/* Gaveta de Telas (06/12/2026): com os itens da Diretoria e do suporte ela passava da altura da tela e cobria
+   todo o fundo escuro, e só fechava tocando num item. Agora fica no máximo até 5rem do topo (sobra fundo escuro
+   para tocar e fechar) e rola por dentro; itens um pouco mais baixos (3rem = 48px, ainda o alvo mínimo de toque). */
+#bottomSheet {
+  max-height: calc(100vh - 5rem);
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 0.5rem;
+}
+
+#bottomSheet .nav-item-btn {
+  min-height: 3rem;
+  padding: 0.55rem 1rem;
+  flex-shrink: 0;
 }
 
 .nav-item-btn.ativo {
@@ -1126,6 +1143,7 @@ body.layout-canhoto .popup-menu-card {
    ========================================================================== */
 /* Rótulo mais longo que os outros ("Enviar 12", "Ver erro"): um pouco mais de largura e menos margem interna */
 .btn-nuvem {
+  position: relative;
   flex-grow: 1.15;
   padding-left: 0.15rem;
   padding-right: 0.15rem;
@@ -1164,22 +1182,27 @@ body.layout-canhoto .popup-menu-card {
 
 /* Pulsa só quando dá para agir (há internet e algo não foi) ou há item recusado.
    Com "Reduzir animações", a regra geral de base.css desliga o pulso: o ícone e o rótulo bastam. */
-.btn-nuvem.pulsando {
+/* O anel é desenhado uma vez e só a transparência e o tamanho mudam (06/12/2026, dev_local/desempenho.md item 3):
+   antes, a sombra (box-shadow) era redesenhada a cada quadro e pesava nos celulares simples. Mesma aparência. */
+.btn-nuvem.pulsando::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px rgba(0, 127, 255, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
   animation: pulsoNuvem 1.6s ease-in-out infinite;
 }
 
-.btn-nuvem.pulsando[data-estado="recusado"] {
-  animation-name: pulsoNuvemErro;
+.btn-nuvem.pulsando[data-estado="recusado"]::after {
+  box-shadow: 0 0 0 4px rgba(211, 47, 47, 0.6);
 }
 
 @keyframes pulsoNuvem {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 127, 255, 0); }
-  50% { box-shadow: 0 0 0 4px rgba(0, 127, 255, 0.55); }
-}
-
-@keyframes pulsoNuvemErro {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(211, 47, 47, 0); }
-  50% { box-shadow: 0 0 0 4px rgba(211, 47, 47, 0.6); }
+  0%, 100% { opacity: 0; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
 .painel-fila {
@@ -1652,7 +1675,6 @@ body.sem-sessao .toast-msg {
    a lista filtrando aparece atrás e aceita toques e rolagem (15/11/2026) */
 .scrim-overlay-bottom.so-busca {
   background-color: transparent;
-  backdrop-filter: none;
   pointer-events: none;
 }
 
