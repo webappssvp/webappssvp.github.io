@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.38.0';
+const VERSAO = 'ssvp-casca-v0.38.1';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "06/12/2026 16:12";
+const DATA_VERSAO = "06/12/2026 16:45";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,11 +20,8 @@ const DATA_VERSAO = "06/12/2026 16:12";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "O app ficou mais leve nos celulares simples. As listas de Pessoas, Famílias e Visitas não travam mais ao rolar, porque não se redesenham sem necessidade e esperam a rolagem parar.",
-  "As gavetas abrem sem o desfoque no fundo, e os botões que pulsam (Ajuda e nuvem) gastam menos o celular.",
-  "A letra do app vem junto com ele e aparece igual mesmo sem internet. As próximas atualizações baixam menos dados.",
-  "O menu de Telas cabe na tela. Sobra uma faixa escura no alto: tocar nela fecha o menu.",
-  "Quem é do suporte de um conselho particular vê a tela \"Dados da conferência\" no menu, para corrigir o nome, o dia, o horário e o local da reunião."
+  "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
+  "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
 ];
 const NECESSARIA = false;
 
@@ -36,6 +33,13 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.38.0", "data": "06/12/2026 16:12", "necessaria": false, "novidades": [
+    "O app ficou mais leve nos celulares simples. As listas de Pessoas, Famílias e Visitas não travam mais ao rolar, porque não se redesenham sem necessidade e esperam a rolagem parar.",
+    "As gavetas abrem sem o desfoque no fundo, e os botões que pulsam (Ajuda e nuvem) gastam menos o celular.",
+    "A letra do app vem junto com ele e aparece igual mesmo sem internet. As próximas atualizações baixam menos dados.",
+    "O menu de Telas cabe na tela. Sobra uma faixa escura no alto: tocar nela fecha o menu.",
+    "Quem é do suporte de um conselho particular vê a tela \"Dados da conferência\" no menu, para corrigir o nome, o dia, o horário e o local da reunião."
+  ]},
   {"versao": "0.37.2", "data": "04/12/2026 18:48", "necessaria": false, "novidades": [
     "O botão \"Atualizar agora\" não fica mais parado em \"Atualizando…\" quando sai uma versão nova com o aviso aberto: ele troca para a mais nova e recarrega."
   ]},
@@ -71,13 +75,6 @@ const ANTERIORES = [
   {"versao": "0.34.0", "data": "01/12/2026 10:43", "necessaria": false, "novidades": [
     "O resumo da visita agora é escrito para a ata: 3 ou 4 frases, sem sobrenomes e sem detalhes íntimos. O campo aparece para todos e pode ser digitado.",
     "No resumo e nos combinados, o app usa os nomes de exibição e avisa dos outros nomes, para você conferir."
-  ]},
-  {"versao": "0.33.0", "data": "01/12/2026 10:24", "necessaria": false, "novidades": [
-    "Na volta, o Modo Bolso lembra o que contar sobre a visita, e avisa aos 8 minutos de gravação e quando a bateria está fraca (no Android).",
-    "\"Ainda estou na visita\" desfaz a Saída registrada sem querer.",
-    "Ao revisar, o resumo vem primeiro e pode ser ouvido. Se faltou o Término, o app pergunta a hora ao salvar.",
-    "O app mostra quantas transcrições restam hoje e, no dia seguinte, lembra da visita guardada para transcrever.",
-    "Nos dados de um assistido ou socorrido, o botão \"Ver família\" abre a família, com as visitas."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

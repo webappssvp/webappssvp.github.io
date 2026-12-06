@@ -88,7 +88,7 @@ function desenharTela() {
 
 /**
  * "📊 Consolidação" no Menu só para quem pode ver (CONSOLIDACAO_VER: Diretoria da conferência ou de um conselho).
- * "🏛️ Dados da conferência" só para o suporte (06/12/2026).
+ * "🏛️ Dados da conferência" para o suporte e o presidente da conferência (06/12/2026).
  */
 function mostrarItensDaDiretoria() {
   const s = sessaoAtual();

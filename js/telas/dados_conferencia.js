@@ -1,10 +1,15 @@
 /**
  * @fileoverview Tela "Dados da conferência" (#dados-conferencia; 06/12/2026, fase de treino, dev_local/treino_no_cc.md).
  *
- * - Só o acesso de suporte (de todo o CC ou de um CP; perfil.dev). Por enquanto, nem o presidente.
- * - Muda: o nome, o dia e o horário de reunião, o local, o endereço e o complemento. A sigla, o CP e o status só
+ * - Quem vê: o acesso de suporte (de todo o CC ou de um CP; perfil.dev) e o presidente da conferência (PCF).
+ * - O suporte muda o nome, o dia e o horário de reunião, o local, o endereço e o complemento. O presidente muda o dia,
+ *   o horário e o local (pedido de 06/12/2026); o nome aparece só para leitura (o servidor diz em pode_mudar o que
+ *   cada um muda). A sigla, o CP e o status só
  *   aparecem: são decisão do conselho (Regra, art. 168) e ficam com o script do CC (DadosConferencia.gs).
  * - "Abrir no Google Maps" mostra o endereço escrito, para conferir: é de perto dele que sai o comércio de treino.
+ * - Posição no mapa (06/12/2026, só o suporte muda): latitude e longitude num campo só, como o Google Maps copia
+ *   ("-23.603363, -46.660358"); "Abrir a posição no mapa" mostra o ponto. O status da conferência fica para outra
+ *   versão (precisa de uma checagem antes).
  * - Precisa de internet (lê e grava direto no script do CC, sem a fila).
  * - Salvou (ou nada mudou): a mensagem aparece e o botão Salvar vira "Voltar", que leva à tela de onde veio (pedido de
  *   06/12/2026). Mexer de novo num campo traz o Salvar de volta.
@@ -14,6 +19,10 @@ import {esc, pedirConexao, voltar} from './comum.js';
 import {definirBarra} from '../componentes/barra_tela.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import {vibrar} from '../core/preferencias.js';
+import {siglaDoCargo} from '../core/cargos.js';
+
+/** Cargos que mudam o dia, o horário e o local da reunião (o mesmo de DadosConferencia.gs). */
+const CARGOS_QUE_MUDAM_REUNIAO = ['PCF'];
 
 /** Campos que mudam, na ordem da tela. */
 const CAMPOS = [
@@ -23,9 +32,41 @@ const CAMPOS = [
   {campo: 'local_reuniao', rotulo: 'Local da reunião', max: 120, dica: 'Ex.: Salão paroquial da Igreja São José'},
   {campo: 'endereco_reuniao', rotulo: 'Endereço da reunião', max: 160, dica: 'Rua e número, bairro'},
   {campo: 'complemento_endereco_reuniao', rotulo: 'Complemento', max: 80, dica: 'Ex.: entrada pelos fundos'},
+  // Latitude e longitude num campo só, como o Google Maps copia (06/12/2026; só o suporte muda).
+  {campo: 'posicao', rotulo: 'Posição no mapa (latitude, longitude)', tipo: 'posicao', dica: 'Ex.: -23.603363, -46.660358'},
 ];
 
-const estado = {carregado: null, salvando: false, origem: '', pronto: false};
+/**
+ * "-23.603363, -46.660358" (ou com vírgula decimal: "-23,603363, -46,660358") → as duas coordenadas.
+ * @param {string} texto
+ * @return {?{lat: string, lng: string}} null se não forem dois números dentro do mundo; {lat: '', lng: ''} se vazio.
+ */
+export function lerPosicao(texto) {
+  const limpo = String(texto || '').trim();
+  if (!limpo) {
+    return {lat: '', lng: ''};
+  }
+  const numeros = limpo.match(/-?\d+(?:[.,]\d+)?/g) || [];
+  const sobra = limpo.replace(/-?\d+(?:[.,]\d+)?/g, '').replace(/[\s,;]/g, '');
+  if (numeros.length !== 2 || sobra) {
+    return null;
+  }
+  const [lat, lng] = numeros.map((n) => n.replace(',', '.'));
+  if (Math.abs(Number(lat)) > 90 || Math.abs(Number(lng)) > 180) {
+    return null;
+  }
+  return {lat, lng};
+}
+
+/**
+ * @param {?{lat: string, lng: string}} p
+ * @return {string} Link do Google Maps no ponto ('' sem posição).
+ */
+function linkDaPosicao(p) {
+  return p && p.lat ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.lat + ',' + p.lng) : '';
+}
+
+const estado = {carregado: null, salvando: false, origem: '', pronto: false, suporte: false};
 
 // A tela de onde o suporte veio (o #hash anterior): Salvar volta para ela.
 window.addEventListener('hashchange', (e) => {
@@ -37,6 +78,12 @@ window.addEventListener('hashchange', (e) => {
 
 /** @param {?Object} sessao @return {boolean} */
 export function podeVer(sessao) {
+  const perfil = (sessao && sessao.perfil) || {};
+  return Boolean(perfil.dev) || (perfil.cargos || []).some((c) => CARGOS_QUE_MUDAM_REUNIAO.includes(siglaDoCargo(c)));
+}
+
+/** @param {?Object} sessao @return {boolean} */
+function eSuporte(sessao) {
   return Boolean(sessao && sessao.perfil && sessao.perfil.dev);
 }
 
@@ -61,14 +108,17 @@ export function renderizar(area, sessao) {
   }
   definirBarra({titulo: 'Dados da conferência'});
   if (!podeVer(sessao)) {
-    area.innerHTML = `<div class="tela-pessoas tela-detalhe"><p class="tela-texto">Só o suporte do Conselho
-      Particular muda os dados da conferência.</p></div>`;
-    return 'Só o suporte do Conselho Particular muda os dados da conferência.';
+    area.innerHTML = `<div class="tela-pessoas tela-detalhe"><p class="tela-texto">Só o presidente da conferência e o
+      suporte do Conselho Particular mudam os dados da conferência.</p></div>`;
+    return 'Só o presidente da conferência e o suporte do Conselho Particular mudam os dados da conferência.';
   }
   area.innerHTML = `<div class="tela-pessoas tela-detalhe"><p class="tela-texto" role="status">Carregando…</p></div>`;
+  estado.suporte = eSuporte(sessao);
   carregar(area);
-  return 'Dados da conferência. Confira o nome, o dia e o horário da reunião, o local e o endereço, e toque em ' +
-    'Salvar. O endereço é de onde sai a busca do comércio de treino: confira em Abrir no Google Maps.';
+  return estado.suporte ?
+    'Dados da conferência. Confira o nome, o dia e o horário da reunião, o local e o endereço, e toque em ' +
+      'Salvar. O endereço é de onde sai a busca do comércio de treino: confira em Abrir no Google Maps.' :
+    'Dados da conferência. Confira o dia e o horário da reunião, o local e o endereço, e toque em Salvar.';
 }
 
 /** @param {!HTMLElement} area */
@@ -94,9 +144,26 @@ async function carregar(area) {
 function desenhar(area, r) {
   const d = r.dados || {};
   const f = r.fixos || {};
+  // Servidor antigo (sem pode_mudar): só o suporte entrava aqui, e ele muda tudo, menos a posição (que é nova).
+  const podeMudar = (r.pode_mudar || CAMPOS.map((c) => c.campo).filter((c) => c !== 'posicao'))
+      .map((c) => (c === 'latitude_reuniao' ? 'posicao' : c));
+  const posicao = d.latitude_reuniao && d.longitude_reuniao ? d.latitude_reuniao + ', ' + d.longitude_reuniao : '';
   const campo = (c) => {
-    const valor = d[c.campo] || '';
+    const valor = c.tipo === 'posicao' ? posicao : d[c.campo] || '';
     const id = 'dc_' + c.campo;
+    if (!podeMudar.includes(c.campo)) {
+      return `<label class="form-label" for="${id}">${esc(c.rotulo)}</label>
+        <input id="${id}" class="form-input" type="text" value="${esc(valor)}" readonly aria-describedby="${id}_nota">
+        <p class="detalhe-nota" id="${id}_nota">Quem muda ${c.tipo === 'posicao' ? 'a posição' : 'o nome'} é o suporte do
+          Conselho Particular.</p>`;
+    }
+    if (c.tipo === 'posicao') {
+      return `<label class="form-label" for="${id}">${esc(c.rotulo)}</label>
+        <input id="${id}" class="form-input" data-posicao type="text" value="${esc(valor)}" placeholder="${esc(c.dica)}"
+          maxlength="50" autocomplete="off" aria-describedby="${id}_nota">
+        <p class="detalhe-nota" id="${id}_nota">No Google Maps, toque e segure no lugar da reunião: os números aparecem
+          no alto. Copie e cole aqui.</p>`;
+    }
     if (c.tipo === 'dia') {
       return `<label class="form-label" for="${id}">${esc(c.rotulo)}</label>
         <select id="${id}" class="form-input" data-campo="${c.campo}">
@@ -110,17 +177,22 @@ function desenhar(area, r) {
         autocomplete="off">`;
   };
   const mapa = linkDoMapa(d.endereco_reuniao || '', d.local_reuniao || '');
+  const mapaPosicao = linkDaPosicao(lerPosicao(posicao));
   area.innerHTML = `
     <div class="tela-pessoas tela-detalhe tela-dados-conferencia">
-      <p class="tela-texto">Confira e corrija os dados da conferência. O endereço da reunião é de onde sai a busca do
-        comércio de treino.</p>
+      <p class="tela-texto">${estado.suporte ? `Confira e corrija os dados da conferência. O endereço da reunião é de
+        onde sai a busca do comércio de treino.` : 'Confira e corrija o dia, o horário e o local das reuniões.'}</p>
       <form class="detalhe-form" id="formDadosConferencia" novalidate autocomplete="off">
         <section class="md-card detalhe-secao">
           <h2 class="detalhe-titulo">Conferência e reunião</h2>
-          ${CAMPOS.map(campo).join('')}
+          ${CAMPOS.filter((c) => c.tipo !== 'posicao').map(campo).join('')}
           <p class="detalhe-nota" id="dcMapaLinha"${mapa ? '' : ' hidden'}>
             <a class="btn-secundario btn-link botao-mapa" id="dcMapa" href="${esc(mapa)}" target="_blank" rel="noopener"
               aria-label="Abrir o endereço da reunião no Google Maps">📍 Abrir no Google Maps</a></p>
+          ${CAMPOS.filter((c) => c.tipo === 'posicao').map(campo).join('')}
+          <p class="detalhe-nota" id="dcPosicaoLinha"${mapaPosicao ? '' : ' hidden'}>
+            <a class="btn-secundario btn-link botao-mapa" id="dcPosicaoMapa" href="${esc(mapaPosicao)}" target="_blank"
+              rel="noopener" aria-label="Abrir a posição da reunião no mapa">📌 Abrir a posição no mapa</a></p>
         </section>
         <section class="md-card detalhe-secao">
           <h2 class="detalhe-titulo">Decididos pelo conselho</h2>
@@ -146,6 +218,11 @@ function desenhar(area, r) {
   const mexeu = (e) => {
     if (e.target.id === 'dc_endereco_reuniao' || e.target.id === 'dc_local_reuniao') {
       atualizarMapa();
+    }
+    if (e.target.id === 'dc_posicao') {
+      const link = linkDaPosicao(lerPosicao(e.target.value));
+      area.querySelector('#dcPosicaoLinha').hidden = !link;
+      area.querySelector('#dcPosicaoMapa').href = link || '#';
     }
     if (estado.pronto) {
       estado.pronto = false;
@@ -194,6 +271,21 @@ async function salvar(area, form) {
       mudou[el.dataset.campo] = valor;
     }
   });
+  const campoPosicao = form.querySelector('[data-posicao]');
+  if (campoPosicao) {
+    const p = lerPosicao(campoPosicao.value);
+    if (!p) {
+      mostrar(msg, 'A posição no mapa precisa de dois números, a latitude e a longitude, como -23.603363, -46.660358.', 'erro');
+      campoPosicao.focus();
+      return;
+    }
+    const igual = (a, b) => (a === '' || b === '' ? a === b : Number(a) === Number(b));
+    if (!igual(p.lat, String(antes.latitude_reuniao || '').replace(',', '.')) ||
+        !igual(p.lng, String(antes.longitude_reuniao || '').replace(',', '.'))) {
+      mudou.latitude_reuniao = p.lat;
+      mudou.longitude_reuniao = p.lng;
+    }
+  }
   if (!Object.keys(mudou).length) {
     pronto(area, 'Nada mudou.');
     return;
