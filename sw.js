@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.39.0';
+const VERSAO = 'ssvp-casca-v0.40.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "07/12/2026 09:22";
+const DATA_VERSAO = "07/12/2026 10:14";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,8 +20,9 @@ const DATA_VERSAO = "07/12/2026 09:22";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
-  "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
+  "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
+  "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
+  "Nos comércios de treino, Editar, Adicionar morador, Família promovida, Mudar a situação e Encerrar abrem a tela normalmente, com o aviso \"Não funciona em treino\" no alto e o botão \"Fechar\". As visitas ao comércio funcionam normalmente."
 ];
 const NECESSARIA = false;
 
@@ -33,6 +34,10 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.39.0", "data": "07/12/2026 09:22", "necessaria": false, "novidades": [
+    "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
+    "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
+  ]},
   {"versao": "0.38.1", "data": "06/12/2026 16:45", "necessaria": false, "novidades": [
     "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
     "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
@@ -70,11 +75,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.35.1", "data": "02/12/2026 16:24", "necessaria": false, "novidades": [
     "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
-  ]},
-  {"versao": "0.35.0", "data": "02/12/2026 11:02", "necessaria": false, "novidades": [
-    "Na tela Importar pessoas, dá para trazer contatos da agenda do celular. No Android, a agenda abre direto. No iPhone, usa-se um arquivo de contatos (.vcf). Você marca quem entra e escolhe o papel e o cargo de cada um. Quem já está na conferência aparece desmarcado. Por enquanto, só nas conferências de teste.",
-    "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
-    "O presidente pode excluir um cadastro feito por engano, se a pessoa ainda não tem histórico na conferência; senão, Desativar."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

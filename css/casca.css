@@ -2531,3 +2531,31 @@ body.sem-animacoes .tutorial-destaque.tutorial-pulsando {
   animation: none;
   outline-width: 6px;
 }
+
+/* Card "Ambiente de treino" (07/12/2026, fase de treino; dev_local/treino_no_cc.md): vermelho, acima da barra da tela,
+   em toda conferência de teste. Baixo (uma linha), para não tirar espaço da lista; aparece também em todo print. */
+.faixa-treino {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  background-color: var(--ssvp-red);
+  color: #ffffff;
+  font-size: 0.9rem;
+  text-align: center;
+  z-index: 50;
+}
+
+.faixa-treino[hidden] {
+  display: none;
+}
+
+.faixa-treino strong {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}

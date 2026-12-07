@@ -155,7 +155,7 @@ async function apagarDadosDaConferencia(cf) {
     // banco indisponível: nada a apagar
   }
   await Promise.all(['pessoas_atualizada:', 'pessoas_desde:', 'pessoas_lista:', 'familias_atualizada:',
-    'familias_desde:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA, ...filtrosGuardados.PREFIXOS]
+    'familias_desde:', 'familias_desde_v2:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA, ...filtrosGuardados.PREFIXOS]
       .map((k) => db.apagarConfig(k + cf)));
 }
 

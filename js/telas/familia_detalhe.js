@@ -225,6 +225,8 @@ function visualizacao(d) {
   const cf = sessaoAtual ? sessaoAtual.id_conferencia : '';
   const mudanca = (estado.fila || []).some((i) => i.conferencia === cf && i.id_pessoa === estado.id) ?
     '<div data-bloco-mudanca></div>' : '';
+  // Comércio de treino (07/12/2026): Gerente e Atendentes ficam (o servidor também recusa: Treino.gs).
+  const deTreino = Boolean(String(f.treino || '').trim());
   return `
     ${mudanca}
     <p class="detalhe-papeis"><span class="selo-situacao selo-${esc(sigla.toLowerCase())}">${
@@ -244,8 +246,9 @@ function visualizacao(d) {
           <span class="morador-vinculo">${esc((vinculos && vinculos[m.id_vinculo]) || m.id_vinculo || 'Vínculo não informado')}${
   m.detalhes_vinculo ? ' · ' + esc(m.detalhes_vinculo) : ''}</span>
           ${aniversarios.selo(estado.aniversarios[m.id_pessoa])}
-        </a>${acoes.podeRetirar(contexto()) ? `<button type="button" class="btn-secundario btn-retirar" data-acao-familia="retirar"
+        </a>${acoes.podeRetirar(contexto()) && !deTreino ? `<button type="button" class="btn-secundario btn-retirar" data-acao-familia="retirar"
           data-morador="${esc(m.id_pessoa_familia)}" aria-label="Retirar ${esc(estado.nomes[m.id_pessoa] || m.nome || '')} da família">Retirar</button>` : ''}</li>`).join('')}</ul>` : reservados ? '' : '<p class="tela-texto">Nenhum morador ligado a esta família.</p>'}
+      ${deTreino ? '<p class="detalhe-nota">Gerente e Atendentes dos comércios de treino não mudam: são os mesmos para todos os vicentinos.</p>' : ''}
       ${reservados ? `<p class="detalhe-nota">${reservados === 1 ? 'Mais 1 morador' : 'Mais ' + reservados + ' moradores'}. Os
         detalhes aparecem só para vicentinos e aspirantes.</p>` : ''}
       ${acoes.podeRetirar(contexto()) ? `<button type="button" class="btn-secundario btn-adicionar-morador"

@@ -697,6 +697,17 @@ async function escolher(mudanca) {
 // Login
 // ---------------------------------------------------------------------------
 
+/**
+ * Conferência de teste (status do índice): o app mostra o card "Ambiente de treino" (07/12/2026, fase de treino,
+ * dev_local/treino_no_cc.md). Lista antiga, sem o status: não mostra.
+ * @param {string} id
+ * @return {boolean}
+ */
+export function conferenciaEmTreino(id) {
+  const c = estado.lista && estado.lista.conferencias.find((x) => x.id_conferencia === id);
+  return Boolean(c && c.status === 'teste');
+}
+
 export function nomeConferencia(id) {
   const c = estado.lista && estado.lista.conferencias.find((x) => x.id_conferencia === id);
   return c ? c.nome : id;
@@ -978,6 +989,11 @@ async function atualizarBarra() {
   const titulo = document.getElementById('lblConfName');
   const sub = document.getElementById('lblConfSub');
   const cf = estado.escolha.cf;
+  // Card "Ambiente de treino": só com login numa conferência de teste.
+  const faixaTreino = document.getElementById('faixaTreino');
+  if (faixaTreino) {
+    faixaTreino.hidden = !(cf && estado.sessoes[cf] && conferenciaEmTreino(cf));
+  }
   if (!titulo || !sub) {
     return;
   }

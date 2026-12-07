@@ -56,6 +56,8 @@ const estado = {
   aviso: '',
   resumo: null, // a pessoa como está na lista
   fila: [], // itens da fila desta pessoa
+  // Gerente ou Atendente de um comércio de treino (07/12/2026): sem Editar, Mudar papel, Desativar e Excluir.
+  fixaDoTreino: false,
 };
 
 /** @type {?HTMLElement} */
@@ -108,7 +110,7 @@ export function renderizarDetalhe(area, sessao, id, opcoes) {
   sessaoAtual = sessao;
   // Sempre busca de novo ao abrir: outra pessoa pode ter mudado os dados.
   Object.assign(estado, {id, dados: null, erro: '', modo: 'ver', aviso: '', resumo: opcoes.resumo || null, fila: [],
-    exclusao: null});
+    exclusao: null, fixaDoTreino: false});
   lerFila(id).then((fila) => {
     if (estado.id === id) {
       estado.fila = fila;
@@ -147,6 +149,9 @@ function eProprio() {
 
 /** @param {!Array<string>} papeis @return {boolean} */
 function podeEditar(papeis) {
+  if (estado.fixaDoTreino) {
+    return false; // Gerente e Atendentes do treino (o servidor também recusa: Treino.gs)
+  }
   if (eProprio()) {
     return true;
   }
@@ -157,6 +162,9 @@ function podeEditar(papeis) {
 /** @param {!Array<string>} papeis @return {boolean} */
 /** Socorrido → assistido (decisão de 11/11/2026): só quem encerra o SOC e cadastra assistidos. */
 function podePromover(papeis) {
+  if (estado.fixaDoTreino) {
+    return false;
+  }
   const p = permissoes();
   return papeis.includes('SOC') && ['SOCORRIDOS_CADASTRAR', 'ASSISTIDOS_CADASTRAR', 'PESSOAS_DESATIVAR'].every((a) => p.includes(a));
 }
@@ -166,6 +174,9 @@ function podePromover(papeis) {
  * Não vale para si mesmo (o presidente não se tranca fora sem querer).
  */
 function podeMudarPapel() {
+  if (estado.fixaDoTreino) {
+    return false;
+  }
   const p = permissoes();
   return !eProprio() && ['VICENTINOS_CADASTRAR', 'ASSISTIDOS_CADASTRAR', 'SOCORRIDOS_CADASTRAR', 'PESSOAS_DESATIVAR']
       .every((a) => p.includes(a));
@@ -179,6 +190,9 @@ function podeDesativar(papeis) {
 
 /** Excluir (02/12/2026): só o presidente, e nunca a si mesmo. O histórico, o servidor confere. @return {boolean} */
 function podeExcluir() {
+  if (estado.fixaDoTreino) {
+    return false;
+  }
   const cargos = (sessaoAtual && sessaoAtual.perfil && sessaoAtual.perfil.cargos) || [];
   return !eProprio() && permissoes().includes('PESSOAS_DESATIVAR') && cargos.some((c) => siglaDoCargo(c) === 'PCF');
 }
@@ -332,6 +346,7 @@ function desenhar() {
     </div>`;
   ligarEventos(area);
   porBotaoDaFamilia(area).catch(() => {});
+  conferirTreino().catch(() => {});
   preencherCifras(area);
   const lugar = area.querySelector('[data-bloco-mudanca]');
   if (lugar && sessaoAtual) {
@@ -358,6 +373,27 @@ async function porBotaoDaFamilia(area) {
   }
   if (id) {
     lugar.innerHTML = `<a class="btn-submit btn-link btn-ver-familia" href="#familias/${encodeURIComponent(id)}">Ver família</a>`;
+  }
+}
+
+/**
+ * A pessoa está numa família de treino (familias.treino, na lista guardada)? Se está, desenha de novo sem os botões de
+ * mudar (07/12/2026; o servidor também recusa: Treino.gs).
+ */
+async function conferirTreino() {
+  if (estado.fixaDoTreino || !sessaoAtual || !estado.id) {
+    return;
+  }
+  const id = estado.id;
+  const eu = String(id).toUpperCase();
+  const familias = await db.listar(db.STORES.FAMILIAS, sessaoAtual.id_conferencia);
+  const doTreino = familias.some((f) => f.treino &&
+    Object.values(f.moradores_ids || {}).some((m) => String(m.id_pessoa).toUpperCase() === eu));
+  if (doTreino && estado.id === id) {
+    estado.fixaDoTreino = true;
+    if (estado.modo === 'ver' && !estado.bloqueado) {
+      desenhar();
+    }
   }
 }
 
@@ -407,6 +443,8 @@ function visualizacao(d) {
     ${situacaoDoEnvio()}
     <div data-familia-pessoa></div>
     ${contatos}
+    ${estado.fixaDoTreino ? `<p class="detalhe-nota">Gerente e Atendentes dos comércios de treino não mudam: são os
+      mesmos para todos os vicentinos.</p>` : ''}
     ${editar || promover || papel || desativar || excluir ?
     `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}${excluir}</div>` : ''}`;
 }

@@ -36,7 +36,8 @@ export const SITUACOES = [
 export const NOME_DA_SITUACAO = Object.fromEntries(SITUACOES.map((s) => [s.sigla, s.nome]));
 
 /** @param {string} cf @return {string} Desde quando perguntar o que mudou na lista de famílias. */
-export const chaveDesdeFamilias = (cf) => 'familias_desde:' + cf;
+// _v2 (07/12/2026): a lista guardada passou a ter a marca de treino; a chave nova baixa tudo de novo uma vez.
+export const chaveDesdeFamilias = (cf) => 'familias_desde_v2:' + cf;
 /** @param {string} cf @return {string} Hora em que a lista de famílias foi atualizada. */
 export const chaveFamiliasAtualizada = (cf) => 'familias_atualizada:' + cf;
 
@@ -83,7 +84,9 @@ export function aplicarLinhas(porId, linhas) {
     const antes = porId[id] || {moradores_ids: {}, enderecos_ids: {}, ultima_visita: ''};
     porId[id] = {...antes, id, nome: String(f.nome_referencia || '(sem nome)'),
       situacao: String(f.id_status_familia || '').toUpperCase(), desde: dia(f.data_inicio),
-      encerrada: encerrado(f), encerrada_em: dia(f.data_termino), ficticio: String(f.ficticio).toUpperCase() === 'SIM'};
+      encerrada: encerrado(f), encerrada_em: dia(f.data_termino), ficticio: String(f.ficticio).toUpperCase() === 'SIM',
+      // Comércio de treino (familias.treino, 07/12/2026): Gerente e Atendentes não se editam (Treino.gs).
+      treino: String(f.treino || '').trim()};
     tocadas.add(id);
   });
   const daFamilia = (x) => {

@@ -53,6 +53,17 @@ const podePromover = (ctx) => permissoes(ctx).includes('FAMILIAS_PROMOVER');
 const veContatos = (ctx) => permissoes(ctx).includes('CONTATOS_VER');
 
 /**
+ * Comércio de treino (07/12/2026): os formulários abrem para o vicentino conhecer, com "Não funciona em treino" no
+ * topo e "Fechar" no lugar do botão de gravar; nada vai para a fila (o servidor também recusa: Treino.gs).
+ * @param {!Object} ctx
+ * @return {boolean}
+ */
+export const deTreino = (ctx) => Boolean(String(ctx.d.familia.treino || '').trim());
+
+/** Aviso no topo dos formulários de um comércio de treino. */
+const AVISO_TREINO = '<p class="aviso-treino" role="note">Não funciona em treino</p>';
+
+/**
  * Botões de ação, conforme as permissões.
  * @param {!Object} ctx
  * @return {string} HTML ('' se não pode nada)
@@ -92,7 +103,22 @@ export function podeRetirar(ctx) {
  * @return {string} HTML
  */
 export function formulario(modo, ctx, alvo) {
-  const botoesFim = (rotulo, classe = 'btn-submit') => `
+  const html = formularioDoModo(modo, ctx, alvo);
+  // Comércio de treino: o aviso logo depois da abertura do formulário.
+  return deTreino(ctx) ? html.replace(/(<form\b[^>]*>)/, '$1' + AVISO_TREINO) : html;
+}
+
+/**
+ * @param {string} modo
+ * @param {!Object} ctx
+ * @param {?Object} alvo
+ * @return {string} HTML
+ */
+function formularioDoModo(modo, ctx, alvo) {
+  const botoesFim = (rotulo, classe = 'btn-submit') => deTreino(ctx) ? `
+    <div class="detalhe-acoes">
+      <button type="button" class="btn-submit" id="btnAcaoFamilia" data-acao-familia="cancelar">Fechar</button>
+    </div>` : `
     <p class="feedback-msg" id="msgAcaoFamilia" role="status"></p>
     <div class="detalhe-acoes">
       <button type="submit" class="${classe}" id="btnAcaoFamilia">${esc(rotulo)}</button>
@@ -273,6 +299,11 @@ export function ligar(area, modo, ctx, alvo, aoTerminar) {
     exibicao.addEventListener('input', () => {
       mexeu = exibicao.value.trim() !== '';
     });
+  }
+  if (deTreino(ctx)) {
+    // Comércio de treino: o Enter num campo não grava nada (o "Fechar" volta pelo data-acao-familia="cancelar").
+    form.addEventListener('submit', (e) => e.preventDefault());
+    return;
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
