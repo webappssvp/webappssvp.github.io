@@ -8,7 +8,8 @@
  *   aparecem: são decisão do conselho (Regra, art. 168) e ficam com o script do CC (DadosConferencia.gs).
  * - "Abrir no Google Maps" mostra o endereço escrito, para conferir: é de perto dele que sai o comércio de treino.
  * - Posição no mapa (06/12/2026, só o suporte muda): latitude e longitude num campo só, como o Google Maps copia
- *   ("-23.603363, -46.660358"); "Abrir a posição no mapa" mostra o ponto. O status da conferência fica para outra
+ *   ("-23.603363, -46.660358"); "Abrir a posição no mapa" mostra o ponto. "Buscar a posição pelo endereço" e "Buscar o
+ *   endereço pela posição" usam o serviço de mapas do CC (rota localizar_reuniao) e só preenchem o campo. O status da conferência fica para outra
  *   versão (precisa de uma checagem antes).
  * - Precisa de internet (lê e grava direto no script do CC, sem a fila).
  * - Salvou (ou nada mudou): a mensagem aparece e o botão Salvar vira "Voltar", que leva à tela de onde veio (pedido de
@@ -20,6 +21,7 @@ import {definirBarra} from '../componentes/barra_tela.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import {vibrar} from '../core/preferencias.js';
 import {siglaDoCargo} from '../core/cargos.js';
+import {CARD_BAIXANDO, mostrarCarregando} from '../componentes/carregando.js';
 
 /** Cargos que mudam o dia, o horário e o local da reunião (o mesmo de DadosConferencia.gs). */
 const CARGOS_QUE_MUDAM_REUNIAO = ['PCF'];
@@ -112,7 +114,7 @@ export function renderizar(area, sessao) {
       suporte do Conselho Particular mudam os dados da conferência.</p></div>`;
     return 'Só o presidente da conferência e o suporte do Conselho Particular mudam os dados da conferência.';
   }
-  area.innerHTML = `<div class="tela-pessoas tela-detalhe"><p class="tela-texto" role="status">Carregando…</p></div>`;
+  area.innerHTML = `<div class="tela-pessoas tela-detalhe"><p class="tela-texto" role="status">Buscando os dados${CARD_BAIXANDO}</p></div>`;
   estado.suporte = eSuporte(sessao);
   carregar(area);
   return estado.suporte ?
@@ -178,6 +180,10 @@ function desenhar(area, r) {
   };
   const mapa = linkDoMapa(d.endereco_reuniao || '', d.local_reuniao || '');
   const mapaPosicao = linkDaPosicao(lerPosicao(posicao));
+  // Busca pelo serviço de mapas do CC (06/12/2026): só para quem muda a posição (o suporte).
+  const busca = podeMudar.includes('posicao');
+  const botaoBusca = (id, texto) => (busca ? `<p class="detalhe-nota">
+    <button type="button" class="btn-secundario" id="${id}">${texto}</button></p>` : '');
   area.innerHTML = `
     <div class="tela-pessoas tela-detalhe tela-dados-conferencia">
       <p class="tela-texto">${estado.suporte ? `Confira e corrija os dados da conferência. O endereço da reunião é de
@@ -189,10 +195,13 @@ function desenhar(area, r) {
           <p class="detalhe-nota" id="dcMapaLinha"${mapa ? '' : ' hidden'}>
             <a class="btn-secundario btn-link botao-mapa" id="dcMapa" href="${esc(mapa)}" target="_blank" rel="noopener"
               aria-label="Abrir o endereço da reunião no Google Maps">📍 Abrir no Google Maps</a></p>
+          ${botaoBusca('dcBuscarPosicao', '🔎 Buscar a posição pelo endereço')}
           ${CAMPOS.filter((c) => c.tipo === 'posicao').map(campo).join('')}
           <p class="detalhe-nota" id="dcPosicaoLinha"${mapaPosicao ? '' : ' hidden'}>
             <a class="btn-secundario btn-link botao-mapa" id="dcPosicaoMapa" href="${esc(mapaPosicao)}" target="_blank"
               rel="noopener" aria-label="Abrir a posição da reunião no mapa">📌 Abrir a posição no mapa</a></p>
+          ${botaoBusca('dcBuscarEndereco', '🔎 Buscar o endereço pela posição')}
+          ${busca ? '<p class="feedback-msg" id="dcBuscaMsg" role="status"></p>' : ''}
         </section>
         <section class="md-card detalhe-secao">
           <h2 class="detalhe-titulo">Decididos pelo conselho</h2>
@@ -231,6 +240,10 @@ function desenhar(area, r) {
   };
   form.addEventListener('input', mexeu);
   form.addEventListener('change', mexeu);
+  if (busca) {
+    area.querySelector('#dcBuscarPosicao').addEventListener('click', (e) => localizar(area, form, 'endereco', e.currentTarget));
+    area.querySelector('#dcBuscarEndereco').addEventListener('click', (e) => localizar(area, form, 'posicao', e.currentTarget));
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (estado.pronto) {
@@ -240,6 +253,59 @@ function desenhar(area, r) {
     salvar(area, form);
   });
   estado.pronto = false;
+}
+
+/**
+ * Pede ao CC a posição pelo endereço (de = 'endereco') ou o endereço pela posição (de = 'posicao') e preenche o campo.
+ * Não salva: o suporte confere no mapa e toca em Salvar.
+ * @param {!HTMLElement} area
+ * @param {!HTMLFormElement} form
+ * @param {string} de
+ * @param {!HTMLButtonElement} botao
+ */
+async function localizar(area, form, de, botao) {
+  const msg = area.querySelector('#dcBuscaMsg');
+  const campoEndereco = form.querySelector('#dc_endereco_reuniao');
+  const campoPosicao = form.querySelector('#dc_posicao');
+  const pedido = {de};
+  if (de === 'endereco') {
+    pedido.endereco = campoEndereco.value.trim();
+    if (pedido.endereco.length < 5) {
+      mostrar(msg, 'Escreva o endereço da reunião antes de buscar a posição.', 'erro');
+      campoEndereco.focus();
+      return;
+    }
+  } else {
+    const p = lerPosicao(campoPosicao.value);
+    if (!p || !p.lat) {
+      mostrar(msg, 'Escreva a posição no mapa antes de buscar o endereço.', 'erro');
+      campoPosicao.focus();
+      return;
+    }
+    pedido.latitude = p.lat;
+    pedido.longitude = p.lng;
+  }
+  if (!navigator.onLine) {
+    mostrar(msg, 'Sem internet agora. Tente de novo quando a internet voltar.', 'erro');
+    return;
+  }
+  const texto = botao.textContent;
+  botao.disabled = true;
+  mostrarCarregando(botao, 'Buscando');
+  try {
+    const r = await chamarComSessao('localizar_reuniao', pedido);
+    const alvo = de === 'endereco' ? campoPosicao : campoEndereco;
+    alvo.value = de === 'endereco' ? r.latitude + ', ' + r.longitude : r.endereco;
+    alvo.dispatchEvent(new Event('input', {bubbles: true}));
+    mostrar(msg, de === 'endereco' ?
+      'Posição encontrada. Confira em "Abrir a posição no mapa" e toque em Salvar.' :
+      'Endereço encontrado. Confira e toque em Salvar.', 'sucesso');
+  } catch (erro) {
+    mostrar(msg, erro.message, 'erro');
+  } finally {
+    botao.disabled = false;
+    botao.textContent = texto;
+  }
 }
 
 /**
@@ -302,7 +368,7 @@ async function salvar(area, form) {
   vibrar();
   estado.salvando = true;
   botao.disabled = true;
-  botao.textContent = 'Salvando…';
+  mostrarCarregando(botao, 'Salvando', 'enviar');
   try {
     const r = await chamarComSessao('salvar_dados_conferencia', {dados: mudou});
     estado.carregado = r;

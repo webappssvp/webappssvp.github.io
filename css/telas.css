@@ -2993,3 +2993,42 @@ body.no-bolso .modo-bolso { display: flex; flex-direction: column; }
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Comércios de treino (06/12/2026, js/telas/comercios_treino.js): um cartão por comércio, com os dois botões lado a
+   lado (um embaixo do outro em tela estreita). */
+.lista-comercios-treino {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.comercio-treino {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9rem;
+}
+
+.comercio-treino.confirmado {
+  border-color: var(--md-secondary);
+}
+
+.comercio-treino-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.comercio-treino-acoes > * {
+  flex: 1 1 10rem;
+  min-height: 48px;
+  margin: 0;
+}
+
+.atribuicao-osm {
+  margin-top: 1rem;
+  font-size: 0.8rem;
+}

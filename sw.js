@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.38.1';
+const VERSAO = 'ssvp-casca-v0.39.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "06/12/2026 16:45";
+const DATA_VERSAO = "07/12/2026 09:22";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,8 +20,8 @@ const DATA_VERSAO = "06/12/2026 16:45";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
-  "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
+  "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
+  "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
 ];
 const NECESSARIA = false;
 
@@ -33,6 +33,10 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.38.1", "data": "06/12/2026 16:45", "necessaria": false, "novidades": [
+    "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
+    "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
+  ]},
   {"versao": "0.38.0", "data": "06/12/2026 16:12", "necessaria": false, "novidades": [
     "O app ficou mais leve nos celulares simples. As listas de Pessoas, Famílias e Visitas não travam mais ao rolar, porque não se redesenham sem necessidade e esperam a rolagem parar.",
     "As gavetas abrem sem o desfoque no fundo, e os botões que pulsam (Ajuda e nuvem) gastam menos o celular.",
@@ -72,10 +76,6 @@ const ANTERIORES = [
     "Nas conferências de teste, o presidente e o vice podem \"Limpar a demonstração\" (em Configurações): a conferência fica só com os dois, para testar o começo. \"Voltar ao estado inicial\" traz a demonstração de volta.",
     "O presidente pode excluir um cadastro feito por engano, se a pessoa ainda não tem histórico na conferência; senão, Desativar."
   ]},
-  {"versao": "0.34.0", "data": "01/12/2026 10:43", "necessaria": false, "novidades": [
-    "O resumo da visita agora é escrito para a ata: 3 ou 4 frases, sem sobrenomes e sem detalhes íntimos. O campo aparece para todos e pode ser digitado.",
-    "No resumo e nos combinados, o app usa os nomes de exibição e avisa dos outros nomes, para você conferir."
-  ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -101,6 +101,7 @@ const ARQUIVOS = [
   './js/core/db.js',
   './js/core/filtros_guardados.js',
   './js/telas/dados_conferencia.js',
+  './js/telas/comercios_treino.js',
   './js/core/preferencias.js',
   './js/core/sync.js',
   './js/core/voz.js',
