@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.41.0';
+const VERSAO = 'ssvp-casca-v0.41.1';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "08/12/2026 12:42";
+const DATA_VERSAO = "08/12/2026 13:45";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,11 +20,7 @@ const DATA_VERSAO = "08/12/2026 12:42";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "A faixa no alto mostra o ambiente: vermelha na demonstração, amarela no treino e verde no primeiro mês de uso real. Toque no \"?\" para saber o que cada ambiente significa.",
-  "Nos comércios de treino, \"Combinados\" passa a se chamar \"Em promoção\", na visita, no histórico, no Ouvir e no Modo Bolso.",
-  "As partes que não valem para os comércios mostram \"Não se aplica ao treino\": Perguntas, Minuto antes, Auxílios, Como a família está, situação e moradores.",
-  "O suporte do Conselho Particular pode tirar a demonstração em Configurações. Saem as pessoas, famílias e visitas fictícias; ficam os vicentinos reais e os comércios de treino.",
-  "Importar pessoas: o SSVP aparece no \"Compartilhar\" do app Contatos do Android. O campo Empresa do contato diz a conferência e o Cargo vira o cargo. O suporte pode também dar o cargo de presidente."
+  "A faixa do ambiente, no alto da tela, aparece em letras minúsculas, mais fácil de ler."
 ];
 const NECESSARIA = false;
 
@@ -36,6 +32,13 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.41.0", "data": "08/12/2026 12:42", "necessaria": false, "novidades": [
+    "A faixa no alto mostra o ambiente: vermelha na demonstração, amarela no treino e verde no primeiro mês de uso real. Toque no \"?\" para saber o que cada ambiente significa.",
+    "Nos comércios de treino, \"Combinados\" passa a se chamar \"Em promoção\", na visita, no histórico, no Ouvir e no Modo Bolso.",
+    "As partes que não valem para os comércios mostram \"Não se aplica ao treino\": Perguntas, Minuto antes, Auxílios, Como a família está, situação e moradores.",
+    "O suporte do Conselho Particular pode tirar a demonstração em Configurações. Saem as pessoas, famílias e visitas fictícias; ficam os vicentinos reais e os comércios de treino.",
+    "Importar pessoas: o SSVP aparece no \"Compartilhar\" do app Contatos do Android. O campo Empresa do contato diz a conferência e o Cargo vira o cargo. O suporte pode também dar o cargo de presidente."
+  ]},
   {"versao": "0.40.0", "data": "07/12/2026 10:14", "necessaria": false, "novidades": [
     "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
     "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
@@ -70,15 +73,6 @@ const ANTERIORES = [
   {"versao": "0.36.1", "data": "04/12/2026 15:16", "necessaria": false, "novidades": [
     "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
     "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
-  ]},
-  {"versao": "0.36.0", "data": "03/12/2026 11:05", "necessaria": false, "novidades": [
-    "Na visita, o card \"Ouvir\", no alto, tem botões para ouvir a oração, a família, os relatos das últimas visitas (com a data e quem foi), os acordos e as perguntas para conversar. Embaixo de cada botão, um interruptor escolhe o que o app lê no Início e no Modo Bolso. O Modo Bolso agora lê só o que estiver ligado.",
-    "Em \"Antes de bater na porta\", antes do Início, a página mostra os textos de tudo o que dá para ouvir.",
-    "Perguntas para conversar: sugestões escolhidas pela avaliação da última visita. Foram escritas por vicentinos e ainda não foram revisadas por profissionais.",
-    "Nas Configurações, \"Um minuto antes da visita\": respirar devagar e chegar presente.",
-    "O resumo do Gemini não usa palavras de diagnóstico. Se o relato falar de risco à vida, a tela mostra um aviso com os números de ajuda, e o aviso não vai para o resumo.",
-    "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
-    "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

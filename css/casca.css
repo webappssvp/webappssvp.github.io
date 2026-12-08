@@ -2554,10 +2554,9 @@ body.sem-animacoes .tutorial-destaque.tutorial-pulsando {
   display: none;
 }
 
+/* Em minúsculas (08/12/2026): "Ambiente de treino", como está escrito, sem caixa alta. */
 .faixa-treino strong {
   font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 /* A cor da faixa pela fase (08/12/2026): demonstração vermelha, treino amarela, uso real verde (no primeiro mês). */
