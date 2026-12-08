@@ -64,7 +64,8 @@ async function pedacosWav(blob) {
  * Transcreve os trechos.
  * @param {{trechos: !Array<{id: string, parte: string}>, idVisita: string,
  *     blobDe: function(string): !Promise<?Blob>, chamar: function(string, !Object): !Promise<!Object>,
- *     aoAvancar: function(string)}} op
+ *     aoAvancar: function(string), treino: (boolean|undefined)}} op treino: comércio de treino, onde "em promoção"
+ *     faz o papel de "combinamos" (07/12/2026).
  * @return {!Promise<{relato: string, combinados: string, resumo: string, avisos: !Array<string>, segundos: number,
  *     completo: boolean, feitos: !Array<string>, atencao: boolean}>} atencao: o relato fala de risco à vida (não vai ao
  *     resumo; proposta H da TCC). feitos: os trechos que saíram. Lança o erro do servidor (ex.: limite
@@ -83,8 +84,9 @@ export async function transcrever(op) {
       relato = completo.relato;
       combinados = completo.combinados;
     } else {
-      // Sem a resposta completa (servidor antigo ou fora do formato): o corte pela palavra "combinamos".
-      const achado = relato.match(/\bcombinamos\b[\s:,.-]*/i);
+      // Sem a resposta completa (servidor antigo ou fora do formato): o corte pela palavra "combinamos" (no comércio de
+      // treino, também "em promoção"; 07/12/2026).
+      const achado = relato.match(op.treino ? /\b(em promo[çc][ãa]o|combinamos)\b[\s:,.-]*/i : /\bcombinamos\b[\s:,.-]*/i);
       if (achado) {
         combinados = [relato.slice(achado.index + achado[0].length).trim(), combinados].filter(Boolean).join(' ');
         relato = relato.slice(0, achado.index).trim();
@@ -120,7 +122,7 @@ export async function transcrever(op) {
         const pedido = {id_visita: op.idVisita, parte: feitosPedacos, audio_base64: emBase64(wavs[j]), _esperaMs: ESPERA_MS};
         if (ultimo) {
           Object.assign(pedido, {ultimo: true, anteriores: textos.relato.concat(doTrecho).join('\n\n'),
-            combinados_marcados: textos.combinados.join(' ')});
+            combinados_marcados: textos.combinados.join(' '), treino: op.treino === true});
         }
         const r = await op.chamar('transcrever', pedido);
         if (op.aoContar) {

@@ -14,7 +14,8 @@ import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as cofre from '../core/cofre.js';
 import * as db from '../core/db.js';
 import * as aniversarios from '../core/aniversarios.js';
-import {NOME_DA_SITUACAO, buscarDetalheFamilia, dia, guardarFamilia, lerFamiliaGuardada} from './familia_dados.js';
+import {NOME_DA_SITUACAO, NOTA_TREINO, buscarDetalheFamilia, dia, ehDeTreino, guardarFamilia, lerFamiliaGuardada,
+  palavrasDosCombinados} from './familia_dados.js';
 import {atualizarGuardados, desbloquear, eventosDados, haGuardados} from './pessoa_dados.js';
 import * as acoes from './familia_acoes.js';
 import * as sync from '../core/sync.js';
@@ -226,11 +227,14 @@ function visualizacao(d) {
   const mudanca = (estado.fila || []).some((i) => i.conferencia === cf && i.id_pessoa === estado.id) ?
     '<div data-bloco-mudanca></div>' : '';
   // Comércio de treino (07/12/2026): Gerente e Atendentes ficam (o servidor também recusa: Treino.gs).
-  const deTreino = Boolean(String(f.treino || '').trim());
+  const deTreino = ehDeTreino(f);
+  // A situação (assistida ou socorrida) e a composição familiar falam de família, não de comércio.
+  const nota = deTreino ? `<p class="nota-treino">${esc(NOTA_TREINO)}</p>` : '';
   return `
     ${mudanca}
     <p class="detalhe-papeis"><span class="selo-situacao selo-${esc(sigla.toLowerCase())}">${
   esc(NOME_DA_SITUACAO[sigla] || sigla || 'Sem situação')}</span>${esc(desde)}</p>
+    ${nota}
     ${encerrada}
     ${estado.doCelular ? `<p class="detalhe-nota detalhe-guardado" role="status">Sem internet: dados guardados no
       celular.</p>` : ''}
@@ -248,7 +252,7 @@ function visualizacao(d) {
           ${aniversarios.selo(estado.aniversarios[m.id_pessoa])}
         </a>${acoes.podeRetirar(contexto()) && !deTreino ? `<button type="button" class="btn-secundario btn-retirar" data-acao-familia="retirar"
           data-morador="${esc(m.id_pessoa_familia)}" aria-label="Retirar ${esc(estado.nomes[m.id_pessoa] || m.nome || '')} da família">Retirar</button>` : ''}</li>`).join('')}</ul>` : reservados ? '' : '<p class="tela-texto">Nenhum morador ligado a esta família.</p>'}
-      ${deTreino ? '<p class="detalhe-nota">Gerente e Atendentes dos comércios de treino não mudam: são os mesmos para todos os vicentinos.</p>' : ''}
+      ${deTreino ? '<p class="detalhe-nota">Gerente e Atendentes dos comércios de treino não mudam: são os mesmos para todos os vicentinos.</p>' + nota : ''}
       ${reservados ? `<p class="detalhe-nota">${reservados === 1 ? 'Mais 1 morador' : 'Mais ' + reservados + ' moradores'}. Os
         detalhes aparecem só para vicentinos e aspirantes.</p>` : ''}
       ${acoes.podeRetirar(contexto()) ? `<button type="button" class="btn-secundario btn-adicionar-morador"
@@ -299,7 +303,7 @@ function cartaoVisitas(d, ultimaDaLista) {
           <p class="visita-item-data">${esc(quando(v.data))}${v.participantes.length ? ' · ' +
             esc(v.participantes.map((p) => nome(p.id_pessoa)).join(' e ')) : ''}${sync.ehProvisorio(v.id) ?
   ' <span class="detalhe-nota">· no celular</span>' : ''}</p>
-          ${veContatos() && v.combinados ? `<p class="tela-texto">Combinamos: ${esc(v.combinados)}</p>` : ''}
+          ${veContatos() && v.combinados ? `<p class="tela-texto">${esc(palavrasDosCombinados(ehDeTreino(d.familia)).linha)}: ${esc(v.combinados)}</p>` : ''}
           ${v.auxilios.length ? `<p class="detalhe-nota">${v.auxilios.length === 1 ? '1 auxílio entregue' :
     v.auxilios.length + ' auxílios entregues'}</p>` : ''}
           ${registra && veContatos() && v.participantes.some((p) => p.id_pessoa === sessaoAtual.perfil.id_pessoa) ?
@@ -357,7 +361,7 @@ function ligarEventos(area) {
         const nome = (id) => (id === sessaoAtual.perfil.id_pessoa ? sessaoAtual.perfil.nome_exibicao :
           estado.nomes[id] || 'vicentino');
         if (v) {
-          lerEmVozAlta(textoDaVisita(v, nome));
+          lerEmVozAlta(textoDaVisita(v, nome, ehDeTreino(estado.dados.familia)));
         }
       });
       return;

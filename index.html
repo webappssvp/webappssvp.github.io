@@ -249,6 +249,14 @@
             </div>
             <button type="button" class="btn-perigo" id="btnLimparDemo">Limpar a demonstração…</button>
           </div>
+          <!-- Só para o suporte do CP (e o DEV), numa conferência de teste (07/12/2026, etapa 4 do treino). -->
+          <div class="m3-switch-row m3-switch-row-coluna" id="linhaTirarDemo" hidden>
+            <div class="m3-switch-label-group">
+              <span class="m3-switch-title">Tirar a demonstração</span>
+              <span class="m3-switch-desc">Exclui as pessoas, as famílias e as visitas de demonstração. Ficam os vicentinos importados e os comércios de treino.</span>
+            </div>
+            <button type="button" class="btn-perigo" id="btnTirarDemo">Tirar a demonstração…</button>
+          </div>
         </section>
 
         <!-- Ajuda -->
@@ -284,7 +292,10 @@
   <!-- Área de conteúdo: o roteador (js/app.js) desenha a tela do #hash aqui -->
   <!-- Barra da tela: nome da tela, busca e atualizar; nos detalhes, voltar e o nome (js/componentes/barra_tela.js) -->
   <!-- Conferência de teste: o card vermelho "Ambiente de treino", acima da barra da tela (07/12/2026; barra_conexao.js) -->
-  <div class="faixa-treino" id="faixaTreino" role="note" hidden><strong>Ambiente de treino</strong></div>
+  <!-- A faixa do ambiente (08/12/2026, dev_local/mudancas_de_ambiente.md): demonstração (vermelha), treino (amarela) ou
+       uso real (verde, no primeiro mês). O "?" abre um card que explica o ambiente. -->
+  <div class="faixa-treino" id="faixaTreino" role="note" hidden><strong id="faixaTexto">Ambiente de treino</strong><button
+    type="button" class="faixa-ajuda" id="faixaAjuda" aria-label="O que é este ambiente?">?</button></div>
   <div class="barra-tela" id="barraTela" role="region" aria-label="Barra da tela"></div>
   <!-- Só na tela de visita: o próximo passo do deslocamento, o Modo Bolso e o "?" (js/telas/visita.js; 29/11/2026) -->
   <div class="faixa-deslocamento" id="faixaDeslocamento"></div>

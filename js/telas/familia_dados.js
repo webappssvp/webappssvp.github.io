@@ -268,6 +268,38 @@ export const desdeVisitas = () => new Date(Date.now() - DIAS_DE_VISITAS * 864000
 /** Campos cifrados da visita: o relato, o que ficou combinado e o resumo para a próxima visita (29/11/2026). */
 export const CIFRADOS_VISITA = ['relato', 'combinados', 'resumo'];
 
+/**
+ * Comércio de treino (07/12/2026, dev_local/treino_no_cc.md): a família com a marca de treino (coluna treino).
+ * @param {?Object} familia A linha da família (detalhe) ou o resumo da lista.
+ * @return {boolean}
+ */
+export const ehDeTreino = (familia) => Boolean(String((familia || {}).treino || '').trim());
+
+/** Nos recursos que falam de família e não de comércio (perguntas, minuto antes, rostinhos, auxílios, situação…). */
+export const NOTA_TREINO = 'Não se aplica ao treino, mas será importante nas visitas reais.';
+
+/**
+ * As palavras do campo "combinados" (07/12/2026): no comércio de treino, "Em promoção"; o vicentino diz "em promoção"
+ * no relato onde diria "combinamos". O dado continua na coluna combinados.
+ * @param {boolean} treino
+ * @return {!Object<string, string>}
+ */
+export function palavrasDosCombinados(treino) {
+  return treino ? {
+    rotulo: 'Em promoção', dica: 'Ex.: pão francês a R$ 14,90 o quilo', linha: 'Em promoção',
+    falado: 'Em promoção', nada: 'Nada anotado em promoção', titulo: 'Em promoção', botao: 'Em promoção',
+    secao: 'Em promoção nas últimas visitas', grupo: 'o que estava em promoção nas últimas visitas', chip: 'Em promoção',
+    os: 'o que está em promoção', proxima: 'Anote o que viu em promoção. Na próxima visita, "Antes de bater na porta" lê isto.',
+    completar: 'Escreva o que faltou contar, mude o que está em promoção ou acerte os auxílios.',
+  } : {
+    rotulo: 'O que combinamos', dica: 'Ex.: levar a lista de vagas na próxima visita', linha: 'Combinamos',
+    falado: 'O que combinamos', nada: 'Nada anotado como combinado', titulo: 'Combinados', botao: 'Acordos',
+    secao: 'Acordos das últimas visitas', grupo: 'os combinados das últimas visitas', chip: 'Combinados',
+    os: 'os combinados', proxima: 'Na próxima visita, o resumo de "Antes de bater na porta" lê isto.',
+    completar: 'Escreva o que faltou contar, mude o combinado ou acerte os auxílios.',
+  };
+}
+
 /** Domínios da avaliação OMS (colunas oms_*). */
 export const DOMINIOS_OMS = ['fisico', 'psicologico', 'independencia', 'relacoes', 'ambiente', 'espiritual'];
 

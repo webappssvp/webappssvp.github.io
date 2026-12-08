@@ -19,15 +19,21 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {nomeDoCargo} from '../core/cargos.js';
 import {vibrar} from '../core/preferencias.js';
-import {escolherNaAgenda, lerContatos, lerVcf, sugerirExibicoes, temAgenda, textoDoEndereco} from '../core/contatos_agenda.js';
+import {daConferencia, escolherNaAgenda, lerContatos, lerVcf, sugerirExibicoes, temAgenda, textoDoEndereco} from '../core/contatos_agenda.js';
 import {lerGuardado} from './pessoa_dados.js';
 import {familiaDoAssistido, papeisQuePodeCadastrar} from './pessoa_nova.js';
 import {avisoDaFila} from './pessoa_detalhe.js';
 
 /** Não entram no app: não precisam de e-mail. */
 const ATENDIDOS = ['AST', 'SOC'];
-/** Um de cada. O presidente já existe: é quem cria a conferência. */
-const CARGOS = ['VCF', 'SCF', 'TCF'];
+/**
+ * Um de cada. O presidente já existe: é quem cria a conferência. O suporte do CP (e o DEV) importa também o presidente
+ * (07/12/2026, etapa 4 do treino): ele prepara a conferência antes de tirar a demonstração.
+ */
+const CARGOS_DO_PRESIDENTE = ['VCF', 'SCF', 'TCF'];
+const CARGOS_DO_SUPORTE = ['PCF', 'VCF', 'SCF', 'TCF'];
+/** @type {!Array<string>} Os cargos que quem importa pode dar (definido ao abrir a tela). */
+let CARGOS = CARGOS_DO_PRESIDENTE;
 const SIGLA_DO_PAPEL = {Vicentino: 'VIC', Aspirante: 'ASP', Assistido: 'AST', Socorrido: 'SOC', Visitante: 'VIS', Benfeitor: 'BEN'};
 const MAX_ARQUIVO = 5000000;
 
@@ -74,6 +80,7 @@ export function renderizar(area, sessao) {
   estado.sessao = sessao;
   estado.papeis = papeisQuePodeCadastrar(permissoes);
   estado.daCargo = permissoes.includes('CARGOS_ATRIBUIR');
+  CARGOS = sessao.perfil && sessao.perfil.dev === true ? CARGOS_DO_SUPORTE : CARGOS_DO_PRESIDENTE;
   estado.todos = estado.papeis.length === 1 ? estado.papeis[0].sigla : '';
   definirBarra({titulo: 'Importar pessoas', voltar: '#pessoas'});
   const aviso = !estado.papeis.length ? 'Você não pode cadastrar pessoas nesta conferência. Fale com o presidente.' :
@@ -84,6 +91,7 @@ export function renderizar(area, sessao) {
   }
   montar();
   prepararComparacao().then(() => desenhar()).catch(() => {});
+  receberCompartilhados().catch(() => {});
   return () => (estado.fichas.length ? 'Importar pessoas. ' + textoDaConta() :
     'Importar pessoas. Escolha os contatos na agenda do celular. O app só recebe quem você marcar.');
 }
@@ -106,7 +114,11 @@ function montar() {
         el('label', {className: 'form-label', htmlFor: 'impArquivo', textContent: temAgenda() ? 'Ou um arquivo de contatos (.vcf)' :
           'Arquivo de contatos (.vcf)'}), arquivo,
         el('p', {className: 'detalhe-nota', textContent: temAgenda() ? 'Para contatos que estão em outro celular.' :
-          'Este navegador não abre a agenda. No app Contatos, exporte ou compartilhe os contatos como arquivo e abra aqui.'})]),
+          'Este navegador não abre a agenda. No app Contatos, exporte ou compartilhe os contatos como arquivo e abra aqui.'}),
+        // Empresa e cargo (07/12/2026): só vêm no arquivo e no Compartilhar (a agenda do navegador não os dá).
+        el('p', {className: 'detalhe-nota', textContent: 'No app Contatos, marque os contatos e toque em Compartilhar → SSVP ' +
+          '(com o app instalado). Pelo Compartilhar ou pelo arquivo vêm também a Empresa, que diz a conferência (os de ' +
+          'outra conferência ficam de fora), e o Cargo (Presidente, Vice-presidente, Secretário, Tesoureiro).'})]),
       el('p', {className: 'feedback-msg', id: 'impMsg'}),
     ]),
     el('div', {id: 'impResultado'}),
@@ -154,6 +166,33 @@ async function prepararComparacao() {
   Object.assign(estado, {pessoas, celulares, emails, comparou: Boolean(aberto), ddd: eu ? eu[0].slice(0, 2) : '11'});
 }
 
+/** Onde o service worker guarda os contatos que chegaram pelo "Compartilhar" do Android (sw.js, 07/12/2026). */
+const CACHE_COMPARTILHADO = 'ssvp-compartilhado';
+const CHAVE_COMPARTILHADO = './contatos-compartilhados';
+
+/**
+ * Contatos compartilhados (07/12/2026): no app Contatos, o suporte marca os contatos e toca em Compartilhar → SSVP. O
+ * service worker guarda o arquivo e abre esta tela; aqui ele é lido como um .vcf escolhido, e sai do celular.
+ */
+async function receberCompartilhados() {
+  if (!('caches' in window)) {
+    return;
+  }
+  const cache = await caches.open(CACHE_COMPARTILHADO);
+  const r = await cache.match(CHAVE_COMPARTILHADO);
+  if (!r) {
+    return;
+  }
+  const texto = await r.text();
+  await cache.delete(CHAVE_COMPARTILHADO);
+  const contatos = lerVcf(texto);
+  if (contatos.length) {
+    receber(contatos);
+  } else {
+    mensagem('Não achei contatos no que foi compartilhado.', true);
+  }
+}
+
 async function daAgenda() {
   vibrar();
   mensagem('');
@@ -191,7 +230,11 @@ async function receber(contatos) {
   await prepararComparacao().catch(() => {});
   const chave = (f) => [f.celular, ...f.telefones].filter(Boolean)[0] || f.email || f.escrito;
   const ja = new Set(estado.fichas.map(chave));
-  const novas = lerContatos(contatos, {ddd: estado.ddd}).map((f) => {
+  // Empresa = conferência (07/12/2026): quem tem outra conferência na empresa fica de fora; sem empresa, como antes.
+  const conf = {nome: (estado.sessao.perfil && estado.sessao.perfil.nome_conferencia) || '', id: estado.sessao.id_conferencia};
+  const lidos = lerContatos(contatos, {ddd: estado.ddd});
+  const deOutras = lidos.filter((f) => f.empresa && !daConferencia(f.empresa, conf));
+  const novas = lidos.filter((f) => !deOutras.includes(f)).map((f) => {
     const sigla = SIGLA_DO_PAPEL[f.papel] || '';
     const quem = [f.celular, ...f.telefones].map((n) => estado.celulares.get(n)).find(Boolean) || (f.email && estado.emails.get(f.email));
     const cargo = estado.daCargo && sigla === 'VIC' && CARGOS.includes(f.cargo) && !donoDoCargo(f.cargo) ? f.cargo : '';
@@ -207,6 +250,10 @@ async function receber(contatos) {
   });
   umCargoDeCada();
   desenhar();
+  if (deOutras.length) {
+    mensagem(deOutras.length === 1 ? '1 contato é de outra conferência (campo Empresa) e ficou de fora.' :
+      deOutras.length + ' contatos são de outras conferências (campo Empresa) e ficaram de fora.');
+  }
   const lista = $('impLista');
   if (lista) {
     lista.scrollIntoView({block: 'start'});

@@ -26,6 +26,7 @@ import * as trava from '../core/trava.js';
 import * as uso from '../core/uso.js';
 import {TITULO as TITULO_APRESENTACAO} from '../telas/sobre.js';
 import {redesenharBarra} from './barra_tela.js';
+import {abrirCard} from './de_onde_vem.js';
 
 const CHAVE_ESCOLHA = 'conexao_escolha';
 const CHAVE_SESSOES = 'conexao_sessoes';
@@ -697,15 +698,90 @@ async function escolher(mudanca) {
 // Login
 // ---------------------------------------------------------------------------
 
+/** No uso real, a faixa verde aparece no primeiro mês (08/12/2026). */
+const DIAS_DA_FAIXA_REAL = 30;
+
 /**
- * Conferência de teste (status do índice): o app mostra o card "Ambiente de treino" (07/12/2026, fase de treino,
- * dev_local/treino_no_cc.md). Lista antiga, sem o status: não mostra.
- * @param {string} id
- * @return {boolean}
+ * As faixas do ambiente (08/12/2026, dev_local/mudancas_de_ambiente.md): o texto, a classe da cor e o card do "?".
+ * @type {!Object<string, {texto: string, classe: string, titulo: string, corpo: function(string): string}>}
  */
-export function conferenciaEmTreino(id) {
+const FAIXAS = {
+  demonstracao: {texto: 'Ambiente de demonstração', classe: 'faixa-demonstracao', titulo: 'Ambiente de demonstração',
+    corpo: () => `<p>Esta conferência mostra como o app funciona. <strong>As pessoas, as famílias e as visitas são
+      fictícias</strong>, e as contas de demonstração (webappssvp+…) usam a mesma senha.</p>
+      <p>Pode mexer à vontade: cadastrar, registrar visitas, mudar a situação de uma família. Nada aqui é real.</p>
+      <p>O presidente e o vice podem voltar a conferência ao estado inicial, em Configurações.</p>`},
+  treino: {texto: 'Ambiente de treino', classe: 'faixa-de-treino', titulo: 'Ambiente de treino',
+    corpo: () => `<p><strong>Os vicentinos são reais</strong>: o nome, o e-mail e o celular de cada um. <strong>As
+      famílias são comércios do bairro</strong> (mercados, padarias e farmácias), para treinar as visitas.</p>
+      <p>Visite, registre a visita e, no relato, diga "em promoção" onde diria "combinamos". O Gerente e os Atendentes
+      são os mesmos para todos; o que é só de família mostra "Não funciona em treino" ou "Não se aplica ao treino".</p>
+      <p><strong>Não cadastre famílias reais</strong>: a proteção dos dados delas ainda está sendo preparada.</p>`},
+  real: {texto: 'Ambiente de uso real', classe: 'faixa-real', titulo: 'Ambiente de uso real',
+    corpo: (desde) => `<p>A conferência está no uso real${desde ? ' desde ' + desde : ''}. <strong>As famílias e as
+      visitas são reais.</strong></p>
+      <p>Os dados delas ficam protegidos pela sua senha, e só os vicentinos da conferência os veem. Guarde segredo do
+      que ouvir nas visitas, como pede a Regra.</p>
+      <p>Esta faixa aparece no primeiro mês do uso real.</p>`},
+};
+
+/**
+ * A fase da conferência (lista do servidor, 08/12/2026): demonstracao, treino ou real, e desde quando. Lista sem a fase
+ * (script do CC antigo): teste vale como demonstração.
+ * @param {string} id
+ * @return {{fase: string, desde: string}}
+ */
+function faseDaConferencia(id) {
   const c = estado.lista && estado.lista.conferencias.find((x) => x.id_conferencia === id);
-  return Boolean(c && c.status === 'teste');
+  if (!c) {
+    return {fase: '', desde: ''};
+  }
+  const fase = c.fase || (c.status === 'teste' ? 'demonstracao' : c.status === 'ativa' ? 'real' : '');
+  return {fase, desde: String(c.fase_desde || '')};
+}
+
+/**
+ * Qual faixa mostrar na conferência ('' = nenhuma). No uso real, só no primeiro mês; sem a data, não mostra.
+ * @param {string} id
+ * @return {string} demonstracao, treino, real ou ''.
+ */
+export function faixaDoAmbiente(id) {
+  const {fase, desde} = faseDaConferencia(id);
+  return faixaDaFase(fase, desde);
+}
+
+/**
+ * @param {string} fase demonstracao, treino ou real.
+ * @param {string} desde ISO.
+ * @param {number=} agora ms (para testar).
+ * @return {string} A faixa ('' = nenhuma).
+ */
+export function faixaDaFase(fase, desde, agora = Date.now()) {
+  if (fase !== 'real') {
+    return FAIXAS[fase] ? fase : '';
+  }
+  const inicio = Date.parse(desde);
+  return !isNaN(inicio) && agora - inicio < DIAS_DA_FAIXA_REAL * 86400000 ? 'real' : '';
+}
+
+/** @param {string} qual @return {?{texto: string, classe: string, titulo: string}} Para os testes. */
+export const dadosDaFaixa = (qual) => FAIXAS[qual] || null;
+
+/** O "?" da faixa: o card que explica o ambiente. @param {!HTMLElement} botao */
+function explicarAmbiente(botao) {
+  const cf = estado.escolha.cf;
+  const qual = faixaDoAmbiente(cf);
+  if (!qual) {
+    return;
+  }
+  const {desde} = faseDaConferencia(cf);
+  const dia = desde && !isNaN(Date.parse(desde)) ? new Date(desde).toLocaleDateString('pt-BR') : '';
+  abrirCard(FAIXAS[qual].titulo, FAIXAS[qual].corpo(dia), botao);
+}
+
+/** @deprecated Use faixaDoAmbiente (08/12/2026). @param {string} id @return {boolean} */
+export function conferenciaEmTreino(id) {
+  return faixaDoAmbiente(id) === 'treino';
 }
 
 export function nomeConferencia(id) {
@@ -989,10 +1065,21 @@ async function atualizarBarra() {
   const titulo = document.getElementById('lblConfName');
   const sub = document.getElementById('lblConfSub');
   const cf = estado.escolha.cf;
-  // Card "Ambiente de treino": só com login numa conferência de teste.
+  // A faixa do ambiente (08/12/2026): só com login; a cor e o texto vêm da fase da conferência.
   const faixaTreino = document.getElementById('faixaTreino');
   if (faixaTreino) {
-    faixaTreino.hidden = !(cf && estado.sessoes[cf] && conferenciaEmTreino(cf));
+    const qual = cf && estado.sessoes[cf] ? faixaDoAmbiente(cf) : '';
+    faixaTreino.hidden = !qual;
+    Object.values(FAIXAS).forEach((f) => faixaTreino.classList.toggle(f.classe, Boolean(qual) && FAIXAS[qual] === f));
+    const texto = document.getElementById('faixaTexto');
+    if (texto && qual) {
+      texto.textContent = FAIXAS[qual].texto;
+    }
+    const ajuda = document.getElementById('faixaAjuda');
+    if (ajuda && !ajuda.dataset.ligado) {
+      ajuda.dataset.ligado = '1';
+      ajuda.addEventListener('click', () => explicarAmbiente(ajuda));
+    }
   }
   if (!titulo || !sub) {
     return;

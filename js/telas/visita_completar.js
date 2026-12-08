@@ -14,7 +14,7 @@ import * as cofre from '../core/cofre.js';
 import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {vibrar} from '../core/preferencias.js';
-import {buscarDetalheFamilia, guardarFamilia, lerFamiliaGuardada} from './familia_dados.js';
+import {buscarDetalheFamilia, ehDeTreino, guardarFamilia, lerFamiliaGuardada, palavrasDosCombinados} from './familia_dados.js';
 
 const estado = {
   cf: '',
@@ -143,7 +143,7 @@ function formulario() {
       <h2 class="detalhe-titulo"><label for="vis_acrescimo">O que faltou contar</label></h2>
       <textarea id="vis_acrescimo" class="form-input form-textarea" rows="4" maxlength="2000"
         placeholder="Toque aqui e depois em Falar para ditar"></textarea>
-      <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
+      <div class="form-grupo"><label class="form-label" for="vis_combinados">${esc(palavrasDosCombinados(ehDeTreino(estado.d.familia)).rotulo)}</label>
         <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(v.combinados)}"></div>
     </section>
     <section class="md-card detalhe-secao">
@@ -249,7 +249,7 @@ function ligarEventos(area) {
  * As operações do complemento.
  * @param {!Object} v A visita como está.
  * @param {{acrescimo: string, combinados: string, novos: !Array, tirar: !Array<string>, nome: string, hoje: string,
- *     id_familia: string, unidade: function(string): string}} m
+ *     id_familia: string, unidade: function(string): string, treino: (boolean|undefined)}} m
  * @return {{operacoes: !Array<!Object>, visita: !Object}} Lança com a mensagem se não há o que salvar.
  */
 export function montarComplemento(v, m) {
@@ -264,7 +264,7 @@ export function montarComplemento(v, m) {
     }
   });
   if (!acrescimo && !mudouCombinado && !novos.length && !m.tirar.length) {
-    throw new Error('Escreva o que faltou contar, mude o combinado ou acerte os auxílios.');
+    throw new Error(palavrasDosCombinados(Boolean(m.treino)).completar);
   }
   const [a, mes, d] = m.hoje.split('-');
   const marca = 'Acrescentado em ' + d + '/' + mes + (a !== v.data.slice(0, 4) ? '/' + a : '') + ' por ' + m.nome + ': ';
@@ -300,7 +300,7 @@ async function salvar(area) {
   try {
     montado = montarComplemento(estado.visita, {acrescimo: area.querySelector('#vis_acrescimo').value,
       combinados: area.querySelector('#vis_combinados').value, novos: estado.novos, tirar: [...estado.tirar],
-      nome: estado.sessao.perfil.nome_exibicao, id_familia: estado.id,
+      nome: estado.sessao.perfil.nome_exibicao, id_familia: estado.id, treino: ehDeTreino(estado.d.familia),
       hoje: hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0'),
       unidade: (s) => tipoDe(s).unidade_padrao || ''});
   } catch (falta) {

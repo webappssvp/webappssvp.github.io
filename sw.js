@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.40.0';
+const VERSAO = 'ssvp-casca-v0.41.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "07/12/2026 10:14";
+const DATA_VERSAO = "08/12/2026 12:42";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,9 +20,11 @@ const DATA_VERSAO = "07/12/2026 10:14";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
-  "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
-  "Nos comércios de treino, Editar, Adicionar morador, Família promovida, Mudar a situação e Encerrar abrem a tela normalmente, com o aviso \"Não funciona em treino\" no alto e o botão \"Fechar\". As visitas ao comércio funcionam normalmente."
+  "A faixa no alto mostra o ambiente: vermelha na demonstração, amarela no treino e verde no primeiro mês de uso real. Toque no \"?\" para saber o que cada ambiente significa.",
+  "Nos comércios de treino, \"Combinados\" passa a se chamar \"Em promoção\", na visita, no histórico, no Ouvir e no Modo Bolso.",
+  "As partes que não valem para os comércios mostram \"Não se aplica ao treino\": Perguntas, Minuto antes, Auxílios, Como a família está, situação e moradores.",
+  "O suporte do Conselho Particular pode tirar a demonstração em Configurações. Saem as pessoas, famílias e visitas fictícias; ficam os vicentinos reais e os comércios de treino.",
+  "Importar pessoas: o SSVP aparece no \"Compartilhar\" do app Contatos do Android. O campo Empresa do contato diz a conferência e o Cargo vira o cargo. O suporte pode também dar o cargo de presidente."
 ];
 const NECESSARIA = false;
 
@@ -34,6 +36,11 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.40.0", "data": "07/12/2026 10:14", "necessaria": false, "novidades": [
+    "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
+    "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
+    "Nos comércios de treino, Editar, Adicionar morador, Família promovida, Mudar a situação e Encerrar abrem a tela normalmente, com o aviso \"Não funciona em treino\" no alto e o botão \"Fechar\". As visitas ao comércio funcionam normalmente."
+  ]},
   {"versao": "0.39.0", "data": "07/12/2026 09:22", "necessaria": false, "novidades": [
     "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
     "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
@@ -72,9 +79,6 @@ const ANTERIORES = [
     "O resumo do Gemini não usa palavras de diagnóstico. Se o relato falar de risco à vida, a tela mostra um aviso com os números de ajuda, e o aviso não vai para o resumo.",
     "Na lista de famílias, as assistidas aparecem primeiro, depois as socorridas.",
     "A tela que tranca o app explica por que ele tranca, como trocar o desenho ou o PIN e o que fazer se esquecer."
-  ]},
-  {"versao": "0.35.1", "data": "02/12/2026 16:24", "necessaria": false, "novidades": [
-    "Ao importar pessoas da agenda do celular, o endereço do contato vem junto. Ele vai para os dados da pessoa ou, para assistidos e socorridos, para a família. Fica \"a conferir nos Correios\", e dá para não levar desmarcando \"Levar o endereço\"."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
@@ -210,7 +214,9 @@ self.addEventListener('install', (evento) => {
 self.addEventListener('activate', (evento) => {
   // Apaga os caches de versões anteriores (inclusive o do protótipo antigo, ssvp-shell-*).
   evento.waitUntil(caches.keys().then((nomes) =>
-    Promise.all(nomes.filter((n) => n !== VERSAO).map((n) => caches.delete(n)))).then(() => self.clients.claim()));
+    // "ssvp-compartilhado" fica: guarda os contatos do "Compartilhar" até a tela Importar pessoas ler.
+    Promise.all(nomes.filter((n) => n !== VERSAO && n !== 'ssvp-compartilhado').map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()));
 });
 
 // A página pergunta a versão (etiqueta do alto) e pede para trocar já pela versão nova ("Atualizar agora", 18/11/2026).
@@ -268,9 +274,36 @@ async function cachePrimeiro(pedido) {
   return guardada || redePrimeiro(pedido);
 }
 
+/**
+ * Contatos que chegam pelo "Compartilhar" do Android (share_target do manifest.json, 07/12/2026): o arquivo .vcf fica
+ * guardado no cache "ssvp-compartilhado" e o app abre em Importar pessoas, que o lê e apaga (importar_pessoas.js).
+ * @param {!Request} pedido
+ * @return {!Promise<!Response>}
+ */
+async function receberContatosCompartilhados(pedido) {
+  const destino = new URL('./index.html#importar', self.registration.scope).href;
+  try {
+    const dados = await pedido.formData();
+    const arquivos = dados.getAll('contatos').filter((f) => f && typeof f.text === 'function');
+    const textos = await Promise.all(arquivos.slice(0, 20).map((f) => f.text()));
+    const texto = textos.join(String.fromCharCode(10)).slice(0, 5000000);
+    if (texto.trim()) {
+      const cache = await caches.open('ssvp-compartilhado');
+      await cache.put('./contatos-compartilhados', new Response(texto, {headers: {'content-type': 'text/vcard'}}));
+    }
+  } catch (erro) {
+    // Sem o arquivo, a tela abre vazia: dá para escolher os contatos de novo.
+  }
+  return Response.redirect(destino, 303);
+}
+
 self.addEventListener('fetch', (evento) => {
   const pedido = evento.request;
   const url = new URL(pedido.url);
+  if (pedido.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/compartilhar-contatos')) {
+    evento.respondWith(receberContatosCompartilhados(pedido));
+    return;
+  }
   if (pedido.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }

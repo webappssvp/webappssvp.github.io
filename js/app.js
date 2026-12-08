@@ -225,6 +225,11 @@ function mostrarVoltarAoInicio() {
       linha.hidden = !pode;
     }
   });
+  // Tirar a demonstração (07/12/2026): só o suporte do CP e o DEV, numa conferência de teste.
+  const tirar = document.getElementById('linhaTirarDemo');
+  if (tirar) {
+    tirar.hidden = !(s && perfil.teste !== false && perfil.dev === true);
+  }
 }
 
 /** O que cada ação de teste explica e faz (a caixa de confirmação é a mesma). */
@@ -253,6 +258,19 @@ const ACOES_DE_TESTE = {
       'Para trazer a demonstração de volta, use "Voltar ao estado inicial".'],
     botao: 'Limpar a demonstração', acao: 'limpar_demonstracao', aguarde: 'Limpando a demonstração…',
     pronto: 'Pronto: a conferência ficou só com o presidente e o vice. Entre de novo.'},
+  tirar: {
+    titulo: (nome) => `Tirar a demonstração de ${nome}?`,
+    texto: 'É para começar o treino com os vicentinos de verdade. Depois, em Importar pessoas, traga da agenda o ' +
+      'presidente e o vice (ou todos os vicentinos da conferência), com o cargo de cada um.',
+    itens: [
+      '<strong>Saem as pessoas, as famílias e as visitas de demonstração.</strong> As contas webappssvp+… deixam de ' +
+        'entrar nesta conferência.',
+      '<strong>Ficam os vicentinos importados ou cadastrados no app</strong> e os comércios de treino, com o Gerente, ' +
+        'os Atendentes e as visitas.',
+      '<strong>Não dá para desfazer:</strong> depois disso, "Voltar ao estado inicial" não funciona nesta conferência.',
+      'Você sai desta conferência neste celular. Para continuar, entre de novo.'],
+    botao: 'Tirar a demonstração', acao: 'tirar_demonstracao', aguarde: 'Tirando a demonstração…',
+    pronto: 'Pronto: a demonstração saiu. Entre de novo.'},
 };
 
 /**
@@ -262,7 +280,7 @@ const ACOES_DE_TESTE = {
  * @return {!Promise<?string>} O que foi escrito, ou null se cancelou.
  */
 function confirmarVoltaAoInicio(nome, qual = 'voltar') {
-  const a = ACOES_DE_TESTE[qual];
+  const a = typeof qual === 'string' ? ACOES_DE_TESTE[qual] : qual;
   return new Promise((resolver) => {
     const fundo = document.createElement('div');
     fundo.className = 'tela-trava tela-voltar-inicio';
@@ -314,9 +332,27 @@ async function voltarAoInicio(qual = 'voltar') {
   if (!s) {
     return;
   }
-  const a = ACOES_DE_TESTE[qual];
+  let a = ACOES_DE_TESTE[qual];
   const nome = (s.perfil && s.perfil.nome_conferencia) || document.getElementById('lblConfName').textContent;
-  const escrito = await confirmarVoltaAoInicio(nome, qual);
+  if (qual === 'tirar') {
+    // Antes de confirmar, quantas pessoas e famílias de demonstração saem (e quem são).
+    let conta;
+    try {
+      conta = await chamarNaConferencia(s.id_conferencia, s.url_api, a.acao, {conferir: true});
+    } catch (erro) {
+      avisar(erro.message);
+      return;
+    }
+    if (!conta.pessoas && !conta.familias) {
+      avisar(conta.tirada ? 'A demonstração desta conferência já foi tirada.' : 'Esta conferência não tem demonstração.');
+      return;
+    }
+    const lista = (conta.nomes || []).map((n) => String(n).replace(/[&<>"']/g, '')).join(', ');
+    a = {...a, itens: [`<strong>Saem ${conta.pessoas} pessoas e ${conta.familias} famílias de demonstração</strong>` +
+      (lista ? `: ${lista}${conta.pessoas > (conta.nomes || []).length ? '…' : ''}.` : '.') +
+      ' As contas webappssvp+… deixam de entrar nesta conferência.'].concat(a.itens.slice(1))};
+  }
+  const escrito = await confirmarVoltaAoInicio(nome, qual === 'tirar' ? a : qual);
   if (escrito === null) {
     return;
   }
@@ -867,6 +903,10 @@ async function iniciar() {
   const botaoLimparDemo = document.getElementById('btnLimparDemo');
   if (botaoLimparDemo) {
     botaoLimparDemo.addEventListener('click', () => voltarAoInicio('limpar'));
+  }
+  const botaoTirarDemo = document.getElementById('btnTirarDemo');
+  if (botaoTirarDemo) {
+    botaoTirarDemo.addEventListener('click', () => voltarAoInicio('tirar'));
   }
   await abrirApresentacaoNaPrimeiraVez();
   desenharTela();

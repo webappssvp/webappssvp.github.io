@@ -2559,3 +2559,50 @@ body.sem-animacoes .tutorial-destaque.tutorial-pulsando {
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
+
+/* A cor da faixa pela fase (08/12/2026): demonstração vermelha, treino amarela, uso real verde (no primeiro mês). */
+.faixa-treino.faixa-demonstracao {
+  background-color: var(--ssvp-red);
+  color: #ffffff;
+}
+
+.faixa-treino.faixa-de-treino {
+  background-color: #F5C400;
+  color: #1B263D;
+}
+
+.faixa-treino.faixa-real {
+  background-color: #1E7D34;
+  color: #ffffff;
+}
+
+/* O "?": abre o card que explica o ambiente. Área de toque de 32 px dentro da faixa. */
+.faixa-ajuda {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.25rem 0;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  position: relative;
+}
+
+.faixa-ajuda::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+}
+
+.faixa-ajuda:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -25,8 +25,8 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {lerEmVozAlta} from '../core/voz.js';
 import {definirPreferencia, prefs, vibrar} from '../core/preferencias.js';
-import {DOMINIOS_OMS, NOME_DA_SITUACAO, buscarDetalheFamilia, desdeVisitas, dia, guardarFamilia,
-  lerFamiliaGuardada} from './familia_dados.js';
+import {DOMINIOS_OMS, NOME_DA_SITUACAO, NOTA_TREINO, buscarDetalheFamilia, desdeVisitas, dia, ehDeTreino,
+  guardarFamilia, lerFamiliaGuardada, palavrasDosCombinados} from './familia_dados.js';
 import * as completar from './visita_completar.js';
 import * as audios from '../core/audios.js';
 import * as modoBolso from '../componentes/modo_bolso.js';
@@ -422,15 +422,24 @@ const nomeDe = (id) => (id === estado.sessao.perfil.id_pessoa ? estado.sessao.pe
  * @param {function(string): string} nome
  * @return {string}
  */
-export function textoDaVisita(v, nome) {
+export function textoDaVisita(v, nome, treino = false) {
+  const p = palavrasDosCombinados(treino);
   const quando = new Date(v.data + 'T12:00').toLocaleDateString('pt-BR', {day: 'numeric', month: 'long'});
   const quem = v.participantes.map((p) => nome(p.id_pessoa)).join(' e ');
   return ['Última visita, em ' + quando + (quem ? ', com ' + quem : '') + '.',
-    v.combinados ? 'O que combinamos: ' + v.combinados + '.' : 'Nada anotado como combinado.',
+    v.combinados ? p.falado + ': ' + v.combinados + '.' : p.nada + '.',
     v.relato ? 'Relato: ' + v.relato : ''].filter(Boolean).join(' ');
 }
 
-/** @param {string} data "AAAA-MM-DD" @return {string} "20 de novembro" */
+/** @return {boolean} A família desta visita é um comércio de treino (07/12/2026). */
+const treino = () => ehDeTreino(estado.d && estado.d.familia);
+
+/** @return {!Object<string, string>} As palavras do campo combinados ("Em promoção" no treino). */
+const palavras = () => palavrasDosCombinados(treino());
+
+/** @return {string} HTML da nota do treino, nos recursos que falam de família (vazio fora do treino). */
+const notaTreino = () => (treino() ? `<p class="nota-treino">${esc(NOTA_TREINO)}</p>` : '');
+
 /**
  * "Um minuto antes da visita" (proposta E da TCC, 02/12/2026): para o vicentino, só se ligou em Configurações. O texto
  * ainda não foi revisado por profissionais de saúde mental.
@@ -472,6 +481,7 @@ function htmlPerguntas(aberto = false) {
   const dominio = dominioDaConversa();
   return `<details class="visita-perguntas visita-ler"${aberto ? ' open' : ''}>
     <summary>${iconeOuvir('perguntas')}Perguntas para conversar</summary>
+    ${notaTreino()}
     <p class="detalhe-nota">${esc(AVISO_PERGUNTAS)}</p>
     <p class="tela-texto"><strong>${dominio ? 'Para esta visita (na última, ' + esc(NOMES_OMS[dominio].toLowerCase()) +
       ' ficou mais baixo):' : 'Para esta visita:'}</strong></p>
@@ -513,7 +523,7 @@ function htmlParaLer() {
       return htmlPerguntas(aberto);
     }
     return secao(g.icone, {familia: 'A família', relatos: 'Relatos das últimas visitas',
-      combinados: 'Acordos das últimas visitas'}[g.qual] || g.rotulo, doGrupo(g));
+      combinados: palavras().secao}[g.qual] || g.rotulo, doGrupo(g));
   }).join('');
 }
 
@@ -577,12 +587,13 @@ function montarPartes() {
       (v.resumo ? ponto(v.resumo) : 'Visita sem resumo.')});
   });
   const comCombinados = ultimas.filter((v) => v.combinados);
+  const p = palavras(); // "Em promoção" no comércio de treino (07/12/2026)
   if (ultimas.length && !comCombinados.length) {
-    partes.push({titulo: 'Combinados', texto: 'Nada anotado como combinado nas últimas visitas.'});
+    partes.push({titulo: p.titulo, texto: p.nada + ' nas últimas visitas.'});
   }
   ultimas.forEach((v, i) => {
     if (v.combinados) {
-      partes.push({titulo: 'Combinados da ' + quando(v, i), texto: 'Combinamos: ' + ponto(v.combinados)});
+      partes.push({titulo: p.titulo + ' da ' + quando(v, i), texto: p.linha + ': ' + ponto(v.combinados)});
     }
   });
   return comMinutoAntes(partes);
@@ -656,7 +667,7 @@ function gruposParaOuvir(partes = resumo.leitor.partes) {
     const i = partes.map((p, j) => (re.test(p.titulo) ? j : -1)).filter((j) => j >= 0);
     return i.length ? {de: i[0], ate: i[i.length - 1]} : null;
   };
-  const combinados = faixa(/^Combinados/);
+  const combinados = faixa(/^(Combinados|Em promoção)/);
   const relatos = faixa(/^Relato da /);
   const perguntas = indice((p) => p.titulo === 'Perguntas para conversar');
   return [{qual: 'oracao', icone: 'oracao', rotulo: 'Oração', nome: 'a oração', de: -1, ate: -1},
@@ -664,8 +675,8 @@ function gruposParaOuvir(partes = resumo.leitor.partes) {
     // Relatos antes de Acordos (03/12/2026): primeiro como foram as visitas, depois o que ficou combinado.
     ...(relatos ? [{qual: 'relatos', icone: 'visitas', rotulo: 'Relatos',
       nome: 'os relatos das últimas visitas, com a data e quem foi', ...relatos}] : []),
-    ...(combinados ? [{qual: 'combinados', icone: 'combinados', rotulo: 'Acordos',
-      nome: 'os combinados das últimas visitas', ...combinados}] : []),
+    ...(combinados ? [{qual: 'combinados', icone: 'combinados', rotulo: palavras().botao,
+      nome: palavras().grupo, ...combinados}] : []),
     ...(perguntas >= 0 ? [{qual: 'perguntas', icone: 'perguntas', rotulo: 'Perguntas', nome: 'as perguntas para conversar',
       de: perguntas, ate: perguntas}] : [])];
 }
@@ -1027,7 +1038,7 @@ async function transcreverAgora(area) {
   }
   const faltam = r.trechos.filter((t) => !t.transcrito);
   if (!faltam.length) {
-    estado.situacaoRelato = 'Todos os trechos já foram transcritos. Revise o relato e os combinados.';
+    estado.situacaoRelato = 'Todos os trechos já foram transcritos. Revise o relato e ' + palavras().os + '.';
     mudar(area);
     return;
   }
@@ -1061,7 +1072,7 @@ async function transcreverAgora(area) {
     }
   };
   try {
-    const res = await transcrever({trechos: faltam, idVisita: r.id, blobDe: (id) => audios.blobDoTrecho(estado.cf, id),
+    const res = await transcrever({trechos: faltam, idVisita: r.id, treino: treino(), blobDe: (id) => audios.blobDoTrecho(estado.cf, id),
       chamar: (acao, dados) => chamarComSessao(acao, dados), aoAvancar: mostrarAndamento,
       aoContar: anotarUso});
     preencher(res);
@@ -1069,7 +1080,7 @@ async function transcreverAgora(area) {
       esquecerLembrete(estado.cf, estado.id).catch(() => {});
     }
     estado.situacaoRelato = 'Transcrito' + (res.resumo ? ' e resumido' : '') + ' em ' + res.segundos + ' s. ' +
-      (res.avisos.length ? res.avisos.join(' ') + ' ' : '') + 'Revise o relato, os combinados e o resumo antes de salvar.';
+      (res.avisos.length ? res.avisos.join(' ') + ' ' : '') + 'Revise o relato, ' + palavras().os + ' e o resumo antes de salvar.';
   } catch (erro) {
     if (erro.parcial) {
       preencher(erro.parcial);
@@ -1217,11 +1228,12 @@ function formulario() {
       <h2 class="detalhe-titulo">Antes de bater na porta</h2>
       ${prefs.minutoAntes ? `<div class="visita-minuto">
         <p><strong>Um minuto antes</strong></p>
+        ${notaTreino()}
         <p>${esc(MINUTO_ANTES)}</p>
         <p class="detalhe-nota">Texto escrito por vicentinos, ainda não revisado por profissionais de saúde mental. Para
           não ver, desligue "Um minuto antes da visita" nas Configurações.</p>
       </div>` : ''}
-      <p class="detalhe-nota">${veRelato() ? 'A família, as últimas visitas e o que foi combinado: toque em Ouvir para ' +
+      <p class="detalhe-nota">${veRelato() ? 'A família, as últimas visitas e ' + (treino() ? 'o que estava em promoção' : 'o que foi combinado') + ': toque em Ouvir para ' +
         'ouvir em casa, antes de sair. No card Ouvir, no alto, escolha o que o app lê no Início e no Modo Bolso.' : (ultima ? 'Última visita em ' + esc(diaCurto(ultima.data)) + '.' :
     esc(semVisitaGuardada()))}</p>
       ${resumo.htmlTocador()}
@@ -1249,8 +1261,8 @@ function formulario() {
     '📝 Transcrever agora'}</button>
       ${textoRestantes() ? `<p class="detalhe-nota">${esc(textoRestantes())}</p>` : ''}
       <p class="detalhe-nota">Com internet, o Conselho Central transcreve o áudio (pelo Gemini, do Google) e devolve o
-        relato, os combinados e um resumo para você revisar. Nada fica guardado lá.</p>` :
-    '<p class="detalhe-nota">Ouça os trechos e escreva (ou dite) o relato e os combinados.</p>'}
+        relato, ${esc(palavras().os)} e um resumo para você revisar. Nada fica guardado lá.</p>` :
+    '<p class="detalhe-nota">Ouça os trechos e escreva (ou dite) o relato e ' + esc(palavras().os) + '.</p>'}
       ${estado.limite ? `<div class="detalhe-acoes"><button type="button" class="btn-secundario" data-visita="amanha">
         Transcrever amanhã</button><button type="button" class="btn-secundario" data-visita="digitar">Digitar agora</button>
         </div>` : ''}
@@ -1268,10 +1280,10 @@ function formulario() {
     ' disabled' : ''}>${estado.resumindo ? '⏳ Resumindo…' : r.resumo ? '✨ Gerar o resumo de novo' : '✨ Gerar resumo'}</button>` : ''}
         ${String(r.resumo || '').trim() ? '<button type="button" class="btn-secundario" data-visita="ouvir-resumo">🔊 Ouvir o resumo</button>' : ''}
       </div>
-      <div class="form-grupo"><label class="form-label" for="vis_combinados">O que combinamos</label>
+      <div class="form-grupo"><label class="form-label" for="vis_combinados">${esc(palavras().rotulo)}</label>
         <input id="vis_combinados" class="form-input" maxlength="500" autocomplete="off" value="${esc(r.combinados)}"
-          placeholder="Ex.: levar a lista de vagas na próxima visita">
-        <p class="detalhe-nota">Na próxima visita, o resumo de "Antes de bater na porta" lê isto.</p></div>
+          placeholder="${esc(palavras().dica)}">
+        <p class="detalhe-nota">${esc(palavras().proxima)}</p></div>
       <label class="form-label" for="vis_relato">Relato</label>
       <p class="detalhe-nota">Toque no campo e depois em Falar para ditar. Fica protegido: só os vicentinos da
         conferência leem.</p>
@@ -1281,6 +1293,7 @@ function formulario() {
     </section>
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Auxílios entregues</h2>
+      ${notaTreino()}
       ${r.auxilios.map((a, i) => linhaAuxilio(a, i)).join('')}
       <button type="button" class="btn-secundario" data-visita="auxilio">+ Adicionar auxílio</button>
     </section>
@@ -1292,6 +1305,7 @@ function formulario() {
     </section>
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Como a família está <span class="detalhe-nota">(opcional)</span></h2>
+      ${notaTreino()}
       ${DOMINIOS_OMS.map((c) => `
         <fieldset class="form-conjunto visita-oms"><legend class="form-label">${esc(NOMES_OMS[c])}</legend>
           <div class="visita-rostos">${ROSTOS.map(([rosto, texto], i) => `
@@ -1390,7 +1404,7 @@ function cartaoTrecho(t, i) {
       <button type="button" class="chip-escolha" data-trecho-parte="relato" aria-pressed="${t.parte !== 'combinados'}">${
   t.parte !== 'combinados' ? '✓ ' : ''}Relato</button>
       <button type="button" class="chip-escolha" data-trecho-parte="combinados" aria-pressed="${t.parte === 'combinados'}">${
-  t.parte === 'combinados' ? '✓ ' : ''}Combinados</button>
+  t.parte === 'combinados' ? '✓ ' : ''}${esc(palavras().chip)}</button>
       <button type="button" class="trecho-excluir" data-trecho-excluir>Excluir</button>
     </div></li>`;
 }
@@ -1647,7 +1661,7 @@ async function acao(area, qual) {
   if (qual === 'ouvir') {
     const v = ultimaVisita();
     if (v) {
-      lerEmVozAlta(textoDaVisita(v, nomeDe));
+      lerEmVozAlta(textoDaVisita(v, nomeDe, treino()));
     }
     return;
   }

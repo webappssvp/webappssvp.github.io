@@ -28,5 +28,24 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./compartilhar-contatos",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "contatos",
+          "accept": [
+            "text/vcard",
+            "text/x-vcard",
+            "text/directory",
+            ".vcf",
+            ".vcard"
+          ]
+        }
+      ]
+    }
+  }
 }

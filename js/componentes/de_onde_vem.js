@@ -136,6 +136,18 @@ function mostrar(titulo, classe, corpo, botoes) {
 }
 
 /**
+ * Um card de explicação na mesma gaveta (08/12/2026: o "?" da faixa do ambiente).
+ * @param {string} titulo Texto (escapado aqui).
+ * @param {string} corpo HTML.
+ * @param {?HTMLElement=} origem Quem abriu (recebe o foco ao fechar).
+ */
+export function abrirCard(titulo, corpo, origem) {
+  voltarPara = origem || null;
+  mostrar(esc(titulo), 'origem-ambiente-folha', corpo,
+      '<button type="button" class="btn-submit" data-origem-fechar>Entendi</button>');
+}
+
+/**
  * O texto de um trecho da Regra, para ler em voz alta (a oração antes da visita, na faixa da visita; 03/12/2026).
  * @param {string} id Chave em "trechos".
  * @return {!Promise<string>} vazio se não abriu.

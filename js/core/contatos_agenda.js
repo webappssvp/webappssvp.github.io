@@ -255,7 +255,19 @@ export function lerContatos(contatos, op) {
   return (contatos || []).slice(0, 500).map((c, k) => {
     const nomes = [...new Set((c.name || []).map(limpo).filter(Boolean))];
     const lido = lerNomeDaAgenda(nomes[0] || '');
-    const p = {...lido, celular: '', telefones: [], email: '', escrito: nomes[0] || '', marcada: true};
+    const p = {...lido, celular: '', telefones: [], email: '', escrito: nomes[0] || '', marcada: true,
+      empresa: limpo(c.org || '')};
+    // O cargo do contato (07/12/2026): "Presidente", "Vice-presidente"… vale mais que as palavras do nome.
+    const doCargo = lerNomeDaAgenda(limpo(c.title || ''));
+    if (doCargo.cargo && (!p.papel || p.papel === 'Vicentino')) {
+      p.cargo = doCargo.cargo;
+      p.papel = 'Vicentino';
+    } else if (doCargo.papel && !p.papel) {
+      p.papel = doCargo.papel;
+    }
+    if (p.empresa && !p.papel) {
+      p.papel = 'Vicentino'; // a empresa é a conferência: quem está nela é vicentino
+    }
     [...new Set((c.tel || []).map((x) => limpo(x)).filter(Boolean))].forEach((x) => {
       const t = lerTelefone(x, op.ddd);
       if (!t) {
@@ -325,7 +337,8 @@ function deQuoted(t, charset) {
 }
 
 /**
- * Arquivo de contatos (vCard 2.1, 3.0 e 4.0) → o mesmo formato do Contact Picker. Só FN, N, TEL, EMAIL e ADR.
+ * Arquivo de contatos (vCard 2.1, 3.0 e 4.0) → o mesmo formato do Contact Picker. Só FN, N, TEL, EMAIL e ADR, e ainda
+ * ORG (empresa) e TITLE (cargo), que o Contact Picker não dá (07/12/2026).
  * @param {string} texto
  * @return {!Array<{name: !Array<string>, tel: !Array<string>, email: !Array<string>}>}
  */
@@ -336,7 +349,7 @@ export function lerVcf(texto) {
   let partes = '';
   for (const linha of t.split('\n')) {
     if (/^BEGIN:VCARD/i.test(linha)) {
-      atual = {name: [], tel: [], email: [], address: []};
+      atual = {name: [], tel: [], email: [], address: [], org: '', title: ''};
       partes = '';
     } else if (/^END:VCARD/i.test(linha) && atual) {
       if (!atual.name.length && partes) {
@@ -348,7 +361,7 @@ export function lerVcf(texto) {
         break;
       }
     } else if (atual && linha.length < 2000) {
-      const m = linha.match(/^(?:[\w-]+\.)?(FN|N|TEL|EMAIL|ADR)((?:;[^:]*)?):(.*)$/i);
+      const m = linha.match(/^(?:[\w-]+\.)?(FN|N|TEL|EMAIL|ADR|ORG|TITLE)((?:;[^:]*)?):(.*)$/i);
       if (m) {
         let valor = /QUOTED-PRINTABLE/i.test(m[2]) ? deQuoted(m[3], (m[2].match(/CHARSET=([\w-]+)/i) || [])[1]) : m[3];
         valor = valor.replace(/^(tel|mailto):/i, '');
@@ -359,6 +372,13 @@ export function lerVcf(texto) {
               .replace(/\\([;,\\])/g, '$1')));
           atual.address.push({addressLine: [rua, ext].filter(Boolean), city: cidade || '', region: estado || '',
             postalCode: cep || '', country: pais || ''});
+        } else if (campo === 'ORG' || campo === 'TITLE') {
+          // Empresa (a conferência) e cargo (07/12/2026): ORG é "empresa;departamento"; fica a empresa.
+          const chave = campo === 'ORG' ? 'org' : 'title';
+          const texto = limpo(valor.split(/(?<!\\);/)[0].replace(/\\n/gi, ' ').replace(/\\([;,\\])/g, '$1'));
+          if (texto && !atual[chave]) {
+            atual[chave] = texto.slice(0, 120);
+          }
         } else if (campo === 'N') {
           const [sobrenome, nome, meio] = valor.split(/(?<!\\);/).map((x) => limpo(x.replace(/\\([;,\\])/g, '$1')));
           partes = limpo([nome, meio, sobrenome].filter(Boolean).join(' '));
@@ -381,4 +401,22 @@ export const temAgenda = () => Boolean(window.isSecureContext && navigator.conta
 export async function escolherNaAgenda() {
   const oferece = await navigator.contacts.getProperties();
   return navigator.contacts.select(['name', 'tel', 'email', 'address'].filter((x) => oferece.includes(x)), {multiple: true});
+}
+
+/**
+ * A empresa do contato é esta conferência? (07/12/2026) Aceita o nome da conferência, a sigla (o fim do id) ou o id,
+ * sem acentos e maiúsculas, com ou sem "Conferência", "SSVP" ou "CF" antes.
+ * @param {string} empresa
+ * @param {{nome: string, id: string}} conferencia
+ * @return {boolean}
+ */
+export function daConferencia(empresa, conferencia) {
+  const n = (t) => semAcento(t || '').replace(/[^a-z0-9]+/g, ' ').trim()
+      .replace(/^((conferencia|ssvp|cf|vicentina)\s+)+/, '').trim();
+  const e = n(empresa);
+  if (!e) {
+    return false;
+  }
+  const id = String(conferencia.id || '');
+  return [conferencia.nome, id, id.split('_').pop()].map(n).filter(Boolean).includes(e);
 }
