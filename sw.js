@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.41.1';
+const VERSAO = 'ssvp-casca-v0.42.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "08/12/2026 13:45";
+const DATA_VERSAO = "09/12/2026 21:08";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,9 @@ const DATA_VERSAO = "08/12/2026 13:45";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "A faixa do ambiente, no alto da tela, aparece em letras minúsculas, mais fácil de ler."
+  "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
+  "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
+  "Se o backup automático estiver desligado ou der erro, a tela avisa para falar com o suporte."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +34,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.41.1", "data": "08/12/2026 13:45", "necessaria": false, "novidades": [
+    "A faixa do ambiente, no alto da tela, aparece em letras minúsculas, mais fácil de ler."
+  ]},
   {"versao": "0.41.0", "data": "08/12/2026 12:42", "necessaria": false, "novidades": [
     "A faixa no alto mostra o ambiente: vermelha na demonstração, amarela no treino e verde no primeiro mês de uso real. Toque no \"?\" para saber o que cada ambiente significa.",
     "Nos comércios de treino, \"Combinados\" passa a se chamar \"Em promoção\", na visita, no histórico, no Ouvir e no Modo Bolso.",
@@ -70,10 +75,6 @@ const ANTERIORES = [
     "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
     "Com filtro, o botão da barra diz \"Lista filtrada\". Para ver a lista inteira, abra Opções e toque em \"Todos\" ou em \"Limpar busca e filtros\"."
   ]},
-  {"versao": "0.36.1", "data": "04/12/2026 15:16", "necessaria": false, "novidades": [
-    "Em Famílias, o botão \"+ Nova família\" fica no alto da lista. Ele cadastra o responsável e o endereço da família. Os outros moradores entram depois, em \"+ Adicionar morador\".",
-    "Em Pessoas, o botão \"+ Nova pessoa\" saiu da gaveta de Opções e também fica no alto da lista."
-  ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -99,6 +100,7 @@ const ARQUIVOS = [
   './js/core/db.js',
   './js/core/filtros_guardados.js',
   './js/telas/dados_conferencia.js',
+  './js/telas/backups.js',
   './js/telas/comercios_treino.js',
   './js/core/preferencias.js',
   './js/core/sync.js',

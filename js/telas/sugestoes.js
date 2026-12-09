@@ -25,6 +25,7 @@ const TIPOS = [
 const NOME_DA_TELA = {
   '#pessoas': 'Pessoas', '#familias': 'Famílias', '#visitas': 'Visitas', '#visita': 'Registrar visita',
   '#como-funciona': 'Como o app guarda e envia', '#importar': 'Importar pessoas', '#consolidacao': 'Consolidação',
+  '#backups': 'Backups',
 };
 
 const estado = {

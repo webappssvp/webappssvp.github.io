@@ -31,6 +31,7 @@ import * as cuidados from './telas/cuidados.js';
 import * as consolidacao from './telas/consolidacao.js';
 import * as dadosConferencia from './telas/dados_conferencia.js';
 import * as comerciosTreino from './telas/comercios_treino.js';
+import * as backups from './telas/backups.js';
 import * as aniversarios from './core/aniversarios.js';
 import * as filtrosGuardados from './core/filtros_guardados.js';
 import * as audios from './core/audios.js';
@@ -52,6 +53,7 @@ const TELAS = {
   '#familias': familias,
   '#visitas': visitas,
   '#visita': visita, // #visita/<id_familia>: registrar uma visita (06_visitas.md, etapa 1)
+  '#backups': backups, // as cópias guardadas da conferência, o presidente e o suporte (09/12/2026, backup_dos_dados.md)
   '#cuidados': cuidados, // fichas de micro-hábitos para as visitas (23/11/2026)
   '#consolidacao': consolidacao, // números da conferência e dos conselhos, só a Diretoria (27/11/2026)
   '#importar': importarPessoas,
@@ -91,10 +93,14 @@ function desenharTela() {
 /**
  * "📊 Consolidação" no Menu só para quem pode ver (CONSOLIDACAO_VER: Diretoria da conferência ou de um conselho).
  * "🏛️ Dados da conferência" para o suporte e o presidente da conferência; "🏪 Comércios de treino" só para o suporte
- * (06/12/2026).
+ * (06/12/2026). "🗄️ Backups" para o presidente e o suporte (09/12/2026).
  */
 function mostrarItensDaDiretoria() {
   const s = sessaoAtual();
+  const itemBackups = document.getElementById('itemBackups');
+  if (itemBackups) {
+    itemBackups.hidden = !backups.podeVer(s);
+  }
   const item = document.getElementById('itemConsolidacao');
   if (item) {
     item.hidden = !(s && s.perfil && (s.perfil.permissoes || []).includes('CONSOLIDACAO_VER'));
