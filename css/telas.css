@@ -559,6 +559,38 @@ body:not(.tema-claro) .feedback-msg.sucesso {
   color: #ffffff;
 }
 
+/* Nome de exibição tocando nas partes do nome (10/12/2026; js/componentes/escolher_exibicao.js) */
+.escolha-exibicao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.partes-nome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chip-filtro.parte-nome {
+  min-height: 3rem;
+  font-size: 1rem;
+}
+
+.chip-filtro.parte-nome[aria-pressed="true"]::after {
+  content: " ✓";
+}
+
+.parte-ligacao {
+  color: var(--md-on-surface);
+  opacity: 0.75;
+}
+
+.escolha-exibicao-resultado strong {
+  font-size: 1.05rem;
+}
+
 .chip-numero {
   font-size: 0.8rem;
   font-weight: 700;

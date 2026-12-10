@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.42.0';
+const VERSAO = 'ssvp-casca-v0.43.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "09/12/2026 21:08";
+const DATA_VERSAO = "10/12/2026 12:49";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,9 +20,10 @@ const DATA_VERSAO = "09/12/2026 21:08";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
-  "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
-  "Se o backup automático estiver desligado ou der erro, a tela avisa para falar com o suporte."
+  "O nome que aparece nas listas e na ata agora se escolhe tocando nas partes do nome. Por exemplo, em \"José Maria de Oliveira Costa\", toque em José e Maria para aparecer \"José Maria\". Partes vizinhas levam o \"de\" ou \"das\" junto, como em \"Maria das Graças\".",
+  "Funciona em Importar pessoas, Nova pessoa e Editar. O app já vem com uma sugestão marcada: quem concorda não precisa tocar em nada.",
+  "Para um apelido que não está no nome, como \"Zé\", toque em \"Escrever outro nome\".",
+  "Na ata, quando o nome escolhido é do meio do nome, como \"Cristina\" para \"Maria Cristina Prado\", o sobrenome não aparece mais. \"Cristina Prado\" vira \"Cristina\"."
 ];
 const NECESSARIA = false;
 
@@ -34,6 +35,11 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.42.0", "data": "09/12/2026 21:08", "necessaria": false, "novidades": [
+    "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
+    "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
+    "Se o backup automático estiver desligado ou der erro, a tela avisa para falar com o suporte."
+  ]},
   {"versao": "0.41.1", "data": "08/12/2026 13:45", "necessaria": false, "novidades": [
     "A faixa do ambiente, no alto da tela, aparece em letras minúsculas, mais fácil de ler."
   ]},
@@ -69,11 +75,6 @@ const ANTERIORES = [
   ]},
   {"versao": "0.37.1", "data": "04/12/2026 17:45", "necessaria": false, "novidades": [
     "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
-  ]},
-  {"versao": "0.37.0", "data": "04/12/2026 17:37", "necessaria": false, "novidades": [
-    "Em Opções, dá para marcar mais de um filtro, por exemplo Assistidas e Socorridas juntas. A gaveta fica aberta enquanto você marca, e \"Ver a lista\" mostra o resultado.",
-    "Os filtros ficam guardados no celular e continuam aplicados na próxima vez que você abrir o app. A busca por nome não fica guardada.",
-    "Com filtro, o botão da barra diz \"Lista filtrada\". Para ver a lista inteira, abra Opções e toque em \"Todos\" ou em \"Limpar busca e filtros\"."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
@@ -152,6 +153,7 @@ const ARQUIVOS = [
   './siglas/cuidados.json',
   './js/componentes/endereco_busca.js',
   './js/componentes/campo_data.js',
+  './js/componentes/escolher_exibicao.js',
   './js/componentes/de_onde_vem.js',
   './js/componentes/painel_sync.js',
   './js/componentes/logins_dev.js',

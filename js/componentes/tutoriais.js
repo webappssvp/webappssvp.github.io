@@ -96,9 +96,10 @@ export const TUTORIAIS = {
       {alvo: '[data-acao-detalhe="desativar"]', titulo: 'Desativar',
         texto: 'Tira a pessoa da lista, quando ela deixa a conferência. Nada é apagado: o histórico fica na planilha.'},
       // Editando
-      {alvo: '#ed_nome_exibicao', titulo: 'Nome de exibição',
-        texto: 'Como a pessoa aparece na lista. Pode ser o primeiro nome ou um apelido.'},
       {alvo: '#ed_nome', titulo: 'Nome completo', texto: 'O nome como está no documento.'},
+      {alvo: '.escolha-exibicao, #ed_nome_exibicao', titulo: 'Nome nas listas e na ata',
+        texto: 'Toque nas partes do nome para escolher como a pessoa aparece, por exemplo José Maria. Para um apelido, ' +
+          'toque em Escrever outro nome.'},
       {alvo: '#ed_celular', titulo: 'Celular', texto: 'Com o DDD. Pode digitar só os números: o app arruma.'},
       {alvo: '#ed_email', titulo: 'E-mail',
         texto: 'É com ele que a pessoa entra no app. Se mudar, escreva de novo no campo que aparece embaixo, para ' +
@@ -124,9 +125,9 @@ export const TUTORIAIS = {
         texto: 'O que a pessoa é na conferência. Vicentino, aspirante, visitante e benfeitor entram no app; ' +
           'assistido e socorrido são atendidos pela conferência.'},
       {alvo: '#novo_nome', titulo: 'Nome completo', texto: 'O nome como está no documento.'},
-      {alvo: '#novo_nome_exibicao', titulo: 'Nome de exibição',
-        texto: 'O app sugere a partir do nome completo. É como a pessoa aparece na lista: pode trocar por um ' +
-          'apelido.'},
+      {alvo: '.escolha-exibicao', titulo: 'Nome nas listas e na ata',
+        texto: 'O app sugere a partir do nome completo. Toque nas partes do nome para trocar, por exemplo José Maria. ' +
+          'Para um apelido, toque em Escrever outro nome.'},
       {alvo: '#novo_celular', titulo: 'Celular', texto: 'Com o DDD. Pode digitar só os números.'},
       {alvo: '#novo_email', titulo: 'E-mail',
         texto: 'Para quem entra no app: a pessoa recebe neste e-mail o código do primeiro acesso.'},

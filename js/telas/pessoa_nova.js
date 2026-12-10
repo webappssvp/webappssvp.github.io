@@ -21,6 +21,7 @@ import {avisar} from '../casca.js';
 import * as sync from '../core/sync.js';
 import {ligarEndereco} from '../componentes/endereco_busca.js';
 import {ligarCampoData} from '../componentes/campo_data.js';
+import {arrumarCaixa, ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
 import {CAMPOS_ENDERECO, formatarCelular, avisoDaFila} from './pessoa_detalhe.js';
 
 /** Papéis na ordem da escolha, com a permissão que cada um exige. */
@@ -129,8 +130,7 @@ export function renderizarNova(area, sessao, opcoes) {
         <fieldset class="md-card detalhe-secao form-conjunto">
           <legend class="detalhe-titulo">Dados pessoais</legend>
           ${campo('novo_nome', 'Nome completo', 'required maxlength="200" autocomplete="off" autocapitalize="words"')}
-          ${campo('novo_nome_exibicao', 'Nome de exibição (aparece na lista)', 'required maxlength="60" autocapitalize="words"',
-      'Vem do nome completo: só o primeiro nome, se não houver outro igual na conferência. Pode trocar, por um apelido, por exemplo.')}
+          ${campo('novo_nome_exibicao', 'Outro nome (um apelido, por exemplo)', 'required maxlength="60" autocapitalize="words"')}
           <p class="detalhe-nota" id="avisoNomeRepetido" hidden></p>
           ${campo('novo_nascimento', 'Data de nascimento (dia/mês/ano)', 'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}
           ${campo('novo_celular', 'Celular com DDD', 'type="tel" inputmode="tel" autocomplete="off"')}
@@ -186,8 +186,9 @@ export function renderizarNova(area, sessao, opcoes) {
 }
 
 /**
- * O nome de exibição acompanha o nome completo até a pessoa mexer nele; se ela apagar tudo, volta a acompanhar.
- * Avisa (sem impedir) quando já há alguém com o mesmo nome de exibição.
+ * O nome de exibição se escolhe tocando nas partes do nome (10/12/2026, js/componentes/escolher_exibicao.js) e
+ * acompanha o nome completo até a pessoa tocar numa parte ou escrever outro nome; se ela apagar o que escreveu, volta a
+ * acompanhar. Avisa (sem impedir) quando já há alguém com o mesmo nome de exibição.
  * @param {!HTMLElement} area
  * @param {?Array<string>} existentes
  */
@@ -200,16 +201,16 @@ function ligarNomeDeExibicao(area, existentes) {
     const v = comparavel(exibicao.value.replace(/\s+/g, ' '));
     const igual = Boolean(v && existentes && existentes.some((n) => comparavel(n) === v));
     aviso.hidden = !igual;
-    aviso.textContent = igual ? 'Já há alguém com este nome de exibição na conferência. Acrescente algo para diferenciar.' : '';
+    aviso.textContent = igual ? 'Já há alguém com este nome de exibição na conferência. Toque em mais uma parte do nome ' +
+      'para diferenciar.' : '';
   };
+  const escolha = ligarEscolhaDeExibicao(exibicao, {nome: '', aoMudar: (valor, como) => {
+    mexeu = como === 'toque' || valor.trim() !== '';
+    conferirRepetido();
+  }});
   nome.addEventListener('input', () => {
-    if (!mexeu) {
-      exibicao.value = sugerirNomeDeExibicao(nome.value.trim().replace(/\s+/g, ' '), existentes);
-      conferirRepetido();
-    }
-  });
-  exibicao.addEventListener('input', () => {
-    mexeu = exibicao.value.trim() !== '';
+    const completo = nome.value.trim().replace(/\s+/g, ' ');
+    escolha.definirNome(completo, mexeu ? null : sugerirNomeDeExibicao(arrumarCaixa(completo), existentes));
     conferirRepetido();
   });
 }

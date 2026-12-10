@@ -19,7 +19,8 @@ import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
 import {nomeDoCargo} from '../core/cargos.js';
 import {vibrar} from '../core/preferencias.js';
-import {daConferencia, escolherNaAgenda, lerContatos, lerVcf, sugerirExibicoes, temAgenda, textoDoEndereco} from '../core/contatos_agenda.js';
+import {daConferencia, escolherNaAgenda, lerContatos, lerVcf, sugerirExibicao, sugerirExibicoes, temAgenda, textoDoEndereco} from '../core/contatos_agenda.js';
+import {ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
 import {lerGuardado} from './pessoa_dados.js';
 import {familiaDoAssistido, papeisQuePodeCadastrar} from './pessoa_nova.js';
 import {avisoDaFila} from './pessoa_detalhe.js';
@@ -291,7 +292,7 @@ function problema(f) {
   }
   const igual = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
   if (estado.pessoas.some((p) => igual(p.nome) === igual(f.exibicao)) || marcadas().some((x) => x !== f && igual(x.exibicao) === igual(f.exibicao))) {
-    return 'Já há alguém com o nome de exibição "' + f.exibicao + '". Mude em Corrigir o nome.';
+    return 'Já há alguém com o nome de exibição "' + f.exibicao + '". Toque em mais uma parte do nome ou escreva outro nome.';
   }
   if (entraNoApp(f) && f.email) {
     if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]{2,}$/.test(f.email) || /\.(con|cmo|vom)(\.br)?$/.test(f.email)) {
@@ -363,6 +364,17 @@ function item(f, k) {
     nota('Já está na conferência: ' + f.jaEsta + '.');
   }
   if (f.marcada) {
+    // Nome de exibição tocando nas partes do nome (10/12/2026, js/componentes/escolher_exibicao.js), sempre à mostra.
+    const exibicao = el('input', {className: 'form-input', value: f.exibicao, maxLength: 60, autocomplete: 'off', id: 'impExib' + k});
+    const grupoExib = el('label', {className: 'form-label', textContent: 'Outro nome (um apelido, por exemplo)'}, [exibicao]);
+    d.append(grupoExib);
+    const titulo = d.querySelector('strong');
+    f.escolha = ligarEscolhaDeExibicao(exibicao, {nome: f.soPapel ? '' : f.nome, aoMudar: (v, como) => {
+      f.exibicao = v;
+      f.mudouExibicao = como === 'toque' || v.trim() !== '';
+      titulo.textContent = v.trim() || f.nome || '(sem nome)';
+      contar();
+    }});
     const campos = el('div', {className: 'imp-campos'});
     if (estado.papeis.length > 1) {
       campos.append(seletor('Papel de ' + quem, [['', 'Papel…']].concat(estado.papeis.map((p) => [p.sigla, p.nome])), papelDe(f), (v) => {
@@ -408,28 +420,16 @@ function item(f, k) {
       });
       return el('label', {className: 'form-label', textContent: rotulo}, [i]);
     };
-    d.append(el('details', {open: Boolean(f.corrigindo) || !f.nome || Boolean(f.soPapel)}, [el('summary', {textContent: 'Corrigir o nome'}),
+    d.append(el('details', {open: Boolean(f.corrigindo) || !f.nome || Boolean(f.soPapel)}, [el('summary', {textContent: 'Corrigir o nome completo'}),
       campo('Nome completo', f.soPapel ? '' : f.nome, 200, (v) => {
         f.nome = v;
         f.soPapel = false;
         f.corrigindo = true;
         if (!f.mudouExibicao) {
-          f.exibicao = v.trim().split(' ')[0];
-          const x = $('impExib' + k);
-          if (x) {
-            x.value = f.exibicao;
-          }
+          f.exibicao = sugerirExibicao(v);
         }
-      }),
-      (() => {
-        const l = campo('Nome de exibição (listas e ata)', f.exibicao, 60, (v) => {
-          f.exibicao = v;
-          f.mudouExibicao = true;
-          f.corrigindo = true;
-        });
-        l.querySelector('input').id = 'impExib' + k;
-        return l;
-      })()]));
+        f.escolha.definirNome(v, f.mudouExibicao ? null : f.exibicao);
+      })]));
   }
   const aviso = el('span', {className: 'imp-aviso', id: 'impAviso' + k});
   aviso.setAttribute('role', 'status');

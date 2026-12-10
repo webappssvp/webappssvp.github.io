@@ -33,6 +33,7 @@ import {ATENDIDOS, CAMPOS_ENDERECO, atualizarGuardados, buscarDetalhe, chaveBaix
 import * as db from '../core/db.js';
 import {ligarEndereco} from '../componentes/endereco_busca.js';
 import {ligarCampoData} from '../componentes/campo_data.js';
+import {ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
 import {familiaDoTitular, operacoesDePapeis} from './familia_dados.js';
 
 export {CAMPOS_ENDERECO};
@@ -694,9 +695,10 @@ function formularioEdicao(d) {
     <form id="formEditarPessoa" class="detalhe-form" novalidate autocomplete="off">
       <fieldset class="md-card detalhe-secao form-conjunto">
         <legend class="detalhe-titulo">Dados pessoais</legend>
-        ${campo('ed_nome_exibicao', 'Nome de exibição (aparece na lista)', p.nome_exibicao, 'required maxlength="60"')}
-        ${contatos ? campo('ed_nome', 'Nome completo', p.nome, 'maxlength="200"') +
-          campo('ed_nascimento', 'Data de nascimento (dia/mês/ano)', dataBr(p.data_nascimento),
+        ${contatos ? campo('ed_nome', 'Nome completo', p.nome, 'maxlength="200"') : ''}
+        ${campo('ed_nome_exibicao', contatos ? 'Outro nome (um apelido, por exemplo)' : 'Nome de exibição (aparece na lista)',
+      p.nome_exibicao, 'required maxlength="60"')}
+        ${contatos ? campo('ed_nascimento', 'Data de nascimento (dia/mês/ano)', dataBr(p.data_nascimento),
               'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"') +
           campo('ed_celular', 'Celular com DDD', formatarCelular(p.celular), 'type="tel" inputmode="tel"') +
           campo('ed_email', 'E-mail (usado para entrar no app)', p.email,
@@ -922,6 +924,12 @@ function ligarEventos(area) {
         estado.dados && estado.dados.pessoa ? estado.dados.pessoa.email : '');
     // Data de nascimento: as barras entram sozinhas, e o cursor fica onde se digita (js/componentes/campo_data.js).
     ligarCampoData(formEditar.querySelector('#ed_nascimento'));
+    // Nome de exibição tocando nas partes do nome (10/12/2026): só para quem vê o nome completo.
+    const campoNome = formEditar.querySelector('#ed_nome');
+    if (campoNome) {
+      const escolha = ligarEscolhaDeExibicao(formEditar.querySelector('#ed_nome_exibicao'), {nome: campoNome.value});
+      campoNome.addEventListener('input', () => escolha.definirNome(campoNome.value));
+    }
     formEditar.addEventListener('submit', (e) => {
       e.preventDefault();
       salvar(area);

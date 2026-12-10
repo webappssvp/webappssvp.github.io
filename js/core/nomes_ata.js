@@ -49,13 +49,17 @@ export function trocarNomes(texto, pessoas) {
     let achadas = new Set();
     pessoas.forEach((pessoa) => {
       const nomes = palavras(pessoa.completo || '').map((x) => x.n).filter((n) => !LIGACOES.includes(n));
-      if (nomes.length < 2 || !pessoa.exibicao || lista[k].n !== nomes[0]) {
+      // Começa pelo primeiro nome ou pelo nome de exibição, quando ele é do meio ("Maria Cristina Prado" → "Cristina":
+      // "Cristina Prado" também vira "Cristina"; 10/12/2026).
+      const doMeio = (palavras(pessoa.exibicao || '')[0] || {}).n;
+      const inicio = lista[k].n === nomes[0] ? 0 : lista[k].n === doMeio ? nomes.indexOf(doMeio) : -1;
+      if (nomes.length < 2 || !pessoa.exibicao || inicio < 0) {
         return;
       }
       // Segue enquanto forem sobrenomes desta pessoa, com ou sem "de", "da"… no meio, sem pontuação entre as palavras.
       let ate = k;
       for (let j = k + 1; j < lista.length && /^\s+$/.test(texto.slice(lista[j - 1].f, lista[j].i)); j++) {
-        if (nomes.slice(1).includes(lista[j].n) && maiuscula(lista[j].p)) {
+        if (nomes.slice(inicio + 1).includes(lista[j].n) && maiuscula(lista[j].p)) {
           ate = j;
         } else if (!LIGACOES.includes(lista[j].n)) {
           break;
