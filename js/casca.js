@@ -12,6 +12,7 @@ import {redesenharBarra} from './componentes/barra_tela.js';
 
 const estado = {
   timerAviso: null,
+  avisoQueFica: '', // manterAviso
   aoSair: async () => {},
   aoSincronizar: async () => {},
   aoAbrirSincronizacao: () => {},
@@ -44,7 +45,30 @@ export function avisar(texto) {
   t.textContent = texto;
   t.classList.add('visivel');
   clearTimeout(estado.timerAviso);
-  estado.timerAviso = setTimeout(() => t.classList.remove('visivel'), 2600);
+  estado.timerAviso = setTimeout(() => {
+    if (estado.avisoQueFica) {
+      t.textContent = estado.avisoQueFica; // um aviso curto passou por cima: volta o que fica
+    } else {
+      t.classList.remove('visivel');
+    }
+  }, 2600);
+}
+
+/**
+ * Aviso que fica até o fim de uma espera (baixar a versão nova; 14/12/2026).
+ * @param {string} texto Vazio: a espera acabou, e o aviso some.
+ */
+export function manterAviso(texto) {
+  const t = $('toastMsg');
+  const antes = estado.avisoQueFica;
+  estado.avisoQueFica = texto;
+  if (texto) {
+    clearTimeout(estado.timerAviso);
+    t.textContent = texto;
+    t.classList.add('visivel');
+  } else if (antes && t.textContent === antes) {
+    t.classList.remove('visivel');
+  }
 }
 
 // ---------------------------------------------------------------------------

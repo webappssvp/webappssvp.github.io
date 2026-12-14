@@ -103,6 +103,7 @@ const estado = {
   vistos: {},
   chave: '',
   passos: [],
+  resto: [], // os passos de "Ver o resto da tela", enquanto não foram pedidos
   n: 0,
   alvo: null,
   raiz: null,
@@ -279,7 +280,13 @@ export async function abrirTutorial(chave) {
     await new Promise((r) => setTimeout(r, 100));
   }
   estado.chave = chave;
-  estado.passos = tutorial.passos.filter((p) => achar(p));
+  const naTela = (passos) => passos.filter((p) => achar(p));
+  estado.passos = naTela(tutorial.passos);
+  estado.resto = tutorial.resto || [];
+  if (!estado.passos.length) { // nada do essencial neste modo da tela
+    estado.passos = naTela(estado.resto);
+    estado.resto = [];
+  }
   if (!estado.passos.length) {
     return;
   }
@@ -295,11 +302,19 @@ export async function abrirTutorial(chave) {
 // A voz e o fone (11/12/2026, dev_local/ajuda_no_app.md: no lugar do card, uma faixa fina, o círculo no alvo e a voz)
 // ---------------------------------------------------------------------------
 
-/** Fala o passo (a voz do celular; na casa da família, em silêncio). @param {string} texto */
+/**
+ * Lê a fala do passo. No uso real, da Chegada à Saída o celular fica em silêncio (a casa da família); nos outros
+ * ambientes a visita é de treino, e a ajuda continua falando (14/12/2026: o treino emudecia na Dupla, depois da Chegada).
+ */
+function lerFala() {
+  lerSequencia([{titulo: '', texto: estado.fala}], podePraticar());
+}
+
+/** Fala o passo (a voz do celular). @param {string} texto */
 function falar(texto) {
   estado.fala = texto;
   if (estado.vozLigada && estado.raiz) {
-    lerSequencia([{titulo: '', texto}]);
+    lerFala();
   }
 }
 
@@ -308,7 +323,7 @@ function repetirOuPausar() {
   if (voz.falando) {
     pausarVoz();
   } else if (estado.vozLigada) {
-    lerSequencia([{titulo: '', texto: estado.fala}]);
+    lerFala();
   } else {
     trocarVoz();
   }
@@ -321,7 +336,7 @@ function trocarVoz() {
   mostrarBotaoDeVoz();
   if (estado.vozLigada) {
     ligarSessaoDeMidia();
-    lerSequencia([{titulo: '', texto: estado.fala}]);
+    lerFala();
   } else {
     pausarVoz();
     estado.textoVisivel = true; // sem a voz, o texto volta: sobraria só o anel
@@ -686,6 +701,7 @@ function montar(guia = false) {
         <button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="continuar" hidden>Continuar</button>
       </div>
       <div class="tutorial-acoes">
+        <button type="button" class="tutorial-opcao" data-tutorial="resto" hidden>Ver o resto da tela</button>
         <button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="pronto">Pronto</button>
       </div>
     </section>`;
@@ -720,6 +736,8 @@ function montar(guia = false) {
       continuarTreino();
     } else if (b.dataset.tutorial === 'voltar') {
       voltarPasso();
+    } else if (b.dataset.tutorial === 'resto') {
+      verOResto();
     } else if (b.dataset.tutorial === 'seguir') {
       seguirPasso();
     } else {
@@ -738,6 +756,18 @@ function montar(guia = false) {
     rolarPelaFaixa(raiz.querySelector('.tutorial-card'));
     arrastarPeloTitulo(raiz.querySelector('.tutorial-card'));
     pegarFone();
+  }
+}
+
+/** Ver o resto da tela: os outros passos entram depois dos essenciais (14/12/2026). */
+function verOResto() {
+  const resto = estado.resto.filter((p) => achar(p));
+  estado.resto = [];
+  estado.passos = estado.passos.concat(resto);
+  if (resto.length) {
+    irPara(estado.n + 1);
+  } else {
+    mostrarPasso(); // a tela mudou: sem o botão
   }
 }
 
@@ -773,6 +803,7 @@ function mostrarPasso() {
   raiz.querySelector('#tutorialTitulo').textContent = passo.titulo;
   raiz.querySelector('#tutorialTexto').textContent = passo.texto;
   raiz.querySelector('.tutorial-acoes').hidden = !ultimo;
+  raiz.querySelector('[data-tutorial="resto"]').hidden = !estado.resto.some((p) => achar(p));
   mostrarControles();
   definirLeitor(() => passo.titulo + '. ' + passo.texto);
   falar(passo.titulo + '. ' + passo.texto);
@@ -781,9 +812,11 @@ function mostrarPasso() {
   const card = raiz.querySelector('.tutorial-card');
   card.style.width = larguraDoCard() + 'px';
   const hCard = estado.guia ? 0 : card.offsetHeight;
-  const alvo = parteVisivel(achado, hCard);
+  // A voz, ao começar, pode redesenhar a tela (o card Ouvir da visita): o elemento achado antes já não vale.
+  const elemento = achado.isConnected ? achado : achar(passo) || achado;
+  const alvo = parteVisivel(elemento, hCard);
   estado.alvo = alvo;
-  rolarAte(alvo, hCard, alvo !== achado);
+  rolarAte(alvo, hCard, alvo !== elemento);
   conferirRolagem();
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
@@ -1051,7 +1084,11 @@ function desenharPassoDoTreino(passo, el) {
   continuar.textContent = passo.tipo === 'fim' ? 'Pronto' : 'Continuar';
   mostrarControles();
   definirLeitor(() => passo.titulo + '. ' + passo.pede);
-  falar(passo.titulo + '. ' + passo.pede);
+  const fala = passo.titulo.replace(/[.!?]$/, '') + (passo.titulo.endsWith('!') ? '! ' : '. ') + passo.pede;
+  // "Ótimo!" numa fala só (14/12/2026): sozinho, era cortado pelo próximo passo, ou pela tela (a Chegada cala a voz).
+  falar((t.acertou ? 'Ótimo! ' : '') + fala);
+  t.acertou = false;
+  estado.fala = fala; // "ouvir de novo" repete só o passo
   const card = raiz.querySelector('.tutorial-card');
   card.style.width = larguraDoCard() + 'px';
   estado.alvo = el;
@@ -1073,6 +1110,7 @@ function errouNoTreino(detalhe) {
   const raiz = estado.raiz;
   raiz.querySelector('#tutorialTexto').textContent = detalhe || passo.erro;
   definirLeitor(() => 'Tente de novo. ' + (detalhe || passo.erro));
+  t.acertou = false;
   falar('Tente de novo. ' + (detalhe || passo.erro));
   if (t.erros >= 2) {
     raiz.querySelector('.tutorial-destaque').classList.add('tutorial-pulsando');
@@ -1093,7 +1131,10 @@ async function acertouNoTreino() {
   t.feitos.push({n: t.n, tela: location.hash});
   mostrarControles();
   retornoDoTreino('✓ Ótimo! Próximo passo', 'ok');
-  falar('Ótimo!');
+  if (voz.falando) {
+    pausarVoz(); // a instrução do passo já feito
+  }
+  t.acertou = true; // o "Ótimo!" é falado junto com o próximo passo
   const raiz = estado.raiz;
   raiz.querySelector('[data-tutorial="mostrar"]').hidden = true;
   raiz.querySelector('[data-tutorial="continuar"]').hidden = true;
@@ -1236,6 +1277,11 @@ function limites(alvo) {
   const embaixo = alvo.closest('#appFooter');
   const fundoDe = (el) => (el && el.getBoundingClientRect().height ? el.getBoundingClientRect().bottom : 0);
   let topo = emCima ? caixa.top : Math.max(fundoDe(barra), fundoDe(header));
+  const area = alvo.closest('#areaConteudo');
+  if (area) {
+    // A área começa abaixo de todas as barras do alto, também a faixa da visita (Início, Modo Bolso, Ouvir).
+    topo = Math.max(topo, area.getBoundingClientRect().top);
+  }
   let base = altura;
   if (!embaixo && rodape && rodape.getBoundingClientRect().height) {
     base = Math.min(base, rodape.getBoundingClientRect().top);
@@ -1304,9 +1350,18 @@ function posicionar() {
     return;
   }
   if (!alvo.isConnected) {
-    if (!estado.treino && !estado.escolhendo) {
-      mostrarPasso(); // a tela redesenhou: acha o elemento de novo
+    if (estado.treino || estado.escolhendo) {
+      return;
     }
+    // A tela redesenhou: acha o elemento de novo, sem recomeçar a fala (14/12/2026: a fala redesenhava a tela, que
+    // recomeçava a fala, sem fim).
+    const novo = achar(estado.passos[estado.n]);
+    if (!novo) {
+      mostrarPasso(); // sumiu: tira o passo e segue
+      return;
+    }
+    estado.alvo = parteVisivel(novo, estado.guia ? 0 : raiz.querySelector('.tutorial-card').offsetHeight);
+    posicionar();
     return;
   }
   if (estado.guia) {

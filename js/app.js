@@ -7,7 +7,7 @@
 import {carregarPreferencias} from './core/preferencias.js';
 import {siglaDoCargo} from './core/cargos.js';
 import {iniciarBotaoVoz, definirLeitor} from './core/voz.js';
-import {iniciarCasca, avisar, marcarTelaAtual} from './casca.js';
+import {iniciarCasca, avisar, manterAviso, marcarTelaAtual} from './casca.js';
 import {iniciarTutoriais} from './componentes/tutorial.js';
 import {iniciarBarraConexao, sessaoAtual, sairDaConferencia, abrirPainelConexao, chamarNaConferencia,
   conferenciasComSessao, conferenciasGuardadas, esquecerSessoesGuardadas, salvarSessoes, trancarSessoesGuardadas,
@@ -777,13 +777,22 @@ function conferirVersaoAoVoltar(registro) {
 }
 
 /** Quanto o "Procurar atualização" espera a versão nova baixar. */
-const ESPERA_BAIXAR_MS = 60000;
+const ESPERA_BAIXAR_MS = 5 * 60000;
 
 /**
  * "Procurar atualização", no menu ⋮ (14/12/2026): o app instalado só procura ao abrir do zero ou uma vez por hora. Achou:
- * o card "Versão Nova" aparece, também se a pessoa já o tinha fechado. Não achou: diz que esta é a mais nova.
+ * o card "Versão Nova" aparece, também se a pessoa já o tinha fechado. Não achou: diz que esta é a mais nova. O aviso
+ * "Procurando" ou "Baixando" fica na tela até o card, ou a resposta, aparecer.
  */
 async function procurarAtualizacao() {
+  try {
+    await buscarVersaoNova();
+  } finally {
+    manterAviso('');
+  }
+}
+
+async function buscarVersaoNova() {
   const registro = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration().catch(() => null);
   if (!registro) {
     avisar('Aqui não dá para procurar. Feche o app e abra de novo.');
@@ -794,7 +803,7 @@ async function procurarAtualizacao() {
       avisar('Sem internet. Procure de novo quando ela voltar.');
       return;
     }
-    avisar('Procurando versão nova…');
+    manterAviso('Procurando versão nova…');
     try {
       await registro.update();
     } catch (erro) {
@@ -804,7 +813,7 @@ async function procurarAtualizacao() {
   }
   const novo = registro.installing;
   if (novo) {
-    avisar('Achei uma versão nova. Baixando…');
+    manterAviso('Achei uma versão nova. Baixando…');
     await new Promise((pronto) => {
       novo.addEventListener('statechange', pronto, {once: true});
       setTimeout(pronto, ESPERA_BAIXAR_MS);

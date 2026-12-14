@@ -7,6 +7,7 @@
  *   'fieldset', quando a visualização e a edição têm cartões com o mesmo título.
  * O passo cujo elemento não está na tela (sem permissão, lista vazia, outro modo da tela) é pulado: por isso uma
  * tela pode ter passos da visualização e da edição juntos.
+ * - resto (14/12/2026): os passos que só aparecem com "Ver o resto da tela". Em passos, ficam de 4 a 6, o essencial.
  * Escrever como se fala com quem usa pouco o celular: frases curtas, o que o botão faz e quando usar.
  */
 
@@ -42,7 +43,7 @@ const ICONES_DO_CARTAO = (oQue) => ({alvo: '.botao-item', titulo: 'Os ícones do
 const SEM_INTERNET = (onde) => ({alvo: onde, titulo: 'Sem internet',
   texto: 'Os dados guardados no celular ficam trancados. Digite a sua senha do app para abri-los.'});
 
-/** @type {!Object<string, {titulo: string, passos: !Array<!Object>}>} */
+/** @type {!Object<string, {titulo: string, passos: !Array<!Object>, resto: (!Array<!Object>|undefined)}>} */
 export const TUTORIAIS = {
   pessoas: {
     titulo: 'Pessoas',
@@ -222,37 +223,34 @@ export const TUTORIAIS = {
   visita: {
     titulo: 'Registrar visita',
     passos: [
-      VOLTAR,
+      {alvo: '.btn-toque', titulo: 'Os 4 toques',
+        texto: 'Toque ao sair de casa, ao chegar na família, ao sair dela e ao voltar. O app anota as horas.'},
+      {alvo: '.faixa-ouvir-card', titulo: 'Ouvir',
+        texto: 'O app lê a oração e o que aconteceu na última visita. Ouça antes de bater na porta.'},
+      {secao: 'Dupla', titulo: 'Dupla', texto: 'Marque quem foi com você.'},
+      {alvo: '#vis_relato', titulo: 'Relato',
+        texto: 'Conte como foi a visita. Para falar em vez de digitar, toque no campo e depois em Falar.'},
+      {alvo: '#vis_combinados', titulo: 'O que combinamos',
+        texto: 'Escreva o que ficou combinado. A próxima visita começa por aqui.'},
+      {alvo: '[data-visita="salvar"]', titulo: 'Salvar a visita',
+        texto: 'Toque aqui no fim. Sem internet, a visita fica no celular e é enviada depois.'},
+    ],
+    resto: [
       {secao: 'Antes de bater na porta', titulo: 'Antes de bater na porta',
         texto: 'A oração antes da visita e, se houver, o que aconteceu na última visita.'},
-      {alvo: '.faixa-ouvir-card', titulo: 'Ouvir',
-        texto: 'Toque em Ouvir para abrir os botões: o app lê a oração, o que foi combinado e o relato da última ' +
-          'visita. Os interruptores escolhem o que ele lê sozinho no Início e no Modo Bolso.'},
-      {alvo: '.btn-toque', titulo: 'Os 4 toques',
-        texto: 'Toque ao sair de casa, ao chegar na família, ao sair da família e ao chegar de volta. O app anota a ' +
-          'hora de cada um: é o tempo de deslocamento e da visita.'},
       {alvo: '[data-meio]', perto: '.visita-chips', titulo: 'Vou de',
         texto: 'Como você vai até a família: a pé, de ônibus, de carro…'},
       {alvo: '[data-visita="passada"]', titulo: 'Visita que já aconteceu',
         texto: 'Esqueceu de registrar na hora? Toque aqui para escrever a data e o horário de uma visita já feita.'},
       {alvo: '#vis_data', titulo: 'Data da visita', texto: 'O dia em que a visita aconteceu.'},
-      {secao: 'Dupla', titulo: 'Dupla',
-        texto: 'Marque quem foi com você. Quem registra é você; a visita aparece para os dois.'},
-      {alvo: '#vis_relato', titulo: 'Relato',
-        texto: 'Como foi a visita e o que a família contou. Toque no campo e depois em Falar para ditar. Só os ' +
-          'vicentinos da conferência leem.'},
-      {alvo: '#vis_combinados', titulo: 'O que combinamos',
-        texto: 'O que ficou combinado para a próxima visita. Ela começa lendo isto.'},
       {alvo: '[data-visita="auxilio"]', titulo: 'Auxílios entregues',
         texto: 'Cesta básica, remédio, roupa… Escolha o tipo e a quantidade.'},
       {secao: 'Fé', titulo: 'Fé', texto: 'Se rezaram juntos e se falaram de fé.'},
       {secao: 'Como a família está', titulo: 'Como a família está',
         texto: 'Opcional. Escolha o rosto que mostra como a família está em cada parte da vida. Ajuda a ver, com o ' +
           'tempo, se a vida da família melhora.'},
-      {alvo: '[data-visita="salvar"]', titulo: 'Salvar a visita',
-        texto: 'Grava no celular e envia assim que houver internet. Enquanto não salvar, o que você escreveu fica ' +
-          'guardado neste celular.'},
       {alvo: '[data-visita="descartar"]', titulo: 'Descartar', texto: 'Apaga este registro, se começou por engano.'},
+      VOLTAR,
       AJUDA,
     ],
   },
@@ -558,6 +556,11 @@ export const TREINOS = {
       {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Chegada', titulo: 'Chegando à família',
         pede: 'Toque em Chegada, ao chegar à casa da família.',
         erro: 'O mesmo botão azul grande, no alto da tela, mudou de nome. Toque nele ao chegar.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Saída', titulo: 'Saindo da família',
+        pede: 'Toque em Saída, ao sair da casa da família.', erro: 'É o botão azul grande, no alto da tela.'},
+      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Término', titulo: 'De volta',
+        pede: 'Toque em Término, ao chegar de volta.', erro: 'É o mesmo botão azul grande, no alto da tela.'},
+      // Na casa da família, o celular fica guardado: o registro é feito depois dos 4 toques (14/12/2026).
       {alvo: '[data-parceiro]', perto: '.visita-chips', tipo: 'tocar', opcional: true, pularSeExiste: '[data-parceiro][aria-pressed="true"]',
         titulo: 'Sua dupla', pede: 'Toque no nome de quem foi com você.',
         erro: 'Em "Dupla", toque no nome de um vicentino. A Regra pede a visita de preferência em dupla.'},
@@ -568,10 +571,6 @@ export const TREINOS = {
       {alvo: '[data-simnao="rezou"]', perto: '.visita-chips', tipo: 'tocar', pularSeExiste: '[data-simnao="rezou"][aria-pressed="true"]',
         titulo: 'Fé', pede: 'Vocês rezaram juntos? Toque em Sim ou Não.',
         erro: 'Em "Rezamos juntos?", toque em Sim ou em Não.'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Saída', titulo: 'Saindo da família',
-        pede: 'Toque em Saída, ao sair da casa da família.', erro: 'É o botão azul grande, no alto da tela.'},
-      {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Término', titulo: 'De volta',
-        pede: 'Toque em Término, ao chegar de volta.', erro: 'É o mesmo botão azul grande, no alto da tela.'},
       {alvo: '[data-visita="salvar"]', tipo: 'tocar', espera: {em: /^#familias\//, msg: '#msgVisita.erro'}, titulo: 'Salvar',
         pede: 'Toque em Salvar a visita.', erro: 'Role até o fim da tela: é o botão azul "Salvar a visita".'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',

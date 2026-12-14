@@ -282,10 +282,11 @@ export function lerAvulso(texto) {
 /**
  * Lê uma lista que não é a do tocador (o Início fora do Modo Bolso lê só os grupos marcados; 03/12/2026). Pausar corta.
  * @param {!Array<{titulo: string, texto: string}>} lista
+ * @param {boolean=} noSilencio Lê também da Chegada à Saída (a ajuda, fora do uso real; 14/12/2026).
  * @return {!Promise<void>}
  */
-export async function lerSequencia(lista) {
-  if (silencio() || !lista.length) {
+export async function lerSequencia(lista, noSilencio = false) {
+  if ((silencio() && !noSilencio) || !lista.length) {
     return;
   }
   pausar();
