@@ -22,6 +22,8 @@ const REPETIR_DEPOIS_MS = {conferencias: 8000, perfil: 8000, listar: 8000, lista
 /** Ações em que a pessoa está esperando, sem repetição: só o aviso. */
 const SO_AVISAR = ['pedir_codigo', 'criar_senha'];
 const AVISO_MS = 8000;
+/** O aviso "O servidor está demorando" sai 1 s depois da repetição; se a resposta chegar antes, não sai (11/12/2026). */
+const ATRASO_DO_AVISO_MS = 1000;
 
 /** "demorando": {detail: {acao, repetindo}} */
 export const eventosServidor = new EventTarget();
@@ -92,7 +94,7 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
   const corpo = JSON.stringify({...campos, acao});
   const repetirEm = REPETIR_DEPOIS_MS[acao];
   if (!repetirEm) {
-    const aviso = SO_AVISAR.includes(acao) ? setTimeout(() => avisarDemora(acao, false), AVISO_MS) : 0;
+    const aviso = SO_AVISAR.includes(acao) ? setTimeout(() => avisarDemora(acao, false), AVISO_MS + ATRASO_DO_AVISO_MS) : 0;
     try {
       return await umPedido(urlApi, corpo, esperaMs, new AbortController());
     } finally {
@@ -152,12 +154,14 @@ function comRepeticao(urlApi, acao, corpo, esperaMs, repetirEm) {
     let pendentes = 0;
     let acabou = false;
     let relogio = 0;
+    let relogioDoAviso = 0;
     const acabar = (fn, valor) => {
       if (acabou) {
         return;
       }
       acabou = true;
       clearTimeout(relogio);
+      clearTimeout(relogioDoAviso);
       controles.forEach((c) => c.abort());
       fn(valor);
     };
@@ -176,8 +180,8 @@ function comRepeticao(urlApi, acao, corpo, esperaMs, repetirEm) {
     lancar();
     relogio = setTimeout(() => {
       if (!acabou && navigator.onLine) {
-        avisarDemora(acao, true);
         lancar();
+        relogioDoAviso = setTimeout(() => avisarDemora(acao, true), ATRASO_DO_AVISO_MS);
       }
     }, repetirEm);
   });

@@ -571,6 +571,12 @@ body.tema-claro .badge-status-nuvem {
   background-color: var(--md-surface-2);
 }
 
+/* O ícone da Ajuda, 50% maior (14/12/2026): é o que se procura na tela. A altura do botão não muda. */
+.barra-tela-ajuda svg {
+  width: 2rem;
+  height: 2rem;
+}
+
 /* Até ser tocado nesta tela: o ícone pulsa (tamanho e brilho, perceptível sem cor) */
 .barra-tela-ajuda.pulsando svg {
   animation: pulsoAjuda 1.4s ease-in-out infinite;
@@ -661,15 +667,37 @@ body.sem-animacoes .tutorial-destaque {
 }
 
 .tutorial-fechar {
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-right: -0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
   background: none;
   border: none;
   border-radius: 999px;
   color: var(--md-on-surface-variant);
-  font-size: 1.05rem;
   cursor: pointer;
+}
+
+.tutorial-fechar svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: currentColor;
+}
+
+.tutorial-fechar:active {
+  background-color: var(--md-surface-1);
+}
+
+.tutorial-fechar:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tutorial-controles {
+  display: flex;
+  margin-right: -0.6rem;
 }
 
 .tutorial-titulo {
@@ -691,35 +719,8 @@ body.sem-animacoes .tutorial-destaque {
   gap: 0.75rem;
 }
 
-.tutorial-passo {
-  min-width: 3.25rem;
-  height: 2.9rem;
-  padding: 0 1rem;
-  background-color: var(--md-surface-1);
-  border: 1px solid var(--md-border-soft);
-  border-radius: 999px;
-  color: var(--md-on-surface);
-  font: inherit;
-  font-size: 1.6rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.tutorial-passo:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.tutorial-seguir {
-  background-color: var(--md-secondary);
-  border-color: var(--md-secondary);
-  color: #ffffff;
-}
-
-.tutorial-pronto {
-  font-size: 1rem;
-  padding: 0 1.4rem;
+.tutorial-acoes .tutorial-opcao {
+  flex: 1;
 }
 
 /* ==========================================================================
@@ -2530,6 +2531,136 @@ body.tema-claro .link-perigo {
 body.sem-animacoes .tutorial-destaque.tutorial-pulsando {
   animation: none;
   outline-width: 6px;
+}
+
+/* Ajuda com voz (11/12/2026, tutorial.js): no lugar do card perto do alvo, uma faixa fina embaixo (no alto, quando o
+   alvo está embaixo), um anel no alvo sem escurecer a tela e, no treino, um círculo pulsando onde tocar. */
+.tutorial-guia .tutorial-destaque {
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45);
+  outline: 3px solid #ffffff;
+}
+
+.tutorial-guia .tutorial-seta {
+  display: none;
+}
+
+.tutorial-guia .tutorial-card {
+  touch-action: none; /* arrastar na faixa rola a tela (tutorial.js, rolarPelaFaixa) */
+  max-height: 42vh;
+  overflow-y: auto;
+  padding: 0.5rem 0.85rem 0.6rem;
+  border-width: 2px;
+  border-color: var(--md-secondary);
+}
+
+.tutorial-guia .tutorial-titulo {
+  margin-bottom: 0.15rem;
+  font-size: 1rem;
+}
+
+.tutorial-guia .tutorial-texto {
+  margin-bottom: 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* O olho fechado (14/12/2026): o título e o texto saem da vista, mas o leitor de tela continua lendo. */
+.tutorial-sem-texto .tutorial-titulo,
+.tutorial-sem-texto .tutorial-texto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tutorial-guia.tutorial-sem-texto .tutorial-card {
+  padding-bottom: 0.25rem;
+}
+
+/* A tarefa e o passo, e os controles (13/12/2026). Com letra grande, os controles descem para a linha de baixo. */
+.tutorial-guia .tutorial-topo {
+  flex-wrap: wrap;
+  column-gap: 0.25rem;
+  margin-bottom: 0.4rem;
+}
+
+.tutorial-guia .tutorial-contagem {
+  flex: 1 1 4.75rem;
+  min-height: 3rem;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--md-on-surface);
+  cursor: grab;
+  touch-action: none; /* arrasta a faixa (tutorial.js, arrastarPeloTitulo) */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Linhas tracejadas sobre e sob o texto (14/12/2026): mostram que dá para arrastar por aqui */
+.tutorial-guia .tutorial-contagem::before,
+.tutorial-guia .tutorial-contagem::after {
+  content: "";
+  display: block;
+  border-top: 2px dashed var(--md-on-surface-variant);
+}
+
+.tutorial-guia .tutorial-contagem::before {
+  margin-bottom: 0.25rem;
+}
+
+.tutorial-guia .tutorial-contagem::after {
+  margin-top: 0.25rem;
+}
+
+.tutorial-guia .arrastando .tutorial-contagem {
+  cursor: grabbing;
+}
+
+.tutorial-guia .tutorial-controles {
+  flex: 1 1 14.5rem;
+  max-width: 18rem;
+  margin-left: auto;
+}
+
+.tutorial-guia .tutorial-fechar {
+  flex: 1 1 2.5rem;
+  width: auto;
+  color: var(--md-on-surface);
+}
+
+.tutorial-toque {
+  position: fixed;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: -1.75rem 0 0 -1.75rem;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.8);
+  animation: pulsoToque 1.2s ease-out infinite;
+}
+
+.tutorial-toque[hidden] {
+  display: none;
+}
+
+@keyframes pulsoToque {
+  0% { transform: scale(0.6); opacity: 1; }
+  70% { transform: scale(1.15); opacity: 0.85; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+body.sem-animacoes .tutorial-toque {
+  animation: none;
 }
 
 /* Card "Ambiente de treino" (07/12/2026, fase de treino; dev_local/treino_no_cc.md): vermelho, acima da barra da tela,

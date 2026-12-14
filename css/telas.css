@@ -1656,6 +1656,43 @@ body.tema-claro .tela-visita input[type="date"], body.tema-claro .tela-visita in
   margin: 0.75rem 0 0;
 }
 
+/* Tela "Como fazer…" (js/telas/como_fazer.js, 11/12/2026) */
+.tela-como-fazer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-bottom: 1.5rem;
+}
+
+.cf-parte + .cf-parte {
+  border-top: 1px solid var(--md-border-subtle);
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+}
+
+.cf-parte-titulo {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.cf-parte-passos {
+  margin: 0 0 0.75rem;
+  padding-left: 1.4rem;
+  line-height: 1.5;
+}
+
+.cf-parte-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cf-parte-botoes button {
+  min-height: 48px;
+  width: auto;
+  padding: 0.6rem 1.2rem;
+}
+
 /* Tela "Como o app guarda e envia" (js/telas/como_funciona.js) */
 .tela-como-funciona {
   display: flex;
@@ -2104,6 +2141,56 @@ body.tema-claro .tela-visita input[type="date"], body.tema-claro .tela-visita in
 
 .sobre-resposta p {
   margin: 0 0 0.6rem;
+}
+
+/* Card "Instalar no celular", abaixo do Entrar (js/componentes/instalar.js; 13/12/2026) */
+.card-instalar {
+  background-color: var(--ssvp-blue); /* o mesmo fundo do botão Entrar (13/12/2026) */
+  border-color: var(--ssvp-blue);
+  border-radius: var(--raio-botao-barra);
+}
+
+.card-instalar summary,
+.card-instalar summary::after,
+.card-instalar .sobre-resposta,
+.card-instalar .sobre-resposta strong {
+  color: #ffffff;
+}
+
+/* Dentro do card azul, o botão inverte: fundo branco e letra azul. */
+.card-instalar .btn-submit {
+  background-color: #ffffff;
+  color: var(--ssvp-blue);
+}
+
+.card-instalar .btn-submit:active {
+  background-color: #dbeafe;
+}
+
+.card-instalar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.card-instalar-titulo svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+  fill: currentColor;
+}
+
+.card-instalar .btn-submit {
+  width: 100%;
+}
+
+.card-instalar ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.35rem;
+}
+
+.card-instalar li + li {
+  margin-top: 0.4rem;
 }
 
 .sobre-resposta ul {

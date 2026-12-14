@@ -35,6 +35,14 @@ export function definirFone(fn) {
 }
 
 /**
+ * Quem está com o fone agora (a ajuda guarda e devolve ao fechar, 11/12/2026).
+ * @return {{fn: ?function(string): void, ligado: boolean}}
+ */
+export function estadoDoFone() {
+  return {fn: comandoDoFone, ligado};
+}
+
+/**
  * Silêncio na casa da família (30/11/2026): enquanto devolver true (da Chegada à Saída), nada é lido em voz alta, nem
  * pela faixa, nem pelo fone, nem pelo tocador.
  * @type {function(): boolean}

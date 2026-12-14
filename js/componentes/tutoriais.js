@@ -225,8 +225,9 @@ export const TUTORIAIS = {
       VOLTAR,
       {secao: 'Antes de bater na porta', titulo: 'Antes de bater na porta',
         texto: 'A oração antes da visita e, se houver, o que aconteceu na última visita.'},
-      {alvo: '.btn-ouvir-visita', titulo: 'Ouvir a última visita',
-        texto: 'O app lê o que foi combinado e o relato da última visita.'},
+      {alvo: '.faixa-ouvir-card', titulo: 'Ouvir',
+        texto: 'Toque em Ouvir para abrir os botões: o app lê a oração, o que foi combinado e o relato da última ' +
+          'visita. Os interruptores escolhem o que ele lê sozinho no Início e no Modo Bolso.'},
       {alvo: '.btn-toque', titulo: 'Os 4 toques',
         texto: 'Toque ao sair de casa, ao chegar na família, ao sair da família e ao chegar de volta. O app anota a ' +
           'hora de cada um: é o tempo de deslocamento e da visita.'},
@@ -271,6 +272,80 @@ export const TUTORIAIS = {
   },
 };
 
+/** Telas da diretoria e do suporte (10/12/2026, passo (a) de dev_local/ajuda_no_app.md). */
+Object.assign(TUTORIAIS, {
+  consolidacao: {
+    titulo: 'Consolidação',
+    passos: [
+      {alvo: '.consolidacao-raizes', titulo: 'De quem são os números',
+        texto: 'Se você tem cargo em mais de um lugar, escolha aqui: a conferência, o Conselho Particular ou o Central.'},
+      {alvo: '.consolidacao-caminho', titulo: 'Onde você está',
+        texto: 'Mostra a unidade aberta. Toque num nome do caminho para voltar a ela.'},
+      {alvo: '[data-dobra="alertas"], .consolidacao-alertas', titulo: 'Precisa de atenção',
+        texto: 'O que merece um olhar agora, como famílias sem visita há muito tempo. Se nada precisa, aparece um ✅.'},
+      {alvo: '[data-dobra="numeros"], .consolidacao-indicadores', titulo: 'Números do mês',
+        texto: 'Famílias, vicentinos e visitas do mês. Cada número tem uma frase que explica o que ele quer dizer.'},
+      {alvo: '.consolidacao-unidades', titulo: 'Unidades',
+        texto: 'As conferências, ou os conselhos, em ordem alfabética. Toque numa para ver os números dela. Comparar ' +
+          'serve para ajudar, não para competir.'},
+      {alvo: '.consolidacao-nota', titulo: 'Quando foi calculado',
+        texto: 'Os números são recalculados toda noite. Só números: nomes e relatos ficam na conferência.'},
+      AJUDA,
+    ],
+  },
+  backups: {
+    titulo: 'Backups',
+    passos: [
+      {alvo: '.tela-backups .md-card', titulo: 'Os dados estão guardados?',
+        texto: 'Quando foi o último backup da conferência e quantos estão guardados. Se algo precisar de você, o aviso ' +
+          'aparece aqui.'},
+      {secao: 'Backups guardados', titulo: 'Backups guardados',
+        texto: 'Cada backup, com a data e a hora, e por que ele fica guardado: um dos mais recentes, o da semana ou o do ' +
+          'mês.'},
+      {secao: 'Como funciona', titulo: 'Como funciona',
+        texto: 'De madrugada, o Conselho Central copia a planilha da conferência, se algo mudou. Para trazer de volta ' +
+          'algum dado, fale com o suporte do seu Conselho Particular.'},
+      AJUDA,
+    ],
+  },
+  dados_conferencia: {
+    titulo: 'Dados da conferência',
+    passos: [
+      {alvo: '#dc_nome_conferencia', titulo: 'Nome da conferência',
+        texto: 'Quem muda o nome é o suporte do Conselho Particular. Para o presidente, ele aparece só para ler.'},
+      {alvo: '#dc_dia_reuniao', titulo: 'Dia da reunião', texto: 'Toque e escolha o dia da semana das reuniões.'},
+      {alvo: '#dc_horario_reuniao', titulo: 'Horário', texto: 'A hora em que a reunião começa.'},
+      {alvo: '#dc_local_reuniao', titulo: 'Local', texto: 'Onde a conferência se reúne, como o salão paroquial.'},
+      {alvo: '#dc_endereco_reuniao', titulo: 'Endereço', texto: 'Rua e número, e o bairro.'},
+      {alvo: '#dcMapa', titulo: 'Abrir no Google Maps', texto: 'Confira no mapa se o endereço está certo.'},
+      {alvo: '#dcBuscarPosicao', titulo: 'Buscar a posição',
+        texto: 'Acha o ponto no mapa pelo endereço escrito. Confira e toque em Salvar.'},
+      {alvo: '#dc_posicao', titulo: 'Posição no mapa',
+        texto: 'Os dois números do ponto da reunião. É de perto dele que saem os comércios de treino.'},
+      {secao: 'Decididos pelo conselho', titulo: 'Decididos pelo conselho',
+        texto: 'A sigla, o Conselho Particular e a situação não mudam aqui: quem decide é o conselho.'},
+      {alvo: '#btnSalvarDadosConferencia', titulo: 'Salvar',
+        texto: 'Precisa de internet. Depois de salvar, o botão vira Voltar.'},
+      AJUDA,
+    ],
+  },
+  comercios_treino: {
+    titulo: 'Comércios de treino',
+    passos: [
+      {alvo: '.tela-comercios-treino .tela-texto', titulo: 'Comércios perto da reunião',
+        texto: 'Mercados, padarias e farmácias perto do local da reunião, os mais perto primeiro. Eles viram famílias ' +
+          'de treino, para os vicentinos praticarem as visitas.'},
+      {alvo: '#contadorTreino', titulo: 'Quantos já foram confirmados',
+        texto: 'Cada conferência tem até 6 comércios de treino.'},
+      {alvo: '.botao-mapa', titulo: 'Ver no Google Maps',
+        texto: 'Abra antes de confirmar, para ver se o comércio existe mesmo.'},
+      {alvo: '[data-confirmar]', titulo: 'Confirmar',
+        texto: 'O comércio vira uma família assistida de treino, com Gerente e 2 Atendentes.'},
+      AJUDA,
+    ],
+  },
+});
+
 /** Tutoriais das telas restantes: o botão Ajuda fica em todas (22/11/2026). */
 Object.assign(TUTORIAIS, {
   login: {
@@ -285,6 +360,8 @@ Object.assign(TUTORIAIS, {
       {alvo: '#iptEmail', titulo: 'Seu e-mail', texto: 'Escreva o e-mail cadastrado na conferência.'},
       {alvo: '#iptSenha', titulo: 'Sua senha', texto: 'Escreva a sua senha. Toque no olho para ver o que digitou.'},
       {alvo: '#btnEntrar', titulo: 'Entrar', texto: 'Com tudo preenchido, toque aqui.'},
+      {alvo: '#cardInstalar', titulo: 'Instalar',
+        texto: 'Toque para pôr o ícone do app na tela do aparelho. Se o app já foi aberto pelo ícone, isto não aparece.'},
       {alvo: '#btnPrimeiroAcesso', titulo: 'Primeiro acesso ou esqueci a senha',
         texto: 'Escreva o e-mail e toque aqui. Você recebe um código por e-mail para criar a senha. Pode levar alguns ' +
           'minutos; olhe também o spam.'},
@@ -341,6 +418,9 @@ Object.assign(TUTORIAIS, {
         texto: 'Para o iPhone, ou se a agenda não abrir: exporte os contatos em um arquivo .vcf e abra aqui.'},
       {alvo: '#impLista', titulo: 'Quem importar',
         texto: 'Marque quem entra e escolha o papel de cada um. Quem já está na conferência aparece desmarcado.'},
+      {alvo: '.escolha-exibicao', titulo: 'Nome nas listas e na ata',
+        texto: 'Toque nas partes do nome para escolher como a pessoa aparece, por exemplo José Maria. Para um apelido, ' +
+          'toque em Escrever outro nome.'},
       {alvo: '#impImportar', titulo: 'Importar', texto: 'Cadastra os marcados. Vai para a planilha assim que houver internet.'},
       AJUDA,
     ],
@@ -359,12 +439,103 @@ Object.assign(TUTORIAIS, {
   },
 });
 
+/** Quem foi cadastrado no treino, com qualquer nome (13/12/2026, js/core/pessoa_treino.js). */
+const CARTAO_DE_TREINO = {alvo: '#listaPessoas .cartao-pessoa', deTreino: true, tipo: 'tocar',
+  titulo: 'A pessoa de treino', pede: 'Toque no cartão destacado: é a pessoa que você cadastrou no treino.',
+  erro: 'Toque no cartão destacado. No treino, só vale a pessoa que você cadastrou no treino.',
+  semAlvo: 'Não achei a pessoa de treino na lista. Faça antes "Cadastrar", em Como fazer… no Menu.'};
+
 /**
  * Treinos: a pessoa faz cada passo de verdade (22/11/2026). O treino grava: a conferência de teste volta ao estado inicial
- * pelo presidente. Passo: {alvo, tipo: 'tocar'|'escrever'|'fim', titulo, pede, erro, pularEm?, pularSeExiste?,
- * textoDoBotao?, opcional?, semAlvo?, exemplo?, espera?}.
+ * pelo presidente. Treino: {titulo, inicio?, passos}; inicio: a tela em que o treino começa (o app vai até ela).
+ * Passo: {alvo, tipo: 'tocar'|'escrever'|'escolher'|'fim', titulo, pede, erro, pularEm?, pularSeExiste?, pularSeMarcado?,
+ * textoDoBotao?, comTexto?, confere?, opcional?, semAlvo?, exemplo?, espera?}.
+ * - comTexto: só o elemento com este texto. deTreino: só o cartão de quem foi cadastrado no treino.
+ * - escolher: os toques dentro do alvo são livres, e a pessoa segue em Continuar, se o campo não estiver vazio.
+ * - confere: o que foi escrito precisa passar (função do valor); se não, "Tente de novo" com o erro.
+ * - pularSeMarcado: o elemento já está marcado (aria-pressed): o passo já foi feito.
+ * - voltaCom: o botão que desfaz o toque deste passo (Cancelar), para o Passo anterior voltar a ele.
+ * - espera: depois do toque, espera a tela chegar em espera.em (hash); se a mensagem espera.msg aparecer, errou.
  */
+/**
+ * Nome e sobrenome: duas palavras ou mais, sem contar "da", "dos", "e"… (o vicentino escolhe o nome; 13/12/2026).
+ * @param {string} nome
+ * @return {boolean}
+ */
+export const temSobrenome = (nome) => String(nome).split(/\s+/)
+    .filter((p) => !/^(d[aeo]s?|e)$/i.test(p) && (p.match(/\p{L}/gu) || []).length >= 2).length >= 2;
+
 export const TREINOS = {
+  pessoa_cadastrar: {
+    titulo: 'Cadastrar uma pessoa',
+    inicio: '#pessoas',
+    passos: [
+      {alvo: '.btn-nova-lista', tipo: 'tocar', titulo: 'Nova pessoa',
+        pede: 'Esta pessoa é só para treinar. Ela vai para a planilha, e você pode editar e desativar. Nesta madrugada, ' +
+          'o app apaga sozinho. Para começar, toque em + Nova pessoa, no alto da lista.',
+        erro: 'É o botão "+ Nova pessoa", logo abaixo do título da tela.',
+        semAlvo: 'O seu papel não cadastra pessoas nesta conferência. Peça ao presidente.'},
+      {alvo: '.opcao-papel', comTexto: 'Benfeitor', tipo: 'tocar', titulo: 'O papel',
+        pede: 'Toque em Benfeitor. No treino, a pessoa nova é um benfeitor, que não tem família para visitar.',
+        erro: 'Em "Papel", toque na linha Benfeitor.',
+        semAlvo: 'O seu papel não cadastra benfeitores nesta conferência. Peça ao presidente.'},
+      {alvo: '#novo_nome', tipo: 'escrever', titulo: 'O nome completo',
+        pede: 'Escreva o nome que quiser, com sobrenome. Pode ser inventado, como Maria da Silva. Depois, toque em ' +
+          'Continuar.',
+        erro: 'Só o primeiro nome não basta: escreva também o sobrenome. Ex.: Maria da Silva.',
+        confere: temSobrenome, exemplo: 'Maria da Silva'},
+      {alvo: '.escolha-exibicao, [data-campo="novo_nome_exibicao"]', tipo: 'escolher', campo: '#novo_nome_exibicao',
+        titulo: 'O nome na lista',
+        pede: 'Toque nas partes do nome que vão aparecer na lista. Se já está bom, toque em Continuar.',
+        erro: 'Escolha pelo menos uma parte do nome. Depois, toque em Continuar.'},
+      {alvo: '#btnCadastrarPessoa', tipo: 'tocar', espera: {em: /^#pessoas$/, msg: '#msgNovo.erro'}, titulo: 'Cadastrar',
+        pede: 'O celular e o endereço podem ficar em branco. Toque em Cadastrar, no fim da tela.',
+        erro: 'Role até o fim da tela: é o botão azul "Cadastrar".'},
+      {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
+        pede: 'Você cadastrou a pessoa de treino. Pratique Editar e Desativar ainda hoje, em Como fazer…: de madrugada ela ' +
+          'é apagada.'},
+    ],
+  },
+  pessoa_editar: {
+    titulo: 'Editar uma pessoa',
+    inicio: '#pessoas',
+    passos: [
+      CARTAO_DE_TREINO,
+      {alvo: '[data-acao-detalhe="editar"]', voltaCom: '[data-acao-detalhe="cancelar"]', tipo: 'tocar', titulo: 'Editar', pede: 'Toque em Editar.',
+        erro: 'Role até o fim dos dados: é o botão azul "Editar".',
+        semAlvo: 'O botão Editar não apareceu. Se a pessoa acabou de ser cadastrada, espere a Nuvem ficar verde e ' +
+          'comece de novo.'},
+      {alvo: '#ed_celular', tipo: 'escrever', titulo: 'O celular',
+        pede: 'Escreva um celular com DDD, como (11) 98765-4321. Depois, toque em Continuar.',
+        erro: 'Toque no campo Celular e escreva 10 ou 11 números, com o DDD. Ex.: 11987654321.',
+        confere: (v) => /^\d{10,11}$/.test(v.replace(/\D/g, '')), exemplo: '(11) 98765-4321'},
+      {alvo: '#btnSalvarPessoa', tipo: 'tocar', espera: {em: /^#pessoas$/, msg: '#msgEditar.erro'}, titulo: 'Salvar',
+        pede: 'Toque em Salvar, no fim da tela.', erro: 'Role até o fim da tela: é o botão azul "Salvar".'},
+      {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
+        pede: 'Você mudou o celular da pessoa de treino. Pratique Desativar ainda hoje, em Como fazer…: de madrugada ela ' +
+          'é apagada.'},
+    ],
+  },
+  pessoa_desativar: {
+    titulo: 'Desativar uma pessoa',
+    inicio: '#pessoas',
+    passos: [
+      CARTAO_DE_TREINO,
+      {alvo: '[data-acao-detalhe="desativar"]', voltaCom: '[data-acao-detalhe="cancelar"]', tipo: 'tocar', titulo: 'Desativar', pede: 'Toque em Desativar.',
+        erro: 'Role até o fim dos dados: é o botão vermelho "Desativar".',
+        semAlvo: 'O botão Desativar não apareceu. Só a diretoria desativa; se a pessoa acabou de ser cadastrada, ' +
+          'espere a Nuvem ficar verde e comece de novo.'},
+      {alvo: '#iptMotivo', tipo: 'escrever', titulo: 'O motivo',
+        pede: 'Escreva por que a pessoa está saindo, como "Era um treino do app". Depois, toque em Continuar.',
+        erro: 'Toque no campo Motivo e escreva uma frase curta.', exemplo: 'Era um treino do app.'},
+      {alvo: '#btnConfirmarDesativar', tipo: 'tocar', espera: {em: /^#pessoas$/, msg: '#msgDesativar.erro'},
+        titulo: 'Confirmar', pede: 'Toque em Desativar, embaixo do motivo.',
+        erro: 'É o botão vermelho "Desativar", logo abaixo do campo Motivo.'},
+      {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
+        pede: 'A pessoa de treino saiu da lista e será apagada de madrugada. Fora do treino, nada é apagado: o ' +
+          'histórico fica na planilha.'},
+    ],
+  },
   visita: {
     titulo: 'Registrar uma visita',
     passos: [
@@ -401,13 +572,47 @@ export const TREINOS = {
         pede: 'Toque em Saída, ao sair da casa da família.', erro: 'É o botão azul grande, no alto da tela.'},
       {alvo: '.btn-toque', tipo: 'tocar', textoDoBotao: 'Término', titulo: 'De volta',
         pede: 'Toque em Término, ao chegar de volta.', erro: 'É o mesmo botão azul grande, no alto da tela.'},
-      {alvo: '[data-visita="salvar"]', tipo: 'tocar', espera: 'salvar', titulo: 'Salvar',
+      {alvo: '[data-visita="salvar"]', tipo: 'tocar', espera: {em: /^#familias\//, msg: '#msgVisita.erro'}, titulo: 'Salvar',
         pede: 'Toque em Salvar a visita.', erro: 'Role até o fim da tela: é o botão azul "Salvar a visita".'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
         pede: 'Você registrou uma visita. A Nuvem, na barra de baixo, mostra quando ela chegou à planilha.'},
     ],
   },
 };
+
+/**
+ * Como fazer… (11/12/2026, dev_local/ajuda_no_app.md): as tarefas, cada uma com partes. Parte: {titulo, passos (o que
+ * fazer, em frases curtas), treino (o "Fazer comigo")}. telas: as telas em que a Ajuda oferece a tarefa.
+ * @type {!Array<{id: string, titulo: string, icone: string, telas: !Array<string>, partes: !Array<!Object>}>}
+ */
+export const TAREFAS = [
+  {id: 'pessoa', titulo: 'Pessoa', icone: '👥', telas: ['pessoas', 'pessoa_detalhe', 'pessoa_nova'], partes: [
+    {titulo: 'Cadastrar', treino: 'pessoa_cadastrar', passos: [
+      'Em Pessoas, toque em + Nova pessoa.',
+      'Escolha o papel: vicentino, benfeitor, assistido…',
+      'Escreva o nome completo e toque nas partes do nome que vão aparecer nas listas.',
+      'Preencha o celular e o endereço, se tiver.',
+      'Toque em Cadastrar. A Nuvem mostra quando chegou à planilha.']},
+    {titulo: 'Editar', treino: 'pessoa_editar', passos: [
+      'Em Pessoas, toque no cartão da pessoa.',
+      'Toque em Editar.',
+      'Mude o que for preciso: o nome, o celular, o e-mail ou o endereço.',
+      'Toque em Salvar.']},
+    {titulo: 'Desativar', treino: 'pessoa_desativar', passos: [
+      'Em Pessoas, toque no cartão da pessoa.',
+      'Toque em Desativar. Só a diretoria vê este botão.',
+      'Escreva o motivo, como "mudou de cidade".',
+      'Toque em Desativar de novo, para confirmar. Nada é apagado: o histórico fica na planilha.']},
+  ]},
+  {id: 'visita', titulo: 'Visita', icone: '🚶', telas: ['visitas', 'visita', 'familias', 'familia_detalhe'], partes: [
+    {titulo: 'Registrar', treino: 'visita', passos: [
+      'No Menu, toque em Visitas.',
+      'Toque em Registrar visita, embaixo da família.',
+      'Toque em Início ao sair de casa, em Chegada ao chegar, em Saída ao sair e em Término ao voltar.',
+      'Escreva ou fale o relato: como a família está e o que combinaram.',
+      'Toque em Salvar a visita.']},
+  ]},
+];
 
 /**
  * Qual tutorial vale para o #hash.
@@ -435,6 +640,10 @@ export function chaveDoTutorial(hash) {
     chave = 'como_funciona';
   } else if (base === '#importar') {
     chave = 'importar';
+  } else if (base === '#consolidacao' || base === '#backups') {
+    chave = base.slice(1);
+  } else if (base === '#dados-conferencia' || base === '#comercios-treino') {
+    chave = base.slice(1).replace('-', '_');
   }
   return TUTORIAIS[chave] ? chave : '';
 }

@@ -27,6 +27,7 @@ import * as uso from '../core/uso.js';
 import {TITULO as TITULO_APRESENTACAO} from '../telas/sobre.js';
 import {redesenharBarra} from './barra_tela.js';
 import {abrirCard} from './de_onde_vem.js';
+import {htmlInstalar, ligarInstalar} from './instalar.js';
 
 const CHAVE_ESCOLHA = 'conexao_escolha';
 const CHAVE_SESSOES = 'conexao_sessoes';
@@ -325,6 +326,7 @@ function montarPainel() {
           ${botaoOlho('btnOlhoEntrar')}
         </div></div>
       <button type="submit" class="btn-submit" id="btnEntrar">Entrar</button>
+      ${htmlInstalar()}
       <button type="button" class="link-conexao" id="btnPrimeiroAcesso">Primeiro acesso ou esqueci a senha</button>
       <button type="button" class="link-conexao" id="btnPerdiCelular">Perdi o celular</button>
       <button type="button" class="link-conexao" id="btnOQueE">O que é este app?</button>
@@ -367,6 +369,8 @@ function montarPainel() {
     'msgConexao'].forEach((id) => {
     el[id] = document.getElementById(id);
   });
+
+  ligarInstalar();
 
   const botaoBarra = document.getElementById('statusHeaderBtn');
   if (botaoBarra) {
@@ -738,6 +742,11 @@ function faseDaConferencia(id) {
   }
   const fase = c.fase || (c.status === 'teste' ? 'demonstracao' : c.status === 'ativa' ? 'real' : '');
   return {fase, desde: String(c.fase_desde || '')};
+}
+
+/** @return {string} A fase da conferência em que a pessoa está: demonstracao, treino, real ou ''. */
+export function faseAtual() {
+  return faseDaConferencia(estado.escolha.cf).fase;
 }
 
 /**

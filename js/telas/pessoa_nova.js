@@ -19,6 +19,7 @@ import {definirBarra} from '../componentes/barra_tela.js';
 import {campoConfirmarEmail, ligarConfirmarEmail} from '../componentes/confirmar_email.js';
 import {avisar} from '../casca.js';
 import * as sync from '../core/sync.js';
+import * as pessoaTreino from '../core/pessoa_treino.js';
 import {ligarEndereco} from '../componentes/endereco_busca.js';
 import {ligarCampoData} from '../componentes/campo_data.js';
 import {arrumarCaixa, ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
@@ -328,6 +329,9 @@ async function cadastrar(area, sessao, papel, volta) {
       dados.email = email;
     }
     const pedido = {acao: 'cadastrar_pessoa', temp_uuid: idNovo, id_papel: papel, dados};
+    if (pessoaTreino.cadastrandoNoTreino()) {
+      pedido.treino = true; // a planilha marca e apaga de madrugada (Treino.gs)
+    }
     if (!atendido && temEndereco) {
       pedido.endereco = endereco; // membro: endereço pessoal (pessoas_enderecos)
     }
@@ -346,6 +350,7 @@ async function cadastrar(area, sessao, papel, volta) {
     erro(msg, 'Não deu para guardar no celular: ' + e.message);
     return;
   }
+  await pessoaTreino.cadastrou(sessao.id_conferencia, idNovo); // só no treino (Como fazer…)
   voltar(volta);
   avisar(avisoDaFila(nomeExibicao + ' cadastrado(a).'));
 }

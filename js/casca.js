@@ -59,7 +59,7 @@ function ligarMenuOverflow() {
     overlay.classList.toggle('visivel');
   });
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
+    if (e.target === overlay || e.target.closest('#btnProcurarVersao')) { // procurar versão: app.js
       overlay.classList.remove('visivel');
     }
   });

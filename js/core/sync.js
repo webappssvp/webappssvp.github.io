@@ -57,7 +57,16 @@ const estado = {
   envio: null, // Promise do envio em andamento
   timer: 0,
   ultimoEnvio: '',
+  descartar: async () => false, // (item recusado, códigos) => Promise<boolean>: sai da fila sem mostrar erro
 };
+
+/**
+ * Quem decide se um item recusado pode sair da fila sem aviso (pessoa_treino.js).
+ * @param {function(!Object, !Array<string>): !Promise<boolean>} funcao
+ */
+export function definirDescarte(funcao) {
+  estado.descartar = funcao;
+}
 
 /** @param {string} nome @param {!Object=} detalhe */
 function avisar(nome, detalhe) {
@@ -395,6 +404,8 @@ async function enviarLote(conferencia, lote) {
     } else if (falhas.every((r) => r.codigo === 'PROVISORIO_DESCONHECIDO')) {
       await db.gravar(db.STORES.FILA, [{...item, estado: ESTADOS.LOCAL,
         ultimo_erro: 'Espera outro item desta conferência ser aceito.'}]);
+    } else if (await estado.descartar(item, falhas.map((r) => r.codigo)).catch(() => false)) {
+      await db.apagar(db.STORES.FILA, [item.id_operacao]);
     } else {
       await db.gravar(db.STORES.FILA, [{...item, estado: ESTADOS.RECUSADO,
         ultimo_erro: [...new Set(falhas.map((r) => r.mensagem || 'Não foi aceito.'))].join(' ')}]);

@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.43.0';
+const VERSAO = 'ssvp-casca-v0.44.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "10/12/2026 12:49";
+const DATA_VERSAO = "14/12/2026 09:52";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,10 +20,13 @@ const DATA_VERSAO = "10/12/2026 12:49";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "O nome que aparece nas listas e na ata agora se escolhe tocando nas partes do nome. Por exemplo, em \"José Maria de Oliveira Costa\", toque em José e Maria para aparecer \"José Maria\". Partes vizinhas levam o \"de\" ou \"das\" junto, como em \"Maria das Graças\".",
-  "Funciona em Importar pessoas, Nova pessoa e Editar. O app já vem com uma sugestão marcada: quem concorda não precisa tocar em nada.",
-  "Para um apelido que não está no nome, como \"Zé\", toque em \"Escrever outro nome\".",
-  "Na ata, quando o nome escolhido é do meio do nome, como \"Cristina\" para \"Maria Cristina Prado\", o sobrenome não aparece mais. \"Cristina Prado\" vira \"Cristina\"."
+  "A Ajuda agora fala: a voz do celular lê cada passo, e um anel mostra na tela do que ela está falando.",
+  "No card da Ajuda, os botões servem para voltar, pausar, avançar, desligar o som e fechar. O olho esconde o texto, para você ver mais da tela. Para mover o card, arraste pelo título, entre as linhas tracejadas.",
+  "Nova tela \"Como fazer…\", no Menu, com o passo a passo para cadastrar, editar e desativar uma pessoa e para registrar uma visita.",
+  "Nas conferências de demonstração e de treino, \"Fazer comigo\" acompanha você em cada toque. A pessoa cadastrada nesse treino é apagada de madrugada.",
+  "Com fone de ouvido, na Ajuda: um toque no botão pausa ou repete, dois passam para o próximo passo e três voltam ao anterior.",
+  "Na tela de entrar, o card \"Instalar no celular\" coloca o ícone do app na tela do aparelho. No iPhone, ele mostra o passo a passo.",
+  "No menu ⋮, no alto da tela, \"Procurar atualização\" mostra na hora se há uma versão nova."
 ];
 const NECESSARIA = false;
 
@@ -35,6 +38,12 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.43.0", "data": "10/12/2026 12:49", "necessaria": false, "novidades": [
+    "O nome que aparece nas listas e na ata agora se escolhe tocando nas partes do nome. Por exemplo, em \"José Maria de Oliveira Costa\", toque em José e Maria para aparecer \"José Maria\". Partes vizinhas levam o \"de\" ou \"das\" junto, como em \"Maria das Graças\".",
+    "Funciona em Importar pessoas, Nova pessoa e Editar. O app já vem com uma sugestão marcada: quem concorda não precisa tocar em nada.",
+    "Para um apelido que não está no nome, como \"Zé\", toque em \"Escrever outro nome\".",
+    "Na ata, quando o nome escolhido é do meio do nome, como \"Cristina\" para \"Maria Cristina Prado\", o sobrenome não aparece mais. \"Cristina Prado\" vira \"Cristina\"."
+  ]},
   {"versao": "0.42.0", "data": "09/12/2026 21:08", "necessaria": false, "novidades": [
     "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
     "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
@@ -73,9 +82,6 @@ const ANTERIORES = [
   {"versao": "0.37.2", "data": "04/12/2026 18:48", "necessaria": false, "novidades": [
     "O botão \"Atualizar agora\" não fica mais parado em \"Atualizando…\" quando sai uma versão nova com o aviso aberto: ele troca para a mais nova e recarrega."
   ]},
-  {"versao": "0.37.1", "data": "04/12/2026 17:45", "necessaria": false, "novidades": [
-    "No \"O que mudou\", cada versão mostra a data e a hora em que foi publicada."
-  ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -105,6 +111,7 @@ const ARQUIVOS = [
   './js/telas/comercios_treino.js',
   './js/core/preferencias.js',
   './js/core/sync.js',
+  './js/core/pessoa_treino.js',
   './js/core/voz.js',
   './js/core/numeros_falados.js',
   './js/core/cargos.js',
@@ -132,6 +139,7 @@ const ARQUIVOS = [
   './sons/falas/oito_minutos.wav',
   './sons/falas/bateria.wav',
   './js/componentes/barra_conexao.js',
+  './js/componentes/instalar.js',
   './js/componentes/barra_tela.js',
   './js/componentes/carregando.js',
   './js/componentes/icone_sync.js',
@@ -146,6 +154,7 @@ const ARQUIVOS = [
   './js/componentes/tutoriais.js',
   './js/componentes/bloco_mudanca.js',
   './js/telas/como_funciona.js',
+  './js/telas/como_fazer.js',
   './js/telas/sugestoes.js',
   './js/telas/sobre.js',
   './js/telas/cuidados.js',

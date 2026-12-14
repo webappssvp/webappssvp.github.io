@@ -25,6 +25,7 @@ import * as visita from './telas/visita.js';
 import * as visitas from './telas/visitas.js';
 import * as importarPessoas from './telas/importar_pessoas.js';
 import * as comoFunciona from './telas/como_funciona.js';
+import * as comoFazer from './telas/como_fazer.js';
 import * as sugestoes from './telas/sugestoes.js';
 import * as sobre from './telas/sobre.js';
 import * as cuidados from './telas/cuidados.js';
@@ -48,6 +49,7 @@ import {eventosServidor} from './core/api_cc.js';
 /** Telas por #hash. Pessoas é a inicial (mvp/telas/02_pessoas.md). */
 const TELAS = {
   '#como-funciona': comoFunciona, // "Como o app guarda e envia", o primeiro do menu (05_sincronizacao.md)
+  '#como-fazer': comoFazer, // as tarefas, com o "Fazer comigo" (11/12/2026, dev_local/ajuda_no_app.md)
   '#pessoas': pessoas,
   '#vicentinos': pessoas, // endereço antigo
   '#familias': familias,
@@ -774,6 +776,50 @@ function conferirVersaoAoVoltar(registro) {
   });
 }
 
+/** Quanto o "Procurar atualização" espera a versão nova baixar. */
+const ESPERA_BAIXAR_MS = 60000;
+
+/**
+ * "Procurar atualização", no menu ⋮ (14/12/2026): o app instalado só procura ao abrir do zero ou uma vez por hora. Achou:
+ * o card "Versão Nova" aparece, também se a pessoa já o tinha fechado. Não achou: diz que esta é a mais nova.
+ */
+async function procurarAtualizacao() {
+  const registro = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (!registro) {
+    avisar('Aqui não dá para procurar. Feche o app e abra de novo.');
+    return;
+  }
+  if (!registro.waiting) {
+    if (!navigator.onLine) {
+      avisar('Sem internet. Procure de novo quando ela voltar.');
+      return;
+    }
+    avisar('Procurando versão nova…');
+    try {
+      await registro.update();
+    } catch (erro) {
+      avisar('Não consegui procurar agora. Confira a internet e tente de novo.');
+      return;
+    }
+  }
+  const novo = registro.installing;
+  if (novo) {
+    avisar('Achei uma versão nova. Baixando…');
+    await new Promise((pronto) => {
+      novo.addEventListener('statechange', pronto, {once: true});
+      setTimeout(pronto, ESPERA_BAIXAR_MS);
+    });
+  }
+  if (registro.waiting) {
+    oferecerAtualizacao(registro.waiting);
+  } else if (novo && novo.state !== 'activating' && novo.state !== 'activated') {
+    avisar('A versão nova ainda não baixou. Confira a internet e tente de novo.');
+  } else {
+    const versao = document.getElementById('versaoApp').textContent;
+    avisar('O app já está na versão mais nova' + (/\d/.test(versao) ? ' (' + versao + ').' : '.'));
+  }
+}
+
 function registrarServiceWorker() {
   if (!('serviceWorker' in navigator)) {
     return;
@@ -910,6 +956,7 @@ async function iniciar() {
   if (botaoLimparDemo) {
     botaoLimparDemo.addEventListener('click', () => voltarAoInicio('limpar'));
   }
+  document.getElementById('btnProcurarVersao').addEventListener('click', procurarAtualizacao);
   const botaoTirarDemo = document.getElementById('btnTirarDemo');
   if (botaoTirarDemo) {
     botaoTirarDemo.addEventListener('click', () => voltarAoInicio('tirar'));
