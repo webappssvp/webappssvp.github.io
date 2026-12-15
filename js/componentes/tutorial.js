@@ -106,6 +106,14 @@ const TEXTO_FONE = 'Use o app com um fone com microfone, como o que vem com o ce
   'E o celular pode ficar no bolso. ' +
   'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo.';
 
+/** "Primeiro acesso" (15/12/2026), no card da Ajuda da tela de entrar: o caminho do código (barra_conexao.js). */
+const TEXTO_PRIMEIRO_ACESSO = 'Escolha a sua conferência e escreva o seu e-mail. ' +
+  'Depois, toque em Primeiro acesso ou esqueci a senha. ' +
+  'Você recebe por e-mail um código de 6 números. Pode levar alguns minutos. Olhe também no spam. ' +
+  'Escreva o código e crie uma senha com 8 ou mais letras ou números. ' +
+  'Escreva a senha duas vezes e toque em Criar senha e entrar. ' +
+  'Esqueceu a senha? O caminho é o mesmo.';
+
 /** @param {string} nome @return {string} */
 const icone = (nome) => `<svg viewBox="0 -960 960 960" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>`;
 
@@ -294,8 +302,9 @@ export async function abrirTutorial(chave) {
   }
   fechar(false);
   marcarVisto(chave);
-  // A lista ou os dados podem estar chegando: espera um pouco por algum elemento da própria tela.
-  for (let i = 0; i < 20 && !tutorial.passos.some(daTela); i++) {
+  // A lista ou os dados podem estar chegando: espera um pouco por algum elemento da própria tela. A tela de entrar fica
+  // no painel, fora de #areaConteudo: lá não espera (15/12/2026; esperava 2 s à toa).
+  for (let i = 0; chave !== 'login' && i < 20 && !tutorial.passos.some(daTela); i++) {
     await new Promise((r) => setTimeout(r, 100));
   }
   estado.chave = chave;
@@ -740,6 +749,8 @@ function montar(guia = false) {
       abrirTutorial(chave);
     } else if (b.dataset.tutorial === 'fone') {
       mostrarFone();
+    } else if (b.dataset.tutorial === 'primeiro-acesso') {
+      mostrarFone('Primeiro acesso', TEXTO_PRIMEIRO_ACESSO);
     } else if (b.dataset.tutorial === 'fone-tocar') {
       tocarOuPausarFone();
     } else if (b.dataset.tutorial === 'fone-comeco') {
@@ -915,35 +926,52 @@ function abrirEscolha(chave) {
   raiz.querySelector('.tutorial-acoes').hidden = true;
   const escolha = raiz.querySelector('.tutorial-escolha');
   escolha.hidden = false;
+  // Antes de entrar (15/12/2026): sem Praticar nem Como fazer, que dependem da conferência.
+  const antesDeEntrar = chave === 'login' || document.body.classList.contains('sem-sessao');
+  // Na tela de entrar, para quem ainda não entrou (o painel aberto por quem já entrou fica com Conhecer esta tela)
+  const naEntrada = chave === 'login' && document.body.classList.contains('sem-sessao') &&
+    Boolean(document.getElementById('btnOQueE'));
   // As tarefas desta tela (Como fazer…), cada parte com o seu treino; nas telas sem tarefa, a de visita.
   const daTela = TAREFAS.filter((tf) => tf.telas.includes(chave));
-  const praticar = podePraticar() ? (daTela.length ? daTela : TAREFAS.filter((tf) => tf.id === 'visita'))
+  const praticar = podePraticar() && !antesDeEntrar ? (daTela.length ? daTela : TAREFAS.filter((tf) => tf.id === 'visita'))
       .flatMap((tf) => tf.partes.map((p) => ({treino: p.treino, texto: TREINOS[p.treino].titulo}))) : [];
   escolha.innerHTML = `<button type="button" class="tutorial-opcao tutorial-opcao-fone" data-tutorial="fone">${
     icone('headphones')}Usar com fone</button>` + (TUTORIAIS[chave] ?
-    '<button type="button" class="tutorial-opcao" data-tutorial="conhecer">Conhecer esta tela</button>' : '') +
+    `<button type="button" class="tutorial-opcao" data-tutorial="conhecer">${naEntrada ? 'Como entrar' : 'Conhecer esta tela'
+    }</button>` : '') +
     praticar.map((p) => `<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="praticar"
       data-treino="${p.treino}">Praticar: ${p.texto.charAt(0).toLowerCase() + p.texto.slice(1)}</button>`).join('') +
-    '<button type="button" class="tutorial-opcao" data-tutorial="como-fazer">Como fazer… (todas as tarefas)</button>';
+    (naEntrada ? '<button type="button" class="tutorial-opcao" data-tutorial="primeiro-acesso">Primeiro acesso: como ' +
+      'criar a senha</button>' : '') +
+    (antesDeEntrar ? '' :
+      '<button type="button" class="tutorial-opcao" data-tutorial="como-fazer">Como fazer… (todas as tarefas)</button>');
   raiz.querySelector('#tutorialContagem').textContent = 'Ajuda';
   raiz.querySelector('#tutorialTitulo').textContent = 'Como quer aprender?';
-  raiz.querySelector('#tutorialTexto').textContent = praticar.length ? 'Veja o que cada parte desta tela faz, ou pratique ' +
+  raiz.querySelector('#tutorialTexto').textContent = naEntrada ? 'Veja como entrar no app, passo a passo.' :
+    antesDeEntrar ? 'Veja o que cada parte desta tela faz.' : praticar.length ? 'Veja o que cada parte desta tela faz, ou pratique ' +
     'passo a passo. O treino grava de verdade, nos dados de teste.' : 'Veja o que cada parte desta tela faz, ou leia ' +
     'como fazer cada tarefa.';
-  definirLeitor(() => 'Como quer aprender? ' + ['Usar com fone', TUTORIAIS[chave] ? 'Conhecer esta tela' : '',
-    ...praticar.map((p) => 'praticar: ' + p.texto), 'ou Como fazer, com todas as tarefas.'].filter(Boolean).join(', '));
+  definirLeitor(() => 'Como quer aprender? ' + ['Usar com fone', !TUTORIAIS[chave] ? '' : naEntrada ? 'Como entrar' :
+    'Conhecer esta tela',
+    ...praticar.map((p) => 'praticar: ' + p.texto), naEntrada ? 'Primeiro acesso' : '',
+    antesDeEntrar ? '' : 'ou Como fazer, com todas as tarefas.'].filter(Boolean).join(', '));
   estado.alvo = document.querySelector('[data-barra="ajuda"]');
   raiz.querySelector('.tutorial-card').style.width = larguraDoCard() + 'px';
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
 }
 
-/** "Usar com fone": o texto no card, lido pela voz; Ouvir de novo e Voltar (para o "Como quer aprender?"). */
-function mostrarFone() {
+/**
+ * Um texto no card, lido pela voz, com play/pause, ouvir do começo e a voz no topo, e Voltar (para o "Como quer
+ * aprender?"): "Usar com fone" e, na tela de entrar, "Primeiro acesso".
+ * @param {string=} titulo
+ * @param {string=} texto
+ */
+function mostrarFone(titulo = 'Usar com fone', texto = TEXTO_FONE) {
   const raiz = estado.raiz;
-  contar('tutorial', {nome: 'usar com fone', tela: estado.chave});
-  raiz.querySelector('#tutorialTitulo').textContent = 'Usar com fone';
-  raiz.querySelector('#tutorialTexto').textContent = TEXTO_FONE;
+  contar('tutorial', {nome: titulo.toLowerCase(), tela: estado.chave});
+  raiz.querySelector('#tutorialTitulo').textContent = titulo;
+  raiz.querySelector('#tutorialTexto').textContent = texto;
   // No topo (15/12/2026): play/pause, ouvir do começo e ligar/desligar a voz, antes do fechar
   raiz.querySelector('[data-tutorial="fechar"]').insertAdjacentHTML('beforebegin',
     '<button type="button" class="tutorial-fechar" data-tutorial="fone-tocar"></button>' +
@@ -952,8 +980,9 @@ function mostrarFone() {
     '<button type="button" class="tutorial-fechar" data-tutorial="fone-voz"></button>');
   raiz.querySelector('.tutorial-escolha').innerHTML =
     '<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="fone-voltar">Voltar</button>';
-  definirLeitor(() => 'Usar com fone. ' + TEXTO_FONE);
-  estado.fone = {frase: 0, vez: 0, tocando: false};
+  definirLeitor(() => titulo + '. ' + texto);
+  // As frases: o play continua da frase em que a pausa parou.
+  estado.fone = {frases: texto.match(/[^.:?]+[.:?]/g).map((f) => f.trim()), frase: 0, vez: 0, tocando: false};
   mostrarControlesDoFone();
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
@@ -961,9 +990,6 @@ function mostrarFone() {
     lerFone(0);
   }
 }
-
-/** As frases do texto do fone: o play continua da frase em que a pausa parou. */
-const FRASES_FONE = TEXTO_FONE.match(/[^.:]+[.:]/g).map((f) => f.trim());
 
 /**
  * Lê o texto do fone a partir da frase i (a voz da ajuda; no uso real, da Chegada à Saída, fica em silêncio, como
@@ -978,9 +1004,9 @@ async function lerFone(i) {
   const vez = ++f.vez;
   f.tocando = true;
   mostrarControlesDoFone();
-  for (let j = i; j < FRASES_FONE.length; j++) {
+  for (let j = i; j < f.frases.length; j++) {
     f.frase = j;
-    await lerSequencia([{titulo: '', texto: FRASES_FONE[j]}], podePraticar());
+    await lerSequencia([{titulo: '', texto: f.frases[j]}], podePraticar());
     if (estado.fone !== f || vez !== f.vez) {
       return; // pausou, recomeçou ou fechou
     }
@@ -1583,14 +1609,20 @@ export async function iniciarTutoriais() {
       const chave = chaveAtual();
       if (estado.raiz) {
         fechar(true);
-      } else if (chave !== 'login' && !document.body.classList.contains('sem-sessao')) {
-        abrirEscolha(chave);
       } else {
-        abrirTutorial(chave);
+        abrirEscolha(chave); // também antes de entrar (15/12/2026): Usar com fone e Conhecer esta tela
       }
     }
   });
   document.addEventListener('click', aoClicarNoTreino, true);
+  // Entrou (ou tocou em Continuar): o painel de entrar fecha, e a ajuda dele some junto, já na tela da tranca (15/12/2026).
+  new MutationObserver(() => {
+    const corpo = document.body.classList;
+    if (estado.raiz && !estado.treino && estado.chave === 'login' &&
+        (!corpo.contains('painel-aberto') || corpo.contains('com-trava'))) {
+      fechar(false);
+    }
+  }).observe(document.body, {attributes: true, attributeFilter: ['class']});
   eventosDaVoz.addEventListener('mudou', mostrarBotaoOuvir);
   window.addEventListener('hashchange', () => {
     if (!estado.treino) {

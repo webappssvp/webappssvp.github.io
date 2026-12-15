@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.44.4';
+const VERSAO = 'ssvp-casca-v0.44.5';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "15/12/2026 09:18";
+const DATA_VERSAO = "15/12/2026 10:19";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,8 @@ const DATA_VERSAO = "15/12/2026 09:18";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "No card \"Usar com fone\", da Ajuda: botões no alto para pausar e continuar, ouvir do começo e ligar ou desligar o som."
+  "Na tela de entrar, a Ajuda agora mostra opções: Usar com fone, Como entrar e Primeiro acesso (como criar a senha).",
+  "Em Como entrar, a Ajuda recomenda não deixar o celular salvar a senha: assim, se ele for perdido ou roubado, ninguém consegue entrar no app."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +33,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.44.4", "data": "15/12/2026 09:18", "necessaria": false, "novidades": [
+    "No card \"Usar com fone\", da Ajuda: botões no alto para pausar e continuar, ouvir do começo e ligar ou desligar o som."
+  ]},
   {"versao": "0.44.3", "data": "15/12/2026 09:05", "necessaria": false, "novidades": [
     "Em \"Usar com fone\", na Ajuda: o texto agora explica que o fone também protege a privacidade das famílias."
   ]},
@@ -76,11 +80,6 @@ const ANTERIORES = [
     "As partes que não valem para os comércios mostram \"Não se aplica ao treino\": Perguntas, Minuto antes, Auxílios, Como a família está, situação e moradores.",
     "O suporte do Conselho Particular pode tirar a demonstração em Configurações. Saem as pessoas, famílias e visitas fictícias; ficam os vicentinos reais e os comércios de treino.",
     "Importar pessoas: o SSVP aparece no \"Compartilhar\" do app Contatos do Android. O campo Empresa do contato diz a conferência e o Cargo vira o cargo. O suporte pode também dar o cargo de presidente."
-  ]},
-  {"versao": "0.40.0", "data": "07/12/2026 10:14", "necessaria": false, "novidades": [
-    "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
-    "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
-    "Nos comércios de treino, Editar, Adicionar morador, Família promovida, Mudar a situação e Encerrar abrem a tela normalmente, com o aviso \"Não funciona em treino\" no alto e o botão \"Fechar\". As visitas ao comércio funcionam normalmente."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

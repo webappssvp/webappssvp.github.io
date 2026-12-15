@@ -349,20 +349,22 @@ Object.assign(TUTORIAIS, {
   login: {
     titulo: 'Entrar',
     passos: [
-      {alvo: '#selCm', titulo: 'Conselho Metropolitano', texto: 'Comece por aqui: toque e escolha o seu Metropolitano.'},
-      {alvo: '#selCc', titulo: 'Conselho Central', texto: 'Depois, escolha o Conselho Central.'},
-      {alvo: '#selCp', titulo: 'Conselho Particular', texto: 'Escolha o Conselho Particular.'},
-      {alvo: '#selCf', titulo: 'Conferência',
-        texto: 'Escolha a sua conferência. Os campos ficam vermelhos até dar para usar, amarelos quando falta ' +
-          'preencher e verdes quando já estão escolhidos.'},
+      // 15/12/2026: os 4 campos da conferência num passo só; o essencial primeiro, o resto em "Ver o resto da tela"
+      {alvo: '#selCm', titulo: 'Sua conferência',
+        texto: 'Escolha de cima para baixo: o Metropolitano, o Central, o Particular e a sua conferência. Cada campo ' +
+          'fica verde quando está escolhido.'},
       {alvo: '#iptEmail', titulo: 'Seu e-mail', texto: 'Escreva o e-mail cadastrado na conferência.'},
-      {alvo: '#iptSenha', titulo: 'Sua senha', texto: 'Escreva a sua senha. Toque no olho para ver o que digitou.'},
+      {alvo: '#iptSenha', titulo: 'Sua senha',
+        texto: 'Escreva a sua senha. Toque no olho para ver o que digitou. Se o celular oferecer para salvar a senha, ' +
+          'toque em Não ou Nunca. Assim, se ele for perdido ou roubado, ninguém consegue entrar no app.'},
       {alvo: '#btnEntrar', titulo: 'Entrar', texto: 'Com tudo preenchido, toque aqui.'},
-      {alvo: '#cardInstalar', titulo: 'Instalar',
-        texto: 'Toque para pôr o ícone do app na tela do aparelho. Se o app já foi aberto pelo ícone, isto não aparece.'},
       {alvo: '#btnPrimeiroAcesso', titulo: 'Primeiro acesso ou esqueci a senha',
         texto: 'Escreva o e-mail e toque aqui. Você recebe um código por e-mail para criar a senha. Pode levar alguns ' +
           'minutos; olhe também o spam.'},
+      {alvo: '#cardInstalar', titulo: 'Instalar',
+        texto: 'Toque para pôr o ícone do app na tela do aparelho. Se o app já foi aberto pelo ícone, isto não aparece.'},
+    ],
+    resto: [
       {alvo: '#btnPerdiCelular', titulo: 'Perdi o celular', texto: 'Mostra como tirar a sua conta do aparelho perdido.'},
       {alvo: '#btnOQueE', titulo: 'O que é este app?', texto: 'Explica para que serve o app e onde ficam os dados.'},
       {alvo: '#btnFecharPainel', titulo: 'Continuar', texto: 'Volta para a tela em que você estava.'},
