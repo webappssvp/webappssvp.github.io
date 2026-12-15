@@ -2496,6 +2496,21 @@ body.tema-claro .link-perigo {
   cursor: pointer;
 }
 
+/* "Usar com fone", o primeiro item do card da Ajuda (15/12/2026) */
+.tutorial-opcao-fone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.tutorial-opcao-fone svg {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: currentColor;
+}
+
 .tutorial-opcao.tutorial-seguir {
   background-color: var(--md-secondary);
   border-color: var(--md-secondary);

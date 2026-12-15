@@ -83,10 +83,24 @@ const ICONES = {
     '06-331q-14 14-33 13t-33-15l-80-80q-7-7-9-16.5t1-19.5q4-13 6-25t2-26q0-75-52.5-127.5T480-680q-14' +
     ' 0-26 2t-25 6q-10 3-20 1t-17-9l-33-33q-19-19-12.5-44t31.5-32q25-5 50.5-8t51.5-3Zm79 226q11 13 1' +
     '8.5 28.5T587-513q1 8-6 11t-13-3l-82-82q-6-6-2.5-13t11.5-7q19 2 35 10.5t29 22.5Z',
+  headphones: 'M280-120h-80q-33 0-56.5-23.5T120-200v-280q0-75 28.5-140.5t77-114q48.5-48.5 114-77T480-840q75 0 140.5' +
+    ' 28.5t114 77q48.5 48.5 77 114T840-480v280q0 33-23.5 56.5T760-120h-80q-33 0-56.5-23.5T600-200v-160q0-' +
+    '33 23.5-56.5T680-440h80v-40q0-117-81.5-198.5T480-760q-117 0-198.5 81.5T200-480v40h80q33 0 56.5 23.5T' +
+    '360-360v160q0 33-23.5 56.5T280-120Zm0-240h-80v160h80v-160Zm400 0v160h80v-160h-80Zm-400 0h-80 80Zm400' +
+    ' 0h80-80Z',
   close: 'M480-438 270-228q-9 9-21 9t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9 21-9t21 9l21' +
     '0 210 210-210q9-9 21-9t21 9q9 9 9 21t-9 21L522-480l210 210q9 9 9 21t-9 21q-9 9-21 9t-21-9L480-4' +
     '38Z',
 };
+
+/**
+ * "Usar com fone" (15/12/2026, dev_local/uso_com_fone.md): o primeiro item do card da Ajuda, em todas as telas.
+ * A frase dos botões do fone fica de fora até os testes com fones de verdade (decisão 3).
+ */
+const TEXTO_FONE = 'Use o app com um fone com microfone, como o que vem com o celular. ' +
+  'Coloque o fone em uma orelha só. Assim você continua ouvindo a rua e as pessoas. ' +
+  'Com o fone, ninguém em volta ouve o app, e o celular pode ficar no bolso. ' +
+  'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo.';
 
 /** @param {string} nome @return {string} */
 const icone = (nome) => `<svg viewBox="0 -960 960 960" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>`;
@@ -719,6 +733,13 @@ function montar(guia = false) {
       const chave = estado.chave;
       fechar(false);
       abrirTutorial(chave);
+    } else if (b.dataset.tutorial === 'fone') {
+      mostrarFone();
+    } else if (b.dataset.tutorial === 'fone-ouvir') {
+      lerFone();
+    } else if (b.dataset.tutorial === 'fone-voltar') {
+      pausarVoz();
+      abrirEscolha(estado.chave);
     } else if (b.dataset.tutorial === 'praticar') {
       iniciarTreino(b.dataset.treino);
     } else if (b.dataset.tutorial === 'como-fazer') {
@@ -840,6 +861,9 @@ function fechar(pelaPessoa) {
     contar('tutorial', {nome: terminou ? 'terminou' : 'parou no passo ' + (estado.maiorPasso + 1) + ' de ' +
       estado.passos.length, tela: titulo});
   }
+  if (estado.escolhendo) {
+    pausarVoz(); // o texto do "Usar com fone"
+  }
   estado.escolhendo = false;
   devolverFone();
   estado.raiz.remove();
@@ -879,7 +903,8 @@ function abrirEscolha(chave) {
   const daTela = TAREFAS.filter((tf) => tf.telas.includes(chave));
   const praticar = podePraticar() ? (daTela.length ? daTela : TAREFAS.filter((tf) => tf.id === 'visita'))
       .flatMap((tf) => tf.partes.map((p) => ({treino: p.treino, texto: TREINOS[p.treino].titulo}))) : [];
-  escolha.innerHTML = (TUTORIAIS[chave] ?
+  escolha.innerHTML = `<button type="button" class="tutorial-opcao tutorial-opcao-fone" data-tutorial="fone">${
+    icone('headphones')}Usar com fone</button>` + (TUTORIAIS[chave] ?
     '<button type="button" class="tutorial-opcao" data-tutorial="conhecer">Conhecer esta tela</button>' : '') +
     praticar.map((p) => `<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="praticar"
       data-treino="${p.treino}">Praticar: ${p.texto.charAt(0).toLowerCase() + p.texto.slice(1)}</button>`).join('') +
@@ -889,12 +914,34 @@ function abrirEscolha(chave) {
   raiz.querySelector('#tutorialTexto').textContent = praticar.length ? 'Veja o que cada parte desta tela faz, ou pratique ' +
     'passo a passo. O treino grava de verdade, nos dados de teste.' : 'Veja o que cada parte desta tela faz, ou leia ' +
     'como fazer cada tarefa.';
-  definirLeitor(() => 'Como quer aprender? ' + [TUTORIAIS[chave] ? 'Conhecer esta tela' : '',
+  definirLeitor(() => 'Como quer aprender? ' + ['Usar com fone', TUTORIAIS[chave] ? 'Conhecer esta tela' : '',
     ...praticar.map((p) => 'praticar: ' + p.texto), 'ou Como fazer, com todas as tarefas.'].filter(Boolean).join(', '));
   estado.alvo = document.querySelector('[data-barra="ajuda"]');
   raiz.querySelector('.tutorial-card').style.width = larguraDoCard() + 'px';
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
+}
+
+/** "Usar com fone": o texto no card, lido pela voz; Ouvir de novo e Voltar (para o "Como quer aprender?"). */
+function mostrarFone() {
+  const raiz = estado.raiz;
+  contar('tutorial', {nome: 'usar com fone', tela: estado.chave});
+  raiz.querySelector('#tutorialTitulo').textContent = 'Usar com fone';
+  raiz.querySelector('#tutorialTexto').textContent = TEXTO_FONE;
+  raiz.querySelector('.tutorial-escolha').innerHTML =
+    '<button type="button" class="tutorial-opcao" data-tutorial="fone-ouvir">Ouvir de novo</button>' +
+    '<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="fone-voltar">Voltar</button>';
+  definirLeitor(() => 'Usar com fone. ' + TEXTO_FONE);
+  posicionar();
+  raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
+  if (estado.vozLigada) {
+    lerFone();
+  }
+}
+
+/** Lê o texto do fone (a voz da ajuda; no uso real, da Chegada à Saída, fica em silêncio, como os passos). */
+function lerFone() {
+  lerSequencia([{titulo: '', texto: TEXTO_FONE}], podePraticar());
 }
 
 // ---------------------------------------------------------------------------

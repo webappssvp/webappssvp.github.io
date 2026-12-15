@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.44.1';
+const VERSAO = 'ssvp-casca-v0.44.2';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "14/12/2026 11:28";
+const DATA_VERSAO = "15/12/2026 08:36";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,13 +20,7 @@ const DATA_VERSAO = "14/12/2026 11:28";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "A ajuda de Registrar visita ficou mais curta: 6 passos, com o mais importante primeiro. Para ver os outros, toque em \"Ver o resto da tela\".",
-  "Nos treinos, a voz diz \"Ótimo!\" depois de cada passo certo.",
-  "Em \"Procurar atualização\", o aviso de que a versão está baixando fica na tela até o fim.",
-  "Corrigido: a ajuda de Registrar visita podia travar quando a voz terminava de falar.",
-  "Corrigido: o campo explicado pela ajuda ficava escondido atrás da barra do alto.",
-  "Corrigido: no treino de Registrar visita, a voz da ajuda parava depois da Chegada.",
-  "Corrigido: no treino de Registrar visita, o relato agora vem depois de sair da casa da família."
+  "Novo na Ajuda de todas as telas: \"Usar com fone\". Explica por que usar um fone com microfone e como ele ajuda na rua, em casa e na visita."
 ];
 const NECESSARIA = false;
 
@@ -38,6 +32,15 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.44.1", "data": "14/12/2026 11:28", "necessaria": false, "novidades": [
+    "A ajuda de Registrar visita ficou mais curta: 6 passos, com o mais importante primeiro. Para ver os outros, toque em \"Ver o resto da tela\".",
+    "Nos treinos, a voz diz \"Ótimo!\" depois de cada passo certo.",
+    "Em \"Procurar atualização\", o aviso de que a versão está baixando fica na tela até o fim.",
+    "Corrigido: a ajuda de Registrar visita podia travar quando a voz terminava de falar.",
+    "Corrigido: o campo explicado pela ajuda ficava escondido atrás da barra do alto.",
+    "Corrigido: no treino de Registrar visita, a voz da ajuda parava depois da Chegada.",
+    "Corrigido: no treino de Registrar visita, o relato agora vem depois de sair da casa da família."
+  ]},
   {"versao": "0.44.0", "data": "14/12/2026 09:52", "necessaria": false, "novidades": [
     "A Ajuda agora fala: a voz do celular lê cada passo, e um anel mostra na tela do que ela está falando.",
     "No card da Ajuda, os botões servem para voltar, pausar, avançar, desligar o som e fechar. O olho esconde o texto, para você ver mais da tela. Para mover o card, arraste pelo título, entre as linhas tracejadas.",
@@ -80,13 +83,6 @@ const ANTERIORES = [
   {"versao": "0.38.1", "data": "06/12/2026 16:45", "necessaria": false, "novidades": [
     "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
     "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
-  ]},
-  {"versao": "0.38.0", "data": "06/12/2026 16:12", "necessaria": false, "novidades": [
-    "O app ficou mais leve nos celulares simples. As listas de Pessoas, Famílias e Visitas não travam mais ao rolar, porque não se redesenham sem necessidade e esperam a rolagem parar.",
-    "As gavetas abrem sem o desfoque no fundo, e os botões que pulsam (Ajuda e nuvem) gastam menos o celular.",
-    "A letra do app vem junto com ele e aparece igual mesmo sem internet. As próximas atualizações baixam menos dados.",
-    "O menu de Telas cabe na tela. Sobra uma faixa escura no alto: tocar nela fecha o menu.",
-    "Quem é do suporte de um conselho particular vê a tela \"Dados da conferência\" no menu, para corrigir o nome, o dia, o horário e o local da reunião."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
