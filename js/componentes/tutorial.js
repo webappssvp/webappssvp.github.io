@@ -99,7 +99,9 @@ const ICONES = {
  */
 const TEXTO_FONE = 'Use o app com um fone com microfone, como o que vem com o celular. ' +
   'Coloque o fone em uma orelha só. Assim você continua ouvindo a rua e as pessoas. ' +
-  'Com o fone, ninguém em volta ouve o app, e o celular pode ficar no bolso. ' +
+  'Com o fone, ninguém em volta ouve o app. Ele pode falar nomes e assuntos das famílias: com o fone, isso fica só ' +
+  'com você, como pede a Lei Geral de Proteção de Dados. ' +
+  'E o celular pode ficar no bolso. ' +
   'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo.';
 
 /** @param {string} nome @return {string} */

@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.44.2';
+const VERSAO = 'ssvp-casca-v0.44.3';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "15/12/2026 08:36";
+const DATA_VERSAO = "15/12/2026 09:05";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,7 @@ const DATA_VERSAO = "15/12/2026 08:36";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Novo na Ajuda de todas as telas: \"Usar com fone\". Explica por que usar um fone com microfone e como ele ajuda na rua, em casa e na visita."
+  "Em \"Usar com fone\", na Ajuda: o texto agora explica que o fone também protege a privacidade das famílias."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +32,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.44.2", "data": "15/12/2026 08:36", "necessaria": false, "novidades": [
+    "Novo na Ajuda de todas as telas: \"Usar com fone\". Explica por que usar um fone com microfone e como ele ajuda na rua, em casa e na visita."
+  ]},
   {"versao": "0.44.1", "data": "14/12/2026 11:28", "necessaria": false, "novidades": [
     "A ajuda de Registrar visita ficou mais curta: 6 passos, com o mais importante primeiro. Para ver os outros, toque em \"Ver o resto da tela\".",
     "Nos treinos, a voz diz \"Ótimo!\" depois de cada passo certo.",
@@ -79,10 +82,6 @@ const ANTERIORES = [
   {"versao": "0.39.0", "data": "07/12/2026 09:22", "necessaria": false, "novidades": [
     "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
     "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
-  ]},
-  {"versao": "0.38.1", "data": "06/12/2026 16:45", "necessaria": false, "novidades": [
-    "O presidente da conferência abre \"Dados da conferência\" no menu de Telas e muda o dia, o horário e o local das reuniões. O nome da conferência continua com o suporte do Conselho Particular.",
-    "O suporte do Conselho Particular também marca a posição da reunião no mapa, colando os números do Google Maps, e confere o ponto em \"Abrir a posição no mapa\"."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
