@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.44.3';
+const VERSAO = 'ssvp-casca-v0.44.4';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "15/12/2026 09:05";
+const DATA_VERSAO = "15/12/2026 09:18";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,7 @@ const DATA_VERSAO = "15/12/2026 09:05";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Em \"Usar com fone\", na Ajuda: o texto agora explica que o fone também protege a privacidade das famílias."
+  "No card \"Usar com fone\", da Ajuda: botões no alto para pausar e continuar, ouvir do começo e ligar ou desligar o som."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +32,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.44.3", "data": "15/12/2026 09:05", "necessaria": false, "novidades": [
+    "Em \"Usar com fone\", na Ajuda: o texto agora explica que o fone também protege a privacidade das famílias."
+  ]},
   {"versao": "0.44.2", "data": "15/12/2026 08:36", "necessaria": false, "novidades": [
     "Novo na Ajuda de todas as telas: \"Usar com fone\". Explica por que usar um fone com microfone e como ele ajuda na rua, em casa e na visita."
   ]},
@@ -78,10 +81,6 @@ const ANTERIORES = [
     "Nas conferências de teste, uma faixa vermelha \"Ambiente de treino\" aparece no alto de todas as telas.",
     "Nos comércios de treino, o Gerente e os Atendentes são os mesmos para todos os vicentinos e não podem ser editados.",
     "Nos comércios de treino, Editar, Adicionar morador, Família promovida, Mudar a situação e Encerrar abrem a tela normalmente, com o aviso \"Não funciona em treino\" no alto e o botão \"Fechar\". As visitas ao comércio funcionam normalmente."
-  ]},
-  {"versao": "0.39.0", "data": "07/12/2026 09:22", "necessaria": false, "novidades": [
-    "Nova tela \"Comércios de treino\", só para o suporte do Conselho Particular: mercados, padarias e farmácias perto da reunião, do OpenStreetMap. Cada comércio confirmado vira uma família de treino, com Gerente e 2 Atendentes.",
-    "Em \"Dados da conferência\", o suporte busca a posição da reunião pelo endereço, e o endereço pela posição, sem precisar copiar do Google Maps."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

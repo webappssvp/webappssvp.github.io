@@ -83,6 +83,8 @@ const ICONES = {
     '06-331q-14 14-33 13t-33-15l-80-80q-7-7-9-16.5t1-19.5q4-13 6-25t2-26q0-75-52.5-127.5T480-680q-14' +
     ' 0-26 2t-25 6q-10 3-20 1t-17-9l-33-33q-19-19-12.5-44t31.5-32q25-5 50.5-8t51.5-3Zm79 226q11 13 1' +
     '8.5 28.5T587-513q1 8-6 11t-13-3l-82-82q-6-6-2.5-13t11.5-7q19 2 35 10.5t29 22.5Z',
+  play_arrow: 'M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-4' +
+    '46L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Zm80-207Zm0 134 210-134-210-134v268Z',
   headphones: 'M280-120h-80q-33 0-56.5-23.5T120-200v-280q0-75 28.5-140.5t77-114q48.5-48.5 114-77T480-840q75 0 140.5' +
     ' 28.5t114 77q48.5 48.5 77 114T840-480v280q0 33-23.5 56.5T760-120h-80q-33 0-56.5-23.5T600-200v-160q0-' +
     '33 23.5-56.5T680-440h80v-40q0-117-81.5-198.5T480-760q-117 0-198.5 81.5T200-480v40h80q33 0 56.5 23.5T' +
@@ -127,6 +129,7 @@ const estado = {
   leitorAntes: null,
   maiorPasso: 0,
   escolhendo: false, // card "Conhecer esta tela" ou "Praticar"
+  fone: null, // "Usar com fone" aberto: {frase, vez, tocando} (15/12/2026)
   treino: null, // {id, titulo, passos, n, erros, ocupado, concluiu, timer}
   guia: false, // a faixa com voz (passos e treino); false: o card ("Como quer aprender?")
   vozLigada: true,
@@ -737,10 +740,20 @@ function montar(guia = false) {
       abrirTutorial(chave);
     } else if (b.dataset.tutorial === 'fone') {
       mostrarFone();
-    } else if (b.dataset.tutorial === 'fone-ouvir') {
-      lerFone();
+    } else if (b.dataset.tutorial === 'fone-tocar') {
+      tocarOuPausarFone();
+    } else if (b.dataset.tutorial === 'fone-comeco') {
+      if (estado.vozLigada) {
+        lerFone(0);
+      } else {
+        estado.fone.frase = 0;
+        trocarVozDoFone();
+      }
+    } else if (b.dataset.tutorial === 'fone-voz') {
+      trocarVozDoFone();
     } else if (b.dataset.tutorial === 'fone-voltar') {
-      pausarVoz();
+      pausarFone();
+      estado.fone = null;
       abrirEscolha(estado.chave);
     } else if (b.dataset.tutorial === 'praticar') {
       iniciarTreino(b.dataset.treino);
@@ -864,7 +877,8 @@ function fechar(pelaPessoa) {
       estado.passos.length, tela: titulo});
   }
   if (estado.escolhendo) {
-    pausarVoz(); // o texto do "Usar com fone"
+    pausarFone(); // o texto do "Usar com fone"
+    estado.fone = null;
   }
   estado.escolhendo = false;
   devolverFone();
@@ -930,20 +944,108 @@ function mostrarFone() {
   contar('tutorial', {nome: 'usar com fone', tela: estado.chave});
   raiz.querySelector('#tutorialTitulo').textContent = 'Usar com fone';
   raiz.querySelector('#tutorialTexto').textContent = TEXTO_FONE;
+  // No topo (15/12/2026): play/pause, ouvir do começo e ligar/desligar a voz, antes do fechar
+  raiz.querySelector('[data-tutorial="fechar"]').insertAdjacentHTML('beforebegin',
+    '<button type="button" class="tutorial-fechar" data-tutorial="fone-tocar"></button>' +
+    `<button type="button" class="tutorial-fechar" data-tutorial="fone-comeco" aria-label="Ouvir do começo">${
+      icone('replay')}</button>` +
+    '<button type="button" class="tutorial-fechar" data-tutorial="fone-voz"></button>');
   raiz.querySelector('.tutorial-escolha').innerHTML =
-    '<button type="button" class="tutorial-opcao" data-tutorial="fone-ouvir">Ouvir de novo</button>' +
     '<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="fone-voltar">Voltar</button>';
   definirLeitor(() => 'Usar com fone. ' + TEXTO_FONE);
+  estado.fone = {frase: 0, vez: 0, tocando: false};
+  mostrarControlesDoFone();
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
   if (estado.vozLigada) {
-    lerFone();
+    lerFone(0);
   }
 }
 
-/** Lê o texto do fone (a voz da ajuda; no uso real, da Chegada à Saída, fica em silêncio, como os passos). */
-function lerFone() {
-  lerSequencia([{titulo: '', texto: TEXTO_FONE}], podePraticar());
+/** As frases do texto do fone: o play continua da frase em que a pausa parou. */
+const FRASES_FONE = TEXTO_FONE.match(/[^.:]+[.:]/g).map((f) => f.trim());
+
+/**
+ * Lê o texto do fone a partir da frase i (a voz da ajuda; no uso real, da Chegada à Saída, fica em silêncio, como
+ * os passos).
+ * @param {number} i
+ */
+async function lerFone(i) {
+  const f = estado.fone;
+  if (!f) {
+    return;
+  }
+  const vez = ++f.vez;
+  f.tocando = true;
+  mostrarControlesDoFone();
+  for (let j = i; j < FRASES_FONE.length; j++) {
+    f.frase = j;
+    await lerSequencia([{titulo: '', texto: FRASES_FONE[j]}], podePraticar());
+    if (estado.fone !== f || vez !== f.vez) {
+      return; // pausou, recomeçou ou fechou
+    }
+  }
+  f.frase = 0;
+  f.tocando = false;
+  mostrarControlesDoFone();
+}
+
+/** Para a leitura do texto do fone (a frase em que parou fica guardada). */
+function pausarFone() {
+  const f = estado.fone;
+  if (f) {
+    f.vez++;
+    f.tocando = false;
+  }
+  pausarVoz();
+  mostrarControlesDoFone();
+}
+
+/** Play ou pause; com a voz desligada, o play liga a voz. */
+function tocarOuPausarFone() {
+  if (!estado.fone) {
+    return;
+  }
+  if (estado.fone.tocando) {
+    pausarFone();
+    return;
+  }
+  if (!estado.vozLigada) {
+    trocarVozDoFone();
+    return;
+  }
+  lerFone(estado.fone.frase);
+}
+
+/** Liga ou desliga a voz da ajuda (a mesma escolha dos passos, guardada neste aparelho). */
+function trocarVozDoFone() {
+  estado.vozLigada = !estado.vozLigada;
+  db.salvarConfig(CHAVE_VOZ, estado.vozLigada).catch(() => {});
+  if (estado.vozLigada) {
+    ligarSessaoDeMidia();
+    lerFone(estado.fone ? estado.fone.frase : 0);
+  } else {
+    pausarFone();
+  }
+  mostrarControlesDoFone();
+}
+
+function mostrarControlesDoFone() {
+  const raiz = estado.raiz;
+  const f = estado.fone;
+  if (!raiz || !f) {
+    return;
+  }
+  const tocar = raiz.querySelector('[data-tutorial="fone-tocar"]');
+  const vozB = raiz.querySelector('[data-tutorial="fone-voz"]');
+  if (tocar) {
+    tocar.innerHTML = icone(f.tocando ? 'pause' : 'play_arrow');
+    tocar.setAttribute('aria-label', f.tocando ? 'Pausar a voz' : 'Ouvir');
+  }
+  if (vozB) {
+    vozB.innerHTML = icone(estado.vozLigada ? 'volume_up' : 'volume_off');
+    vozB.setAttribute('aria-label', estado.vozLigada ? 'Desligar a voz da ajuda' : 'Ligar a voz da ajuda');
+  }
 }
 
 // ---------------------------------------------------------------------------
