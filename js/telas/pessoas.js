@@ -9,11 +9,14 @@
  * app: verde, usando agora; amarelo, já entrou (com o último acesso); vermelho, ainda não entrou (Acessos.gs).
  * Dos atendidos, a lista mostra só o responsável (titular) de cada família; os outros moradores ficam na tela Famílias
  * e a busca ainda os encontra, para quem pode ver os contatos (21/11/2026).
+ * Desativadas (21/12/2026): em Opções > Situação, o presidente e o vice veem quem foi desativado, com o motivo, e
+ * reativam. Essa lista vem do servidor na hora (Reativacao.gs) e não fica guardada no celular.
  */
 
 import {campoSenha, esc, pedirConexao, trocarLista} from './comum.js';
 import {NOMES_DOS_CARGOS, ORDEM_DOS_CARGOS, siglaDoCargo} from '../core/cargos.js';
-import {CARD_BAIXANDO} from '../componentes/carregando.js';
+import {CARD_BAIXANDO, SVG_GIRANDO} from '../componentes/carregando.js';
+import {avisar} from '../casca.js';
 import {atualizarOpcoes, barraOcupada, definirBarra} from '../componentes/barra_tela.js';
 import {chamarComSessao, conferirSenha} from '../componentes/barra_conexao.js';
 import * as cofre from '../core/cofre.js';
@@ -53,6 +56,8 @@ const ATENDIDOS = ['AST', 'SOC'];
 const PAPEIS_COM_LOGIN = ['VIC', 'ASP', 'VIS', 'BEN'];
 /** Quem vê o semáforo de acesso. */
 const CARGOS_QUE_VEEM_ACESSOS = ['PCF', 'VCF', 'SCF'];
+/** Quem vê as pessoas desativadas e reativa (Reativacao.gs). */
+const CARGOS_QUE_REATIVAM = ['PCF', 'VCF'];
 /** Os acessos são pedidos de novo, no máximo, a cada tanto (ao voltar para a tela). */
 const ACESSOS_DE_NOVO_MS = 60 * 1000;
 const ACESSO = {
@@ -79,6 +84,11 @@ const estado = {
   filtroAcesso: [], // verde, amarelo e/ou vermelho (vazio: todos)
   familias: null, // lista guardada (familia_dados.js), para saber quem é responsável e quem é morador
   veMoradores: false, // CONTATOS_VER: a busca acha os moradores e diz em que família moram
+  podeReativar: false, // presidente, vice e suporte: Opções > Situação
+  situacao: 'ATIVAS', // ou DESATIVADAS; não fica guardada: ao abrir o app, a lista é sempre a das ativas
+  desativadas: null, // [{id, nome, papeis, motivo, desativada_em, por, ficticio}] do servidor
+  erroDesativadas: '',
+  reativando: '', // id da pessoa que está sendo reativada
   aniversarios: {}, // id -> aniversário de hoje até 6 dias depois (js/core/aniversarios.js): a vela no cartão
 };
 
@@ -164,7 +174,8 @@ eventosFamilias.addEventListener('mudou', async (e) => {
 eventosFamilias.addEventListener('saiu', (e) => {
   if (e.detail.conferencia === estado.conferencia) {
     Object.assign(estado, {conferencia: '', lista: null, erro: '', filtro: [], busca: '', guardados: {},
-      acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, carregando: false, deNovo: false});
+      acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, carregando: false, deNovo: false,
+      situacao: 'ATIVAS', desativadas: null, erroDesativadas: '', reativando: ''});
   }
 });
 
@@ -208,7 +219,8 @@ export function renderizar(area, sessao, rota = '') {
   }
   if (estado.conferencia !== sessao.id_conferencia) {
     Object.assign(estado, {conferencia: sessao.id_conferencia, lista: null, erro: '', filtro: [], busca: '',
-      guardados: {}, acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, aniversarios: {}});
+      guardados: {}, acessos: null, acessosEm: 0, filtroAcesso: [], familias: null, aniversarios: {},
+      situacao: 'ATIVAS', desativadas: null, erroDesativadas: '', reativando: ''});
     abrirConferencia(sessao.id_conferencia);
   }
   estado.euMesmo = String((sessao.perfil && sessao.perfil.id_pessoa) || '');
@@ -216,6 +228,8 @@ export function renderizar(area, sessao, rota = '') {
   const perfil = sessao.perfil || {};
   estado.veMoradores = (perfil.permissoes || []).includes('CONTATOS_VER');
   estado.veAcessos = Boolean(perfil.dev) || (perfil.cargos || []).some((c) => CARGOS_QUE_VEEM_ACESSOS.includes(siglaDoCargo(c)));
+  estado.podeReativar = Boolean(perfil.dev) || ((perfil.permissoes || []).includes('PESSOAS_DESATIVAR') &&
+    (perfil.cargos || []).some((c) => CARGOS_QUE_REATIVAM.includes(siglaDoCargo(c))));
   if (rota === 'novo') {
     areaAtual = null;
     // Os nomes de exibição de quem já está na conferência, para a sugestão do nome da pessoa nova (null: lista não carregada).
@@ -233,6 +247,9 @@ export function renderizar(area, sessao, rota = '') {
   lerAniversarios();
   aniversarios.atualizar(sessao.id_conferencia, chamarComSessao); // no máximo 1 vez por hora; o evento redesenha
   buscarAcessos(false);
+  if (vendoDesativadas()) {
+    buscarDesativadas();
+  }
   return textoParaOuvir;
 }
 
@@ -356,6 +373,9 @@ async function atualizar(opcoes = {}) {
       desenharOffline();
       if (!estado.erro) {
         buscarAcessos(true);
+        if (vendoDesativadas()) {
+          buscarDesativadas(); // a lista mudou, ou tocou em atualizar
+        }
       }
       if (estado.deNovo) {
         estado.deNovo = false;
@@ -549,8 +569,81 @@ function sinalDeAcesso(p) {
   return `<span class="sinal-acesso sinal-acesso-${cor}">${esc(texto)}</span>`;
 }
 
+/** @return {boolean} A lista na tela é a das pessoas desativadas. */
+const vendoDesativadas = () => estado.podeReativar && estado.situacao === 'DESATIVADAS';
+
+/** Busca as pessoas desativadas (só com internet; não ficam guardadas no celular). */
+async function buscarDesativadas() {
+  const cf = estado.conferencia;
+  estado.erroDesativadas = '';
+  if (!navigator.onLine) {
+    estado.erroDesativadas = 'Para ver as pessoas desativadas, conecte-se à internet.';
+    desenharLista();
+    return;
+  }
+  desenharLista();
+  try {
+    const r = await chamarComSessao('pessoas_desativadas');
+    if (estado.conferencia === cf) {
+      estado.desativadas = r.pessoas || [];
+    }
+  } catch (erro) {
+    if (estado.conferencia === cf) {
+      estado.erroDesativadas = erro.message || 'Não deu para buscar as pessoas desativadas. Tente de novo.';
+    }
+  }
+  desenharLista();
+}
+
+/** Toque em Reativar: confirma, pede ao servidor e busca a lista de novo. @param {!Event} e */
+async function tocarReativar(e) {
+  const botao = e.target.closest('[data-reativar]');
+  const p = botao && (estado.desativadas || []).find((x) => x.id === botao.dataset.reativar);
+  if (!p || estado.reativando) {
+    return;
+  }
+  vibrar();
+  if (!navigator.onLine) {
+    avisar('Reativar precisa de internet. Tente de novo quando ela voltar.', 5000);
+    return;
+  }
+  const entraNoApp = p.papeis.some((s) => PAPEIS_COM_LOGIN.includes(s));
+  if (!window.confirm('Reativar ' + p.nome + '? A pessoa volta para a lista' +
+      (entraNoApp ? ' e pode entrar de novo no app, com a mesma senha.' : '.'))) {
+    return;
+  }
+  const cf = estado.conferencia;
+  estado.reativando = p.id;
+  desenharLista();
+  try {
+    const r = await chamarComSessao('reativar_pessoa', {id_registro: p.id});
+    if (estado.conferencia !== cf) {
+      return;
+    }
+    estado.desativadas = estado.desativadas.filter((x) => x.id !== p.id);
+    avisar(p.nome + ' voltou para a lista.' + (r.cargo_encerrado ? ' O cargo que tinha não volta.' : ''), r.cargo_encerrado ? 7000 : 4000);
+    if (estado.carregando) {
+      estado.deNovo = true;
+    } else {
+      atualizar({silencioso: true});
+    }
+  } catch (erro) {
+    avisar(erro.message || 'Não deu para reativar. Tente de novo.', 7000);
+  } finally {
+    estado.reativando = '';
+    desenharLista();
+  }
+}
+
 /** @return {!Array<!Object>} As pessoas que passam pelo filtro e pela busca, já ordenadas. */
 function visiveis() {
+  if (vendoDesativadas()) {
+    const nome = simplificar(estado.busca.trim());
+    return (estado.desativadas || [])
+        .filter((p) => !estado.filtro.length || estado.filtro.some((f) => p.papeis.includes(f)))
+        .filter((p) => !nome || simplificar(p.nome).includes(nome))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
   if (!estado.lista) {
     return [];
   }
@@ -580,6 +673,7 @@ function montar(area) {
     </div>`;
   area.querySelector('#offlinePessoas').addEventListener('click', tocarOffline);
   area.querySelector('#offlinePessoas').addEventListener('submit', enviarSenhaOffline);
+  area.querySelector('#listaPessoas').addEventListener('click', tocarReativar);
   estado.pedindoSenha = false;
   desenharOffline();
   // Título e Opções (buscar, mostrar e ações) ficam na barra da tela (decisões de 15/11/2026).
@@ -590,7 +684,8 @@ function montar(area) {
 /** @return {!Array<{valor: string, texto: string, n: number}>} Os papéis que têm alguém, mais o escolhido. */
 function filtrosDisponiveis() {
   const ligadas = ligacoes();
-  const pessoas = pessoasComFila().filter((p) => !ehMorador(p, ligadas));
+  const pessoas = vendoDesativadas() ? (estado.desativadas || []) :
+    pessoasComFila().filter((p) => !ehMorador(p, ligadas));
   const conta = (sigla) => pessoas.filter((p) => p.papeis.includes(sigla)).length;
   // Quantas de cada filtro têm mudança esperando para ir à planilha (o filtro ganha destaque).
   const estados = sync.estadosPorPessoa(estado.fila, estado.conferencia);
@@ -603,7 +698,7 @@ function filtrosDisponiveis() {
 
 /** @return {!Array<!Object>} Diretoria, com os acessos: o filtro pelo semáforo (Opções > Acesso ao app). */
 function filtroDeAcesso() {
-  if (!estado.veAcessos || !estado.acessos) {
+  if (!estado.veAcessos || !estado.acessos || vendoDesativadas()) {
     return [];
   }
   const pessoas = pessoasComFila();
@@ -614,6 +709,20 @@ function filtroDeAcesso() {
     aoEscolher: (v) => {
       estado.filtroAcesso = v;
       filtrosMudaram();
+    }}];
+}
+
+/** @return {!Array<!Object>} Presidente e vice: ativas ou desativadas (21/12/2026). */
+function filtroDeSituacao() {
+  return !estado.podeReativar ? [] : [{titulo: 'Situação', valor: estado.situacao, padrao: 'ATIVAS',
+    itens: [{valor: 'ATIVAS', texto: 'Ativas'}, {valor: 'DESATIVADAS', texto: 'Desativadas'}],
+    aoEscolher: (v) => {
+      estado.situacao = v;
+      if (vendoDesativadas()) {
+        estado.desativadas = null;
+        buscarDesativadas();
+      }
+      desenharLista();
     }}];
 }
 
@@ -628,7 +737,7 @@ function opcoesDaBarra() {
       aoEscolher: (v) => {
         estado.filtro = v;
         filtrosMudaram();
-      }}].concat(filtroDeAcesso()),
+      }}].concat(filtroDeSituacao(), filtroDeAcesso()),
     // "+ Nova pessoa" saiu daqui (04/12/2026): fica à vista, em cima da lista (montar).
     // Envia o que espera e baixa tudo (pega também o que foi mudado à mão na planilha).
     acoes: [acaoSincronizar(estado.fila, estado.conferencia, () => atualizar({completo: true}))],
@@ -637,6 +746,7 @@ function opcoesDaBarra() {
       estado.busca = '';
       estado.filtro = [];
       estado.filtroAcesso = [];
+      estado.situacao = 'ATIVAS';
       filtrosMudaram();
     },
   };
@@ -656,6 +766,14 @@ function desenharLista() {
   }
   atualizarOpcoes(opcoesDaBarra());
   const lista = visiveis();
+  if (vendoDesativadas()) {
+    const linha = area.querySelector('#situacaoPessoas');
+    linha.innerHTML = situacaoDasDesativadas(lista.length);
+    linha.className = 'pessoas-situacao' + (estado.erroDesativadas ? ' com-erro' : '');
+    barraOcupada((estado.carregando && !estado.silencioso) || estaBaixando(estado.conferencia));
+    trocarLista(area.querySelector('#listaPessoas'), lista.map(cartaoDesativada).join(''));
+    return;
+  }
   area.querySelector('#situacaoPessoas').innerHTML = situacao(lista.length);
   area.querySelector('#situacaoPessoas').className = 'pessoas-situacao' + (estado.erro ? ' com-erro' : '');
   barraOcupada((estado.carregando && !estado.silencioso) || estaBaixando(estado.conferencia));
@@ -774,6 +892,45 @@ function avisarAqui(texto) {
   }
 }
 
+/** @param {number} n Pessoas visíveis. @return {string} HTML da linha de cima, em Desativadas. */
+function situacaoDasDesativadas(n) {
+  if (estado.erroDesativadas) {
+    return esc(estado.erroDesativadas);
+  }
+  if (!estado.desativadas) {
+    return 'Buscando as pessoas desativadas' + CARD_BAIXANDO;
+  }
+  if (!n) {
+    return estado.desativadas.length ? 'Nenhuma pessoa desativada com essa busca.' : 'Nenhuma pessoa desativada.';
+  }
+  return n === 1 ? '1 pessoa desativada' : n + ' pessoas desativadas';
+}
+
+/** @param {!Object} p @return {string} "Desativada em 20/12/2026 por Ana" */
+function quandoDesativada(p) {
+  const d = new Date(p.desativada_em || '');
+  return 'Desativada' + (isNaN(d.getTime()) ? '' : ' em ' + d.toLocaleDateString('pt-BR')) + (p.por ? ' por ' + p.por : '');
+}
+
+/** Sem link: os detalhes de quem está desativado não abrem. @param {!Object} p @return {string} HTML */
+function cartaoDesativada(p) {
+  const papeis = p.papeis.map((s) => `<span class="papel-chip papel-${esc(s.toLowerCase())}">${esc(NOME_DO_PAPEL[s] ||
+    s)}</span>`).join(' ') || 'Sem papel ativo';
+  return `
+    <li><div class="cartao-pessoa cartao-desativada">
+      <span class="cartao-pessoa-texto">
+        <span class="cartao-pessoa-nome">${esc(p.nome)}</span>
+        <span class="cartao-pessoa-papel">${papeis}</span>
+        <span class="desativada-quando">${esc(quandoDesativada(p))}</span>
+        ${p.motivo ? `<span class="desativada-quando">Motivo: ${esc(p.motivo)}</span>` : ''}
+        ${p.ficticio ? '<span class="selo-exemplo">exemplo</span>' : ''}
+      </span>
+      <button type="button" class="btn-secundario btn-reativar" data-reativar="${esc(p.id)}"
+        ${estado.reativando ? 'disabled' : ''}
+        aria-label="Reativar ${esc(p.nome)}">${estado.reativando === p.id ? 'Reativando' + SVG_GIRANDO : 'Reativar'}</button>
+    </div></li>`;
+}
+
 /** @param {number} n Pessoas visíveis. @return {string} HTML */
 function situacao(n) {
   if (!estado.lista) {
@@ -858,6 +1015,11 @@ function cartao(p, situacaoSync, motivo, ligadas) {
 /** @return {string} O que o modo Ouvir lê. */
 function textoParaOuvir() {
   const lista = visiveis();
+  if (vendoDesativadas()) {
+    return 'Pessoas desativadas. ' + (lista.length ? lista.slice(0, 10).map((p) => p.nome + ', ' +
+      quandoDesativada(p).toLowerCase() + (p.motivo ? ', motivo: ' + p.motivo : '')).join('; ') + '.' :
+      estado.erroDesativadas || 'Nenhuma pessoa na lista.');
+  }
   if (!lista.length) {
     return 'Pessoas. ' + (estado.lista ? 'Nenhuma pessoa na lista.' : 'Buscando a lista.');
   }

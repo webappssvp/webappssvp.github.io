@@ -64,6 +64,10 @@ export function mostrarCarregando(elemento, texto, sentido = 'baixar') {
 const SETA_RODANDO = 'M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168' +
   'q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z';
 
+/** O mesmo desenho, para quem monta o HTML. */
+export const SVG_GIRANDO = '<svg class="seta-rodando" viewBox="0 -960 960 960" aria-hidden="true">' +
+  `<path d="${SETA_RODANDO}"/></svg>`;
+
 /**
  * Espera que não leva dados da pessoa para a nuvem (20/12/2026: "Enviar e-mail de confirmação"): o texto e a seta
  * rodando, no lugar da nuvem. Com as animações desligadas, a seta fica parada.
@@ -72,6 +76,5 @@ const SETA_RODANDO = 'M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 13
  */
 export function mostrarGirando(elemento, texto) {
   elemento.textContent = texto;
-  elemento.insertAdjacentHTML('beforeend', '<svg class="seta-rodando" viewBox="0 -960 960 960" aria-hidden="true">' +
-    `<path d="${SETA_RODANDO}"/></svg>`);
+  elemento.insertAdjacentHTML('beforeend', SVG_GIRANDO);
 }

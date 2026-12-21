@@ -3318,3 +3318,24 @@ body.tema-claro .email-pendente {
   fill: currentColor;
   animation: girarAtualizando 1s linear infinite;
 }
+
+/* Pessoas desativadas (21/12/2026): o cartão com o motivo e o botão Reativar embaixo */
+.cartao-desativada {
+  flex-wrap: wrap;
+}
+
+.cartao-desativada .cartao-pessoa-texto {
+  flex: 1 1 100%;
+}
+
+.desativada-quando {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--md-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.btn-reativar {
+  width: 100%;
+  min-height: 48px;
+}

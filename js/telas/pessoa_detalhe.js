@@ -836,7 +836,8 @@ function formularioDesativar(d) {
     <form id="formDesativarPessoa" class="md-card detalhe-secao detalhe-form" novalidate>
       <h2 class="detalhe-titulo">Desativar ${esc(d.pessoa.nome_exibicao)}?</h2>
       <p class="tela-texto">A pessoa sai da lista e não consegue mais entrar no app. Nada é apagado: os dados
-        continuam na planilha da conferência.</p>
+        continuam na planilha da conferência. O presidente e o vice podem reativar a pessoa: na tela Pessoas, em
+        Opções, Situação, Desativadas.</p>
       <div class="form-grupo"><label class="form-label" for="iptMotivo">Motivo</label>
         <input id="iptMotivo" class="form-input" maxlength="200" autocomplete="off" required
           placeholder="Ex.: mudou de cidade, faleceu, pediu para sair"></div>

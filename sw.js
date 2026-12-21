@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.45.0';
+const VERSAO = 'ssvp-casca-v0.46.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "21/12/2026 08:07";
+const DATA_VERSAO = "21/12/2026 09:04";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,18 +20,9 @@ const DATA_VERSAO = "21/12/2026 08:07";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Novo no menu Telas, depois de entrar: \"Perdi o celular\". No painel de conexão, o botão vermelho \"Sair de todos os aparelhos\" fecha o app em todos os celulares.",
-  "Confirmação de e-mail: na tela da pessoa, embaixo do e-mail, aparece se ele já foi confirmado. O botão \"Enviar e-mail de confirmação\" manda à pessoa um e-mail com o botão \"Confirmar meu e-mail\".",
-  "Todas as pessoas podem ter e-mail, inclusive assistidos e socorridos.",
-  "Vicentinos e aspirantes podem cadastrar benfeitores, sem o e-mail.",
-  "No cadastro de pessoas, os campos que podem ficar em branco mostram \"(opcional)\". Para socorridos e assistidos, rua, número e bairro são obrigatórios.",
-  "Nova opção \"Sem endereço fixo\", para quem vive na rua, por exemplo. No lugar do endereço, escreva onde encontrar a pessoa.",
-  "Falar: nomes, bairro e cidade saem com as iniciais maiúsculas, como \"Maria da Silva\".",
-  "Falar: quando nada é escrito, um aviso diz o motivo e ensina a liberar o microfone do Chrome.",
-  "Na Ajuda, novo treino \"Cadastrar uma família\". No treino \"Cadastrar uma pessoa\", o papel é Socorrido, e o botão Falar escreve no campo de cada passo: nome, celular, CEP, rua, número, ponto de referência e bairro.",
-  "Nos treinos, \"✓ Ótimo!\" fica 4 segundos na tela. A voz diz \"exemplo\" onde está escrito \"Ex.\".",
-  "Nas listas, os cartões têm letras e ícones maiores. Ao atualizar, o botão mostra o progresso até o fim.",
-  "Corrigido: o socorrido cadastrado na Ajuda não mostrava os botões Editar, Passar para assistido, Mudar papel, Desativar e Excluir."
+  "Pessoas desativadas: o presidente e o vice agora podem ver quem foi desativado, com a data, o motivo e quem desativou. Na tela Pessoas, toque em Opções e, em Situação, escolha Desativadas.",
+  "Novo botão \"Reativar\": a pessoa volta para a lista com o mesmo papel. Se ela entra no app, usa a mesma senha. O cargo que tinha não volta.",
+  "Corrigido: em algumas conferências, o motivo da desativação não ficava guardado."
 ];
 const NECESSARIA = false;
 
@@ -43,6 +34,20 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.45.0", "data": "21/12/2026 08:07", "necessaria": false, "novidades": [
+    "Novo no menu Telas, depois de entrar: \"Perdi o celular\". No painel de conexão, o botão vermelho \"Sair de todos os aparelhos\" fecha o app em todos os celulares.",
+    "Confirmação de e-mail: na tela da pessoa, embaixo do e-mail, aparece se ele já foi confirmado. O botão \"Enviar e-mail de confirmação\" manda à pessoa um e-mail com o botão \"Confirmar meu e-mail\".",
+    "Todas as pessoas podem ter e-mail, inclusive assistidos e socorridos.",
+    "Vicentinos e aspirantes podem cadastrar benfeitores, sem o e-mail.",
+    "No cadastro de pessoas, os campos que podem ficar em branco mostram \"(opcional)\". Para socorridos e assistidos, rua, número e bairro são obrigatórios.",
+    "Nova opção \"Sem endereço fixo\", para quem vive na rua, por exemplo. No lugar do endereço, escreva onde encontrar a pessoa.",
+    "Falar: nomes, bairro e cidade saem com as iniciais maiúsculas, como \"Maria da Silva\".",
+    "Falar: quando nada é escrito, um aviso diz o motivo e ensina a liberar o microfone do Chrome.",
+    "Na Ajuda, novo treino \"Cadastrar uma família\". No treino \"Cadastrar uma pessoa\", o papel é Socorrido, e o botão Falar escreve no campo de cada passo: nome, celular, CEP, rua, número, ponto de referência e bairro.",
+    "Nos treinos, \"✓ Ótimo!\" fica 4 segundos na tela. A voz diz \"exemplo\" onde está escrito \"Ex.\".",
+    "Nas listas, os cartões têm letras e ícones maiores. Ao atualizar, o botão mostra o progresso até o fim.",
+    "Corrigido: o socorrido cadastrado na Ajuda não mostrava os botões Editar, Passar para assistido, Mudar papel, Desativar e Excluir."
+  ]},
   {"versao": "0.44.5", "data": "15/12/2026 10:19", "necessaria": false, "novidades": [
     "Na tela de entrar, a Ajuda agora mostra opções: Usar com fone, Como entrar e Primeiro acesso (como criar a senha).",
     "Em Como entrar, a Ajuda recomenda não deixar o celular salvar a senha: assim, se ele for perdido ou roubado, ninguém consegue entrar no app."
@@ -84,9 +89,6 @@ const ANTERIORES = [
     "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
     "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
     "Se o backup automático estiver desligado ou der erro, a tela avisa para falar com o suporte."
-  ]},
-  {"versao": "0.41.1", "data": "08/12/2026 13:45", "necessaria": false, "novidades": [
-    "A faixa do ambiente, no alto da tela, aparece em letras minúsculas, mais fácil de ler."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."

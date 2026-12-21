@@ -53,7 +53,7 @@ export const TUTORIAIS = {
           'ficam na tela Famílias. Use as setas para ver cada parte da tela.'},
       {alvo: '[data-barra="opcoes"]', titulo: 'Opções',
         texto: 'Toque para buscar alguém pelo nome, mostrar só um grupo (por exemplo, só os vicentinos), cadastrar ' +
-          'uma pessoa nova ou atualizar a lista.'},
+          'uma pessoa nova ou atualizar a lista. O presidente e o vice também veem as pessoas desativadas.'},
       {alvo: '#listaPessoas .cartao-pessoa', titulo: 'Cada pessoa',
         texto: 'O cartão mostra o nome, o papel e o cargo. Toque no cartão para ver os dados da pessoa e mudar o que ' +
           'for preciso.'},
@@ -63,6 +63,8 @@ export const TUTORIAIS = {
         texto: 'Só a diretoria vê. Verde: usou o app nos últimos 15 minutos. Amarelo: já entrou, com o dia do último ' +
           'acesso. Vermelho: ainda não entrou; talvez precise de ajuda no primeiro acesso. Em Opções dá para mostrar ' +
           'só um dos grupos.'},
+      {alvo: '.btn-reativar', titulo: 'Reativar',
+        texto: 'Só o presidente e o vice veem. A pessoa volta para a lista, com o mesmo papel. O cargo não volta.'},
       {...ICONES_DO_CARTAO('da pessoa'), alvo: '#listaPessoas .botao-item'},
       ...CASCA,
       AJUDA,
