@@ -7,6 +7,7 @@
  */
 
 import {respostaDoServidor} from './uso.js';
+import {comecou, terminou} from './progresso.js';
 
 /** Tempo máximo de espera por resposta do script (o Apps Script pode demorar a "acordar"). */
 const ESPERA_MS = 30000;
@@ -61,11 +62,16 @@ export async function chamarCC(urlApi, acao, dados = {}) {
     return chamarCCSemMedir(urlApi, acao, dados); // o envio do resumo não entra no resumo
   }
   const inicio = performance.now();
+  const pedido = comecou(typeof dados.aba === 'string' ? `${acao}:${dados.aba}` : acao);
   try {
     const corpo = await chamarCCSemMedir(urlApi, acao, dados);
     respostaDoServidor(acao, performance.now() - inicio, false);
+    terminou(pedido, true);
     return corpo;
   } catch (erro) {
+    // Recusa normal (senha errada) também mede o tempo do script; sem conexão, não.
+    terminou(pedido, Boolean(erro.codigo) && !['SEM_INTERNET', 'SEM_URL_API', 'SEM_CONEXAO', 'RESPOSTA_INVALIDA']
+      .includes(erro.codigo));
     // Sem resposta ou resposta estranha conta como falha; recusa normal (senha errada) é resposta.
     if (erro.codigo !== 'SEM_INTERNET' && erro.codigo !== 'SEM_URL_API') {
       respostaDoServidor(acao, performance.now() - inicio, ['SEM_CONEXAO', 'RESPOSTA_INVALIDA'].includes(erro.codigo));

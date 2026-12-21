@@ -144,14 +144,17 @@ function proximoDesde(respostas) {
  * @return {!Promise<?Object>} null se a pessoa não está mais ativa.
  */
 export async function buscarDetalhe(id, chamar, contatos) {
-  const listar = (aba, filtros, decifrar) => chamar('listar', {aba, filtros: {...filtros, apenas_ativas: true}, decifrar})
-      .then((r) => r.registros);
-  const [obtido, papeis, cargos, enderecosPessoa, vinculos] = await Promise.all([
+  const pedido = (aba, filtros, decifrar) => ({aba, filtros: {...filtros, apenas_ativas: true}, decifrar});
+  const listar = (aba, filtros, decifrar) => chamar('listar', pedido(aba, filtros, decifrar)).then((r) => r.registros);
+  // As 4 listas num pedido só (17/12/2026; eram 4 pedidos, cada um abrindo a planilha e conferindo a sessão).
+  const [obtido, [papeis, cargos, enderecosPessoa, vinculos]] = await Promise.all([
     chamar('obter', {aba: 'pessoas', id_registro: id, decifrar: contatos ? CIFRADOS_PESSOA : []}),
-    listar('pessoas_papeis', {id_pessoa: id}),
-    listar('pessoas_cargos', {id_pessoa: id}),
-    listar('pessoas_enderecos', {id_pessoa: id}, camposDecifrados(contatos, false)),
-    listar('familias_pessoas', {id_pessoa: id}),
+    listarVarias(chamar, [
+      pedido('pessoas_papeis', {id_pessoa: id}),
+      pedido('pessoas_cargos', {id_pessoa: id}),
+      pedido('pessoas_enderecos', {id_pessoa: id}, camposDecifrados(contatos, false)),
+      pedido('familias_pessoas', {id_pessoa: id}),
+    ]).then((respostas) => respostas.map((r) => r.registros)),
   ]);
   if (String(obtido.registro.ativa).toUpperCase() === 'NÃO') {
     return null;

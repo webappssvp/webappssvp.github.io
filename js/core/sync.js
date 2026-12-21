@@ -46,7 +46,8 @@ const CRIA_REGISTRO = ['inserir', 'cadastrar_pessoa', 'cadastrar_socorrido'];
 /**
  * Avisos para as telas e a casca:
  * - "mudou": a fila mudou (item novo, estado, envio começou ou terminou);
- * - "confirmado": {detail: {conferencia, trocas}} um ou mais itens foram aceitos pelo servidor;
+ * - "confirmado": {detail: {conferencia, trocas, buscar}} um ou mais itens foram aceitos pelo servidor; buscar: as
+ *   listas precisam buscar na planilha (precisaBuscar);
  * - "baixar": o vicentino pediu "Sincronizar agora": as telas abertas baixam as listas de novo.
  */
 export const eventos = new EventTarget();
@@ -66,6 +67,18 @@ const estado = {
  */
 export function definirDescarte(funcao) {
   estado.descartar = funcao;
+}
+
+/** @type {!Array<function(!Object): !Promise>} */
+const aoConfirmar = [];
+
+/**
+ * Quem guarda outras listas no celular (famílias, detalhes) grava ali o efeito do item aceito, já com os ids
+ * definitivos, antes das telas serem avisadas (17/12/2026: assim a lista não precisa buscar na planilha).
+ * @param {function(!Object): !Promise} funcao Recebe o item aceito.
+ */
+export function quandoConfirmar(funcao) {
+  aoConfirmar.push(funcao);
 }
 
 /** @param {string} nome @param {!Object=} detalhe */
@@ -389,11 +402,13 @@ async function enviarLote(conferencia, lote) {
   const resultados = resposta.resultados || [];
   let inicio = 0;
   const trocas = {};
+  let buscar = false;
   for (const item of atuais) {
     const meus = resultados.slice(inicio, inicio + item.operacoes.length);
     inicio += item.operacoes.length;
     const falhas = meus.filter((r) => r.status !== 'success');
     if (!falhas.length) {
+      buscar = buscar || precisaBuscar(item);
       meus.forEach((r, n) => {
         const temp = item.operacoes[n].temp_uuid;
         if (ehProvisorio(temp) && r.id_gerado) {
@@ -416,8 +431,28 @@ async function enviarLote(conferencia, lote) {
   }
   estado.ultimoEnvio = new Date().toISOString();
   await db.salvarConfig(CHAVE_ULTIMO_ENVIO, estado.ultimoEnvio);
-  avisar('confirmado', {conferencia, trocas});
+  avisar('confirmado', {conferencia, trocas, buscar});
   return true;
+}
+
+/** Abas em que a mudança aceita (atualizar) já fica certa na lista guardada (confirmar → aplicarEfeito). */
+const SO_NO_CELULAR = ['pessoas', 'pessoas_enderecos'];
+
+/** Visitas: as listas só guardam a data da última visita, que o efeito_familia grava (familia_dados.js). */
+const VISITAS = ['visitas', 'visitas_participantes', 'visitas_auxilios'];
+
+/**
+ * Depois do envio, as listas precisam buscar na planilha? (17/12/2026: dezenas de vicentinos ao mesmo tempo dividem
+ * o mesmo script; uma busca a cada envio dobrava os pedidos.) Não, quando o item só registrou ou completou visitas,
+ * ou só atualizou pessoas ou o endereço pessoal: o efeito já foi gravado no celular. Sim, para cadastro (a planilha
+ * cria registros cujos ids as listas guardam), papéis, moradores, famílias e data de nascimento (o selo de
+ * aniversário vem da busca).
+ * @param {!Object} item
+ * @return {boolean}
+ */
+function precisaBuscar(item) {
+  return (item.operacoes || []).some((op) => !VISITAS.includes(op.aba) && (op.acao !== 'atualizar' ||
+    !SO_NO_CELULAR.includes(op.aba) || (op.dados && 'data_nascimento' in op.dados)));
 }
 
 /**
@@ -435,6 +470,14 @@ async function confirmar(item, trocas) {
       await db.gravar(db.STORES.PESSOAS, [{...registro, chave, conferencia: item.conferencia}]);
     } else {
       await db.apagar(db.STORES.PESSOAS, [chave]);
+    }
+  }
+  const aceito = trocar(item, trocas);
+  for (const funcao of aoConfirmar) {
+    try {
+      await funcao(aceito);
+    } catch (erro) {
+      // a lista guardada fica como estava; a próxima busca na planilha acerta
     }
   }
   await db.apagar(db.STORES.FILA, [item.id_operacao]);

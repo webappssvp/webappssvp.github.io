@@ -315,6 +315,15 @@ body.tema-claro .form-select {
   background-color: #00579e;
 }
 
+/* "Sair de todos os aparelhos" (20/12/2026): vermelho cheio, letra branca (contraste 6,6:1 nos dois temas) */
+.btn-sair-todos {
+  background-color: #c00410;
+}
+
+.btn-sair-todos:active {
+  background-color: #9a030d;
+}
+
 .btn-submit:disabled {
   background-color: var(--md-surface-3);
   color: var(--md-on-surface-variant);
@@ -438,19 +447,71 @@ body:not(.tema-claro) .feedback-msg.sucesso {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.6em;
-  height: 1.6em;
+  width: 2.4em;
+  height: 2.4em;
   margin-left: 0.5em;
   vertical-align: middle;
   flex: none;
-  border-radius: 0.4em;
+  border-radius: 0.5em;
   background-color: var(--ssvp-red);
   color: #ffffff;
 }
 
 .card-carregando svg {
-  width: 1.2em;
-  height: 1.2em;
+  width: 1.8em;
+  height: 1.8em;
+}
+
+/*
+ * Progresso dentro da nuvem (17/12/2026, js/core/progresso.js): a nuvem laranja, com a seta branca, fica por cima
+ * da branca e vai aparecendo da esquerda para a direita. Chega a 90% no tempo esperado do pedido e depois segue
+ * bem devagar até 97%, sem nunca dizer "pronto" antes da resposta.
+ */
+.nuvem-progresso {
+  display: inline-grid;
+  line-height: 0;
+}
+
+.nuvem-progresso > span {
+  grid-area: 1 / 1;
+}
+
+.nuvem-cheia {
+  clip-path: inset(0 100% 0 0);
+  color: var(--md-amber);
+}
+
+.nuvem-cheia .nuvem-seta {
+  fill: #ffffff;
+}
+
+[data-progresso] > .nuvem-cheia,
+[data-progresso] > .progresso-fundo {
+  animation:
+    /* a curva 1 - (1 - t)², a mesma do progresso.js (fracao), para a emenda de dois pedidos não dar salto */
+    nuvemEnchendo var(--progresso-dur, 4s) cubic-bezier(0.333, 0.667, 0.667, 1) var(--progresso-atraso, 0s) both,
+    nuvemQuaseCheia calc(var(--progresso-dur, 4s) * 4) linear
+      calc(var(--progresso-atraso, 0s) + var(--progresso-dur, 4s)) forwards;
+}
+
+@keyframes nuvemEnchendo {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 10% 0 0);
+  }
+}
+
+@keyframes nuvemQuaseCheia {
+  from {
+    clip-path: inset(0 10% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 3% 0 0);
+  }
 }
 
 /* Nuvem branca, seta vermelha andando dentro dela. Sem animação, a seta fica parada no meio. */
@@ -618,6 +679,7 @@ body:not(.tema-claro) .feedback-msg.sucesso {
 }
 
 .cartao-pessoa {
+  position: relative; /* o link do nome se estica sobre o cartão todo (.cartao-link::after) */
   display: flex;
   align-items: center;
   gap: 0.9rem;
@@ -658,24 +720,61 @@ body:not(.tema-claro) .feedback-msg.sucesso {
   background-color: var(--md-amber);
 }
 
+/* Em bloco, não em coluna flex (17/12/2026): o par de ícones flutua à direita, logo depois do nome, e só as linhas ao
+   lado dele ficam mais curtas; o nome e as linhas de baixo usam a largura toda. */
 .cartao-pessoa-texto {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  display: block;
+  flex: 1 1 0; /* base 0: com a linha da Ajuda (flex-wrap), o texto não desce para baixo do avatar */
   min-width: 0;
 }
 
+:where(.cartao-pessoa-texto) > * {
+  display: block;
+}
+
+:where(.cartao-pessoa-texto) > * + * {
+  margin-top: 0.15rem;
+}
+
+/* Selos com fundo: do tamanho do texto, um por linha */
+.cartao-pessoa-texto > .selo-aniversario,
+.cartao-pessoa-texto > .sinal-acesso,
+.cartao-pessoa-texto > .selo-exemplo {
+  display: flex;
+  width: fit-content;
+}
+
+/* Nos cartões, um pouco maiores (17/12/2026) */
+.cartao-pessoa-texto > .sinal-acesso { font-size: 0.9rem; }
+.cartao-pessoa-texto > .selo-aniversario { font-size: 0.95rem; }
+
+/* Letras maiores e sem o círculo das iniciais (17/12/2026): o espaço do círculo vai para o texto */
 .cartao-pessoa-nome {
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--md-on-surface);
   overflow-wrap: anywhere;
 }
 
 .cartao-pessoa-papel {
-  font-size: 0.9rem;
+  font-size: 1.1rem;
   color: var(--md-on-surface-variant);
 }
+
+/* O papel com a cor de fundo do antigo círculo das iniciais (17/12/2026), no tom dos selos de situação das famílias */
+.papel-chip {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.35rem;
+  font-weight: 700;
+  color: var(--md-on-surface);
+  background-color: rgba(100, 116, 139, 0.3); /* benfeitor, visitante */
+}
+
+.papel-vic,
+.papel-asp { background-color: rgba(0, 100, 182, 0.35); }
+.papel-ast { background-color: rgba(21, 128, 61, 0.3); }
+.papel-soc { background-color: rgba(217, 119, 6, 0.3); }
 
 .cartao-pessoa-selos {
   display: flex;
@@ -706,18 +805,34 @@ body:not(.tema-claro) .feedback-msg.sucesso {
 
 /* No fim do cartão (28/11/2026): o tamanho do texto, sem esticar na largura toda */
 .cartao-pessoa-texto > .selo-exemplo {
-  align-self: flex-start;
   margin-top: 0.1rem;
 }
 
-/* Cartão é um link para os detalhes */
-a.cartao-pessoa {
+/* O nome é o link para os detalhes, esticado sobre o cartão todo: tocar em qualquer lugar abre (17/12/2026) */
+.cartao-link {
   color: inherit;
   text-decoration: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-a.cartao-pessoa:active {
+.cartao-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cartao-link:focus-visible {
+  outline: none;
+}
+
+.cartao-link:focus-visible::after {
+  outline: 2px solid var(--md-secondary);
+  outline-offset: -2px;
+}
+
+.cartao-pessoa:has(.cartao-link:active) {
   background-color: var(--md-surface-2);
 }
 
@@ -728,18 +843,6 @@ a.cartao-pessoa:active {
   padding-left: 0.5rem;
 }
 
-/* Ícone de sincronização do item (js/componentes/icone_sync.js; mvp/telas/05_sincronizacao.md) */
-.cartao-pessoa .icone-sync {
-  margin-left: auto;
-}
-
-/*
- * Par de ícones do item (celular e planilha, 17/11/2026): um botão ao lado do link do cartão, por cima dele,
- * à esquerda da seta. A seta abre espaço para o botão.
- */
-.cartao-com-icones {
-  position: relative;
-}
 
 /* Desempenho (06/12/2026, dev_local/desempenho.md item 2): o navegador só desenha os cartões que aparecem na tela;
    os de fora ficam com a altura estimada (e a medida depois de vistos). Pesava a rolagem nos celulares simples. */
@@ -749,16 +852,16 @@ a.cartao-pessoa:active {
   contain-intrinsic-size: auto 4.5rem;
 }
 
-.cartao-com-icones > .cartao-pessoa .cartao-pessoa-seta {
-  margin-left: auto;
-  padding-left: 5.1rem;
-}
-
+/*
+ * Par de ícones do item (celular e planilha; 17/11/2026): um botão no meio do texto do cartão, logo depois do nome,
+ * flutuando à direita (17/12/2026). Fica por cima do link esticado, para o toque abrir a folhinha do item.
+ * Os ícones são 50% maiores que os de 1,6rem de antes.
+ */
 .botao-item {
-  position: absolute;
-  top: 50%;
-  right: 2.3rem;
-  transform: translateY(-50%);
+  position: relative;
+  z-index: 1;
+  float: right;
+  margin: 0.15rem 0 0.15rem 0.4rem;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -784,6 +887,8 @@ a.cartao-pessoa:active {
 
 .botao-item .icone-sync {
   margin-left: 0;
+  width: 2.4rem;
+  height: 2.4rem;
 }
 
 .icone-celular-sim { color: var(--md-success); }
@@ -873,6 +978,14 @@ a.cartao-pessoa:active {
 
 .icone-sync-enviando .icone-sync-seta {
   animation: icone-sync-sobe 1s ease-in-out infinite;
+}
+
+/* Enviando: o contorno embaixo, a nuvem cheia por cima enchendo (.nuvem-progresso, mais acima) */
+.icone-sync .nuvem-progresso,
+.icone-sync .nuvem-progresso > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
 }
 
 @keyframes icone-sync-sobe {
@@ -1213,7 +1326,7 @@ body.tema-claro .cartao-pessoa.e-voce {
 
 /* Última visita: além da cor, o texto diz há quantos dias (Art. 26) */
 .familia-visita {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
@@ -1274,6 +1387,23 @@ body.tema-claro .visita-atencao { color: #92400e; }
 
 body.tema-claro .familia-promovida {
   color: #6d28d9;
+}
+
+/* Cadastro do treino da Ajuda: quando será apagado (15/12/2026, js/core/pessoa_treino.js) */
+.cartao-pessoa.com-linha-ajuda {
+  flex-wrap: wrap;
+  row-gap: 0.3rem;
+}
+
+/* Embaixo do card inteiro, em duas linhas (a coluna do nome é estreita por causa dos ícones). */
+.cartao-da-ajuda {
+  flex: 0 0 100%;
+  font-size: 0.95rem;
+  color: var(--md-on-surface-variant);
+}
+
+.cartao-da-ajuda > span {
+  display: block;
 }
 
 .selo-prm::before {
@@ -2031,7 +2161,7 @@ body.tema-claro .tela-visita input[type="date"], body.tema-claro .tela-visita in
 
 /* Moradores no cartão da família (21/11/2026) */
 .familia-moradores {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   line-height: 1.35;
   color: var(--md-on-surface-variant);
 }
@@ -2040,25 +2170,6 @@ body.tema-claro .tela-visita input[type="date"], body.tema-claro .tela-visita in
   color: var(--md-on-surface);
 }
 
-/* Cartão de família: os ícones sobem para a linha do nome e liberam a largura do texto (21/11/2026) */
-.cartao-familia + .botao-item {
-  top: 0;
-  right: 0.35rem;
-  transform: none;
-}
-
-.cartao-com-icones > .cartao-familia .cartao-pessoa-seta {
-  padding-left: 0;
-  margin-top: 1.25rem; /* fora da área de toque dos ícones, mesmo no cartão baixo */
-}
-
-.cartao-familia .cartao-pessoa-texto {
-  flex: 1 1 auto;
-}
-
-.cartao-familia .cartao-pessoa-nome {
-  padding-right: 4.4rem; /* o nome não passa por baixo dos ícones */
-}
 
 /* Apresentação para quem ainda não usa o app (#sobre, 22/11/2026) */
 .tela-sobre {
@@ -3170,4 +3281,40 @@ body.no-bolso .modo-bolso { display: flex; flex-direction: column; }
   border-left: 3px solid var(--ssvp-red);
   font-size: 0.85rem;
   font-style: italic;
+}
+
+/* Confirmação de e-mail (20/12/2026): a situação embaixo do e-mail, na tela da pessoa */
+.email-situacao {
+  margin: 0.25rem 0 0.5rem;
+  font-weight: 600;
+}
+
+.email-confirmado {
+  color: var(--md-success);
+}
+
+body:not(.tema-claro) .email-confirmado {
+  color: #86efac;
+}
+
+.email-pendente {
+  color: var(--md-amber);
+}
+
+body.tema-claro .email-pendente {
+  color: #92400e;
+}
+
+.btn-enviar-confirmacao {
+  margin-bottom: 0.5rem;
+}
+
+/* A seta rodando de mostrarGirando (js/componentes/carregando.js; 20/12/2026) */
+.seta-rodando {
+  width: 1.3em;
+  height: 1.3em;
+  margin-left: 0.5em;
+  vertical-align: middle;
+  fill: currentColor;
+  animation: girarAtualizando 1s linear infinite;
 }

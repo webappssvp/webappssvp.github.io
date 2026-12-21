@@ -351,10 +351,11 @@ function montarPainel() {
 
     <div id="areaConectado" class="painel-area" hidden>
       <p class="painel-texto" id="txtConectado"></p>
+      <!-- Vermelho, acima de Continuar (20/12/2026): é o que se procura quando um celular some, e abaixo de
+           Continuar ficava fora da tela no celular -->
+      <button type="button" class="btn-submit btn-sair-todos" id="btnSairTodos">Sair de todos os aparelhos</button>
       <button type="button" class="btn-submit" id="btnFecharPainel">Continuar</button>
       <button type="button" class="link-conexao" id="btnSair">Sair desta conferência</button>
-      <button type="button" class="link-conexao link-perigo" id="btnSairTodos">Perdi um celular: sair de todos os
-        aparelhos</button>
     </div>
 
     <p class="feedback-msg" id="msgConexao" role="status"></p>`;
@@ -434,9 +435,7 @@ function montarPainel() {
   el.btnFecharPainel.addEventListener('click', () => abrirPainel(false));
   el.btnSair.addEventListener('click', sair);
   el.btnSairTodos.addEventListener('click', sairDeTodos);
-  el.btnPerdiCelular.addEventListener('click', () => mensagem('Entre aqui com o seu e-mail e a sua senha e toque em ' +
-    '"Perdi um celular: sair de todos os aparelhos". O celular perdido sai da conferência na próxima vez que usar a ' +
-    'internet. Se não lembrar a senha, use "Esqueci a senha": a senha nova também tira todos os aparelhos.', 'info'));
+  el.btnPerdiCelular.addEventListener('click', () => mensagem(TEXTO_PERDI_SEM_SESSAO, 'info'));
 }
 
 /** @param {boolean} aberto */
@@ -1055,6 +1054,31 @@ export async function sairDaConferencia() {
   }
   await sair(); // já abre o painel, com o aviso de que saiu
   return true;
+}
+
+const TEXTO_PERDI_SEM_SESSAO = 'Entre aqui com o seu e-mail e a sua senha e toque no ' +
+    'botão vermelho "Sair de todos os aparelhos". Depois de entrar, esse botão também fica no Menu, em Telas: ' +
+    '"Perdi o celular". O celular perdido sai da conferência na próxima vez que usar a ' +
+    'internet. Se não lembrar a senha, use "Esqueci a senha": a senha nova também tira todos os aparelhos.';
+
+/**
+ * "Perdi o celular" na gaveta de Telas (20/12/2026): abre o painel de conexão. Com sessão, explica e põe o foco em
+ * "Sair de todos os aparelhos"; sem sessão, explica como entrar e fazer isso.
+ */
+export function mostrarPerdiCelular() {
+  if (!el.painelConexao) {
+    return;
+  }
+  abrirPainelConexao();
+  if (estado.sessoes[estado.escolha.cf]) {
+    mensagem('Para tirar a sua conta do celular perdido, toque no botão vermelho "Sair de todos os aparelhos", ' +
+      'aqui embaixo. O celular perdido sai da conferência na próxima vez que usar a internet. Depois, entre de novo ' +
+      'neste.', 'info');
+    el.btnSairTodos.focus();
+    el.btnSairTodos.scrollIntoView({block: 'nearest'});
+  } else {
+    mensagem(TEXTO_PERDI_SEM_SESSAO, 'info');
+  }
 }
 
 /** Abre o painel de conexão (para a casca e as telas). */

@@ -68,6 +68,14 @@ export function iconeSync(estado, motivo = '') {
     `<path class="icone-sync-contorno" transform="translate(1.6 1.6) scale(0.867)" d="${NUVEM}"/><path d="${SETA}"/>` :
     `<path d="${NUVEM}"/>${MARCAS[e]}`;
   const texto = esc(textoDoEstado(e, motivo));
+  if (e === 'enviando') {
+    // Progresso (17/12/2026, js/core/progresso.js): o contorno da nuvem vai ficando cheio, da esquerda para a direita.
+    return `<span class="icone-sync icone-sync-${e}" role="img" aria-label="${texto}" title="${texto}">` +
+      '<span class="nuvem-progresso" data-nuvem-progresso><span class="nuvem-base"><svg viewBox="0 0 24 24" ' +
+      `aria-hidden="true"><path class="icone-sync-contorno" transform="translate(1.6 1.6) scale(0.867)" d="${NUVEM}"/>` +
+      `<path d="${SETA}"/></svg></span><span class="nuvem-cheia"><svg viewBox="0 0 24 24" aria-hidden="true">` +
+      `${desenho}</svg></span></span></span>`;
+  }
   return `<span class="icone-sync icone-sync-${e}" role="img" aria-label="${texto}" title="${texto}">` +
     `<svg viewBox="0 0 24 24" aria-hidden="true">${desenho}</svg></span>`;
 }

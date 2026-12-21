@@ -22,17 +22,32 @@ const SETA_SOBE = 'M11 16v-5H8l4-4 4 4h-3v5z';
 const svgNuvem = (seta) => '<svg viewBox="0 0 24 24" aria-hidden="true">' +
   `<path class="nuvem-corpo" d="${NUVEM}"/><path class="nuvem-seta" d="${seta}"/></svg>`;
 
-/** SVG da nuvem com a seta descendo (também usado no botão de atualizar a lista). */
+/**
+ * Nuvem com progresso (17/12/2026): a nuvem branca embaixo e, por cima, a mesma nuvem em laranja, que vai
+ * aparecendo da esquerda para a direita (js/core/progresso.js dá o tempo esperado ao CSS).
+ * @param {string} seta
+ * @return {string} HTML
+ */
+const nuvemComProgresso = (seta) => '<span class="nuvem-progresso" data-nuvem-progresso>' +
+  `<span class="nuvem-base">${svgNuvem(seta)}</span><span class="nuvem-cheia">${svgNuvem(seta)}</span></span>`;
+
+/** SVG da nuvem com a seta descendo. */
 export const SVG_BAIXANDO = svgNuvem(SETA_DESCE);
 
 /** SVG da nuvem com a seta subindo. */
 export const SVG_ENVIANDO = svgNuvem(SETA_SOBE);
 
+/** Nuvem com progresso, seta descendo (também no botão "Atualizando" da lista). */
+export const NUVEM_BAIXANDO = nuvemComProgresso(SETA_DESCE);
+
+/** Nuvem com progresso, seta subindo. */
+export const NUVEM_ENVIANDO = nuvemComProgresso(SETA_SOBE);
+
 /** HTML do card "baixando", para juntar a um texto já escapado. */
-export const CARD_BAIXANDO = `<span class="card-carregando baixando" aria-hidden="true">${SVG_BAIXANDO}</span>`;
+export const CARD_BAIXANDO = `<span class="card-carregando baixando" aria-hidden="true">${NUVEM_BAIXANDO}</span>`;
 
 /** HTML do card "enviando", para juntar a um texto já escapado. */
-export const CARD_ENVIANDO = `<span class="card-carregando enviando" aria-hidden="true">${SVG_ENVIANDO}</span>`;
+export const CARD_ENVIANDO = `<span class="card-carregando enviando" aria-hidden="true">${NUVEM_ENVIANDO}</span>`;
 
 /**
  * Escreve o texto num elemento, seguido do card.
@@ -43,4 +58,20 @@ export const CARD_ENVIANDO = `<span class="card-carregando enviando" aria-hidden
 export function mostrarCarregando(elemento, texto, sentido = 'baixar') {
   elemento.textContent = texto;
   elemento.insertAdjacentHTML('beforeend', sentido === 'enviar' ? CARD_ENVIANDO : CARD_BAIXANDO);
+}
+
+/** Seta em círculo (Material Symbols "refresh"), a mesma do "Atualizando" da barra da tela. */
+const SETA_RODANDO = 'M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168' +
+  'q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z';
+
+/**
+ * Espera que não leva dados da pessoa para a nuvem (20/12/2026: "Enviar e-mail de confirmação"): o texto e a seta
+ * rodando, no lugar da nuvem. Com as animações desligadas, a seta fica parada.
+ * @param {!HTMLElement} elemento
+ * @param {string} texto
+ */
+export function mostrarGirando(elemento, texto) {
+  elemento.textContent = texto;
+  elemento.insertAdjacentHTML('beforeend', '<svg class="seta-rodando" viewBox="0 -960 960 960" aria-hidden="true">' +
+    `<path d="${SETA_RODANDO}"/></svg>`);
 }

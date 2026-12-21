@@ -12,6 +12,7 @@
  */
 
 import {esc} from '../telas/comum.js';
+import {paraFalar} from '../core/numeros_falados.js';
 
 const temVoz = typeof window !== 'undefined' && 'speechSynthesis' in window;
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -184,6 +185,7 @@ if (temVoz) {
   speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }
 
+
 /**
  * Fala um texto com a voz do celular (corta o que estiver falando).
  * @param {string} texto
@@ -196,7 +198,7 @@ export function falarTexto(texto) {
       return;
     }
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
+    const u = new SpeechSynthesisUtterance(paraFalar(texto));
     u.lang = 'pt-BR';
     const v = vozPtBr();
     if (v) {
@@ -332,9 +334,16 @@ export function alternar() {
 /** @type {?HTMLAudioElement} O som mudo que mantém os botões do fone com o app. */
 let somMudo = null;
 
-/** @return {string} URL de 1 segundo de silêncio (WAV). */
+/**
+ * Quantos segundos tem o som mudo (15/12/2026). No Galaxy A03 com fone Philips, com 1 segundo nenhum toque chegava; com
+ * 30, chegaram todos (testes/fone): o Chrome do Android só passa os botões do fone a um áudio de mais de 5 segundos. No
+ * Moto E7, os toques chegam como teclas e não dependem disso. O som é criado no próprio celular (~1 MB na memória).
+ */
+const SEGUNDOS_MUDO = 30;
+
+/** @return {string} URL de SEGUNDOS_MUDO segundos de silêncio (WAV). */
 function urlSilencio() {
-  const n = 16000;
+  const n = 16000 * SEGUNDOS_MUDO;
   const b = new DataView(new ArrayBuffer(44 + n * 2));
   const texto = (i, t) => [...t].forEach((c, j) => b.setUint8(i + j, c.charCodeAt(0)));
   texto(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); texto(8, 'WAVE'); texto(12, 'fmt ');

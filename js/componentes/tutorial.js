@@ -30,7 +30,7 @@
 
 import * as db from '../core/db.js';
 import {prefs, vibrar} from '../core/preferencias.js';
-import {definirLeitor, leitorAtual} from '../core/voz.js';
+import {definirCampoDoFalar, definirLeitor, leitorAtual} from '../core/voz.js';
 import {contar} from '../core/uso.js';
 import {TAREFAS, TREINOS, TUTORIAIS, chaveDoTutorial} from './tutoriais.js';
 import {faseAtual, sessaoAtual} from './barra_conexao.js';
@@ -97,14 +97,16 @@ const ICONES = {
 
 /**
  * "Usar com fone" (15/12/2026, dev_local/uso_com_fone.md): o primeiro item do card da Ajuda, em todas as telas.
- * A frase dos botões do fone fica de fora até os testes com fones de verdade (decisão 3).
+ * A frase dos botões do fone voltou depois dos testes no Moto E7 e no Galaxy A03 (decisão 4).
  */
 const TEXTO_FONE = 'Use o app com um fone com microfone, como o que vem com o celular. ' +
   'Coloque o fone em uma orelha só. Assim você continua ouvindo a rua e as pessoas. ' +
   'Com o fone, ninguém em volta ouve o app. Ele pode falar nomes e assuntos das famílias: com o fone, isso fica só ' +
   'com você, como pede a Lei Geral de Proteção de Dados. ' +
   'E o celular pode ficar no bolso. ' +
-  'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo.';
+  'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo. ' +
+  'Os botões do fone também comandam o app. Na Ajuda e na leitura antes da visita, um toque pausa ou continua, dois ' +
+  'toques passam para o próximo e três toques voltam. Na volta da visita, no Modo Bolso, um toque grava ou pausa o relato.';
 
 /** "Primeiro acesso" (15/12/2026), no card da Ajuda da tela de entrar: o caminho do código (barra_conexao.js). */
 const TEXTO_PRIMEIRO_ACESSO = 'Escolha a sua conferência e escreva o seu e-mail. ' +
@@ -149,6 +151,7 @@ const estado = {
   rolou: false, // a pessoa rolou a tela neste passo
   conferencia: 0, // relógio de conferirRolagem
   fala: '', // o que a voz disse por último (1 toque no fone repete)
+  tempoOtimo: 0, // relógio que tira o "Ótimo!" do card do passo seguinte
 };
 
 /** @return {string} O tutorial da tela à vista (o painel de entrar cobre a tela). */
@@ -1099,11 +1102,15 @@ export function iniciarTreino(id) {
     return;
   }
   fechar(false);
-  pessoaTreino.comecou((sessaoAtual() || {}).id_conferencia || '', id === 'pessoa_cadastrar');
+  const cf = (sessaoAtual() || {}).id_conferencia || '';
+  pessoaTreino.comecou(cf, id === 'pessoa_cadastrar' || id === 'familia_cadastrar');
   if (modelo.inicio && location.hash !== modelo.inicio) {
     location.hash = modelo.inicio; // também de um detalhe ou do cadastro: volta para a lista
   }
-  estado.treino = {id, titulo: modelo.titulo, passos: modelo.passos, n: -1, erros: 0, ocupado: true, concluiu: false,
+  // Os textos dizem até quando o cadastro de treino fica ({fica}, {sai}; decisão 19).
+  const passos = modelo.passos.map((p) => ({...p, pede: pessoaTreino.comDatas(p.pede)}));
+  passos.filter((p) => p.sugereComercio).forEach((p) => sugerirCepDeComercio(cf, p));
+  estado.treino = {id, titulo: modelo.titulo, passos, n: -1, erros: 0, ocupado: true, concluiu: false,
     feitos: [], // os passos já feitos ({n, tela}), para o Passo anterior
     timer: setInterval(seguirAlvoDoTreino, 300)};
   estado.leitorAntes = leitorAtual();
@@ -1113,6 +1120,31 @@ export function iniciarTreino(id) {
   raiz.querySelector('.tutorial-acoes-treino').hidden = false;
   contar('tutorial', {nome: 'treino aberto', tela: modelo.titulo});
   proximoPassoDoTreino();
+}
+
+/**
+ * O passo do CEP sugere o de um comércio de treino da conferência, se este celular já tem o endereço dele (aberto antes
+ * em Famílias). Sem nenhum, o passo fica como está.
+ * @param {string} cf
+ * @param {!Object} passo A cópia do passo, só deste treino.
+ */
+async function sugerirCepDeComercio(cf, passo) {
+  try {
+    const {ehDeTreino, lerFamiliaGuardada} = await import('../telas/familia_dados.js');
+    const comercios = (await db.listar(db.STORES.FAMILIAS, cf)).filter((f) => ehDeTreino(f) && !f.encerrada);
+    for (const f of comercios) {
+      const d = await lerFamiliaGuardada(cf, f.id);
+      const cep = String((d && d.endereco && d.endereco.cep) || '').replace(/\D/g, '');
+      if (cep.length === 8) {
+        const formatado = cep.slice(0, 5) + '-' + cep.slice(5);
+        passo.pede += ' Se não souber, use o CEP de ' + f.nome + ': ' + formatado + '.';
+        passo.exemplo = formatado;
+        return;
+      }
+    }
+  } catch {
+    // sem a lista ou com o cofre fechado: sem sugestão
+  }
 }
 
 /** A tela redesenha a cada toque: o destaque acompanha o elemento novo. */
@@ -1235,6 +1267,8 @@ function treinoSemSaida(texto) {
   posicionar();
 }
 
+const TEMPO_OTIMO_MS = 4000; // quanto o "Ótimo!" fica no card do passo seguinte
+
 /** @param {string} texto @param {string} classe ok ou erro */
 function retornoDoTreino(texto, classe) {
   const r = estado.raiz.querySelector('#tutorialRetorno');
@@ -1253,7 +1287,21 @@ function desenharPassoDoTreino(passo, el) {
     t.passos.length;
   raiz.querySelector('#tutorialTitulo').textContent = passo.titulo;
   raiz.querySelector('#tutorialTexto').textContent = passo.pede;
-  raiz.querySelector('#tutorialRetorno').hidden = true;
+  // "Ótimo!" fica no card do passo seguinte por uns segundos (20/12/2026): no passo feito ele aparecia por menos de
+  // 1 segundo, e não dava para ler. Na fala, ele já vem junto com o passo seguinte.
+  clearTimeout(estado.tempoOtimo);
+  if (t.acertou) {
+    retornoDoTreino('✓ Ótimo!', 'ok');
+    const retorno = raiz.querySelector('#tutorialRetorno');
+    estado.tempoOtimo = setTimeout(() => {
+      if (estado.treino === t && retorno.classList.contains('ok')) {
+        retorno.hidden = true;
+        posicionar();
+      }
+    }, TEMPO_OTIMO_MS);
+  } else {
+    raiz.querySelector('#tutorialRetorno').hidden = true;
+  }
   raiz.querySelector('.tutorial-destaque').classList.remove('tutorial-pulsando');
   raiz.querySelector('[data-tutorial="mostrar"]').hidden = true;
   const continuar = raiz.querySelector('[data-tutorial="continuar"]');
@@ -1269,6 +1317,10 @@ function desenharPassoDoTreino(passo, el) {
   const card = raiz.querySelector('.tutorial-card');
   card.style.width = larguraDoCard() + 'px';
   estado.alvo = el;
+  // Passo de escrever: o botão Falar já escreve neste campo, sem tocar nele antes (20/12/2026)
+  if (passo.tipo === 'escrever') {
+    definirCampoDoFalar(el.matches('input, textarea') ? el : el.querySelector('input, textarea'));
+  }
   rolarAte(el, 0, false);
   conferirRolagem();
   posicionar();
@@ -1307,6 +1359,7 @@ async function acertouNoTreino() {
   t.ocupado = true;
   t.feitos.push({n: t.n, tela: location.hash});
   mostrarControles();
+  clearTimeout(estado.tempoOtimo);
   retornoDoTreino('✓ Ótimo! Próximo passo', 'ok');
   if (voz.falando) {
     pausarVoz(); // a instrução do passo já feito
@@ -1379,7 +1432,12 @@ function continuarTreino() {
     return;
   }
   const el = achar(passo);
-  if (el && el.value.trim().length >= 5 && (!passo.confere || passo.confere(el.value.trim()))) {
+  // Campo opcional (20/12/2026): em branco também segue
+  if (el && passo.podeFicarEmBranco && !el.value.trim()) {
+    acertouNoTreino();
+    return;
+  }
+  if (el && el.value.trim().length >= (passo.minimo || 5) && (!passo.confere || passo.confere(el.value.trim()))) {
     acertouNoTreino();
   } else {
     errouNoTreino();
@@ -1615,6 +1673,12 @@ export async function iniciarTutoriais() {
     }
   });
   document.addEventListener('click', aoClicarNoTreino, true);
+  // Falar no treino (20/12/2026): a voz da Ajuda para, senão o microfone escuta ela no lugar da pessoa.
+  document.addEventListener('pointerdown', (e) => {
+    if (estado.treino && voz.falando && e.target instanceof Element && e.target.closest('#btnAudioHub')) {
+      pausarVoz();
+    }
+  }, true);
   // Entrou (ou tocou em Continuar): o painel de entrar fecha, e a ajuda dele some junto, já na tela da tranca (15/12/2026).
   new MutationObserver(() => {
     const corpo = document.body.classList;

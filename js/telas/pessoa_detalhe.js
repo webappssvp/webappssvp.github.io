@@ -18,7 +18,7 @@
 import {campoSenha, esc, voltar} from './comum.js';
 import {nomeDoCargo, siglaDoCargo} from '../core/cargos.js';
 import {definirBarra} from '../componentes/barra_tela.js';
-import {CARD_BAIXANDO, mostrarCarregando} from '../componentes/carregando.js';
+import {CARD_BAIXANDO, mostrarCarregando, mostrarGirando} from '../componentes/carregando.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import {textoDoEstado} from '../componentes/icone_sync.js';
 import {montarBlocoMudanca} from '../componentes/bloco_mudanca.js';
@@ -34,7 +34,7 @@ import * as db from '../core/db.js';
 import {ligarEndereco} from '../componentes/endereco_busca.js';
 import {ligarCampoData} from '../componentes/campo_data.js';
 import {ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
-import {familiaDoTitular, operacoesDePapeis} from './familia_dados.js';
+import {ehDeTreino, familiaDoTitular, operacoesDePapeis} from './familia_dados.js';
 
 export {CAMPOS_ENDERECO};
 
@@ -139,8 +139,19 @@ function permissoes() {
 
 /** @param {string} papel @return {string} */
 function acaoDoPapel(papel) {
-  return {AST: 'ASSISTIDOS_CADASTRAR', SOC: 'SOCORRIDOS_CADASTRAR'}[papel] || 'VICENTINOS_CADASTRAR';
+  return {AST: 'ASSISTIDOS_CADASTRAR', SOC: 'SOCORRIDOS_CADASTRAR', BEN: 'BENFEITORES_CADASTRAR'}[papel] ||
+    'VICENTINOS_CADASTRAR';
 }
+
+/**
+ * O e-mail dá acesso ao app (15/12/2026): o de outra pessoa, só quem cadastra vicentinos (presidente e vice) mexe.
+ * Socorridos e assistidos também podem ter e-mail (16/12/2026); como ele não dá acesso ao app, quem edita a pessoa
+ * mexe nele.
+ * @param {!Array<string>} papeis
+ * @return {boolean}
+ */
+const podeMexerNoEmail = (papeis) => eProprio() || permissoes().includes('VICENTINOS_CADASTRAR') ||
+  (papeis.length > 0 && papeis.every((s) => ATENDIDOS.includes(s)) && podeEditar(papeis));
 
 /** A pessoa aberta é quem entrou: vê e edita os próprios dados (decisão de 11/11/2026). */
 function eProprio() {
@@ -388,7 +399,7 @@ async function conferirTreino() {
   const id = estado.id;
   const eu = String(id).toUpperCase();
   const familias = await db.listar(db.STORES.FAMILIAS, sessaoAtual.id_conferencia);
-  const doTreino = familias.some((f) => f.treino &&
+  const doTreino = familias.some((f) => ehDeTreino(f) && // a socorrida da Ajuda muda (decisão 18)
     Object.values(f.moradores_ids || {}).some((m) => String(m.id_pessoa).toUpperCase() === eu));
   if (doTreino && estado.id === id) {
     estado.fixaDoTreino = true;
@@ -416,6 +427,7 @@ function visualizacao(d) {
         ${linha('Celular', formatarCelular(celular), celular ? 'tel:+55' + celular.replace(/\D/g, '') : '')}
         ${linha('E-mail', p.email, p.email ? 'mailto:' + p.email : '')}
       </dl>
+      ${situacaoDoEmail(d)}
     </section>
     <section class="md-card detalhe-secao">
       <h2 class="detalhe-titulo">Endereço${d.aba_endereco === 'familias_enderecos' ? ' (da família)' : ''}</h2>
@@ -448,6 +460,76 @@ function visualizacao(d) {
       mesmos para todos os vicentinos.</p>` : ''}
     ${editar || promover || papel || desativar || excluir ?
     `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}${excluir}</div>` : ''}`;
+}
+
+/** O link de confirmação vale por 7 dias (ConfirmacaoEmail.gs). */
+const DIAS_DO_LINK = 7;
+
+/** @param {*} iso @return {string} "20/12" */
+const diaMes = (iso) => {
+  const data = new Date(String(iso || ''));
+  return isNaN(data.getTime()) ? '' : data.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
+};
+
+/**
+ * Confirmação de e-mail (20/12/2026, dev_local/confirmacao_de_email.md): a situação embaixo do e-mail e o botão de
+ * enviar o link. O botão é de quem pode mudar o e-mail; com mudança na fila, espera ela chegar à nuvem.
+ * @param {!Object} d
+ * @return {string} HTML
+ */
+function situacaoDoEmail(d) {
+  const p = d.pessoa;
+  if (!p.email) {
+    return '';
+  }
+  if (p.email_confirmado_em) {
+    return '<p class="email-situacao email-confirmado">E-mail confirmado ✓</p>';
+  }
+  const enviado = diaMes(p.email_confirmacao_enviada_em);
+  const vencido = enviado && Date.now() - new Date(p.email_confirmacao_enviada_em).getTime() > DIAS_DO_LINK * 86400000;
+  const texto = !enviado ? 'E-mail não confirmado' : vencido ? 'O link de confirmação venceu (enviado em ' + enviado + ')' :
+    'Aguardando confirmação (enviado em ' + enviado + ')';
+  const pode = podeMexerNoEmail(d.papeis || []) && !(estado.fila || []).length && !estado.doCelular;
+  return '<p class="email-situacao email-pendente">' + esc(texto) + '</p>' + (pode ?
+    '<button type="button" class="btn-secundario btn-enviar-confirmacao" data-enviar-confirmacao>' +
+      (enviado ? 'Enviar de novo' : 'Enviar e-mail de confirmação') + '</button>' : '');
+}
+
+/**
+ * Pede ao script que envie o link de confirmação para o e-mail da pessoa (só com internet).
+ * @param {!HTMLButtonElement} botao
+ */
+async function enviarConfirmacaoEmail(botao) {
+  const id = estado.id;
+  const cf = sessaoAtual.id_conferencia;
+  if (!navigator.onLine) {
+    avisar('Enviar o e-mail precisa de internet. Tente de novo quando ela voltar.', 5000);
+    return;
+  }
+  const textoAntes = botao.textContent;
+  botao.disabled = true;
+  mostrarGirando(botao, 'Enviando');
+  try {
+    const r = await chamarComSessao('enviar_confirmacao_email', {id_registro: id});
+    if (estado.id !== id || !estado.dados) {
+      return;
+    }
+    const pessoa = {...estado.dados.pessoa};
+    if (r.ja_confirmado) {
+      pessoa.email_confirmado_em = pessoa.email_confirmado_em || new Date().toISOString();
+    } else {
+      pessoa.email_confirmacao_enviada_em = r.email_confirmacao_enviada_em || new Date().toISOString();
+    }
+    estado.dados = {...estado.dados, pessoa};
+    estado.aviso = r.ja_confirmado ? 'Este e-mail já está confirmado.' : 'Enviamos o e-mail para ' + pessoa.email +
+      '. A pessoa toca no link e depois em Confirmar. O link vale por ' + DIAS_DO_LINK + ' dias.';
+    guardar(cf, id, estado.dados);
+    desenhar();
+  } catch (erro) {
+    botao.disabled = false;
+    botao.textContent = textoAntes;
+    avisar(erro.message || 'Não deu para enviar o e-mail. Tente de novo.', 6000);
+  }
 }
 
 /** @return {string} Pior estado dos itens da fila desta pessoa ('confirmado' se não há nenhum). */
@@ -602,8 +684,13 @@ function textoEndereco(e) {
   if (!e) {
     return '';
   }
-  const rua = [e.logradouro, e.numero].filter(Boolean).join(', ');
   const cidade = [e.cidade, e.estado_uf].filter(Boolean).join('/');
+  if (e.sem_endereco_fixo === 'SIM') {
+    // Sem endereço fixo (20/12/2026): onde encontrar a pessoa, no lugar da rua
+    return ['Sem endereço fixo', e.ponto_referencia ? 'Onde encontrar: ' + e.ponto_referencia : '', cidade]
+        .filter(Boolean).join(' · ');
+  }
+  const rua = [e.logradouro, e.numero].filter(Boolean).join(', ');
   return [rua, e.complemento, e.bairro, cidade, e.cep ? 'CEP ' + formatarCep(e.cep) : '', e.ponto_referencia ?
     'Referência: ' + e.ponto_referencia : ''].filter(Boolean).join(' · ');
 }
@@ -701,9 +788,10 @@ function formularioEdicao(d) {
         ${contatos ? campo('ed_nascimento', 'Data de nascimento (dia/mês/ano)', dataBr(p.data_nascimento),
               'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"') +
           campo('ed_celular', 'Celular com DDD', formatarCelular(p.celular), 'type="tel" inputmode="tel"') +
-          campo('ed_email', 'E-mail (usado para entrar no app)', p.email,
+          (podeMexerNoEmail(d.papeis || []) ? campo('ed_email', (d.papeis || []).some((s) => !ATENDIDOS.includes(s)) ?
+              'E-mail (usado para entrar no app)' : 'E-mail', p.email,
               'type="email" inputmode="email" autocomplete="off" autocapitalize="none"') +
-          campoConfirmarEmail('ed_email_confirma') : ''}
+          campoConfirmarEmail('ed_email_confirma') : '') : ''}
       </fieldset>
       ${endereco}
       <p class="feedback-msg" id="msgEditar" role="status"></p>
@@ -867,6 +955,10 @@ function ligarEventos(area) {
         avisar('Mudança descartada.');
       }
     }
+  }));
+  area.querySelectorAll('[data-enviar-confirmacao]').forEach((b) => b.addEventListener('click', () => {
+    vibrar();
+    enviarConfirmacaoEmail(b);
   }));
   area.querySelectorAll('[data-acao-detalhe]').forEach((b) => b.addEventListener('click', () => {
     vibrar();
@@ -1058,6 +1150,11 @@ async function salvar(area) {
   });
   const operacoes = [];
   const depois = {...d, pessoa: {...d.pessoa, ...mudouPessoa}};
+  if (Object.prototype.hasOwnProperty.call(mudouPessoa, 'email')) {
+    // E-mail novo: a confirmação do antigo não vale (a planilha também apaga; ConfirmacaoEmail.gs).
+    depois.pessoa.email_confirmado_em = '';
+    depois.pessoa.email_confirmacao_enviada_em = '';
+  }
   if (Object.keys(mudouPessoa).length) {
     operacoes.push({acao: 'atualizar', aba: 'pessoas', id_registro: estado.id, dados: mudouPessoa});
   }
@@ -1155,7 +1252,8 @@ async function mudarPapel(area) {
     } else {
       const idFamilia = sync.novoProvisorio();
       depois.id_familia = idFamilia;
-      operacoes.push({acao: 'inserir', aba: 'familias', temp_uuid: idFamilia, dados: {
+      // completar_depois (20/12/2026): mudar o papel não é cadastro; o endereço que a pessoa tinha passa para a família
+      operacoes.push({acao: 'inserir', aba: 'familias', temp_uuid: idFamilia, completar_depois: true, dados: {
         nome_referencia: d.pessoa.nome_exibicao, id_status_familia: novo, data_inicio: hoje}});
       operacoes.push({acao: 'inserir', aba: 'familias_pessoas', dados: {id_pessoa: estado.id, id_familia: idFamilia,
         id_vinculo: 'TIT', data_inicio: hoje}});

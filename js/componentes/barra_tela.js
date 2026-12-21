@@ -69,6 +69,8 @@ const estado = {
   config: /** @type {?Object} */ (null),
   aberta: false, // gaveta das Opções
   ocupado: false,
+  terminando: 0, // relógio do fim do "Atualizando" (barraOcupada)
+  completando: false, // o fundo do "Atualizando" já encheu até o fim
 };
 
 const $barra = () => document.getElementById('barraTela');
@@ -97,6 +99,9 @@ function $gaveta() {
  */
 export function definirBarra(config) {
   estado.config = config;
+  clearTimeout(estado.terminando);
+  estado.terminando = 0;
+  estado.completando = false;
   estado.ocupado = false;
   if (estado.aberta) {
     fecharGaveta();
@@ -127,11 +132,40 @@ export function redesenharBarra() {
 
 /** Mostra a nuvem descendo na barra enquanto a tela busca na nuvem. @param {boolean} ocupado */
 export function barraOcupada(ocupado) {
-  if (estado.ocupado !== Boolean(ocupado)) {
-    estado.ocupado = Boolean(ocupado);
-    desenharBarra();
+  if (!ocupado && estado.terminando) {
+    return; // já está terminando: a tela redesenhou a lista de novo, sem pedido novo
   }
+  clearTimeout(estado.terminando);
+  estado.terminando = 0;
+  estado.completando = false;
+  if (ocupado || !estado.ocupado) {
+    if (estado.ocupado !== Boolean(ocupado)) {
+      estado.ocupado = Boolean(ocupado);
+      desenharBarra();
+    }
+    return;
+  }
+  // A resposta chegou (17/12/2026): o fundo do "Atualizando" enche até o fim e só então o botão volta a ser Opções.
+  // Espera um pouco antes: "Atualizar a lista" faz dois pedidos seguidos, e o segundo continua a mesma espera.
+  estado.terminando = setTimeout(() => {
+    // Guardado no estado: se a tela redesenhar a barra nesse meio tempo, o botão continua completo.
+    estado.completando = true;
+    const botao = document.querySelector('.barra-tela-opcoes.atualizando');
+    if (botao) {
+      botao.classList.add('completo');
+    }
+    estado.terminando = setTimeout(() => {
+      estado.terminando = 0;
+      estado.completando = false;
+      estado.ocupado = false;
+      desenharBarra();
+    }, botao ? COMPLETAR_MS : 0);
+  }, EMENDA_MS);
 }
+
+/** Quanto espera um pedido seguinte antes de completar o fundo, e quanto o fundo leva para completar. */
+const EMENDA_MS = 250;
+const COMPLETAR_MS = 250;
 
 /** @param {!Object} g Grupo de filtros. @return {boolean} Tem algo escolhido além do padrão. */
 const grupoAtivo = (g) => (g.multi ? g.valor.length > 0 : g.valor !== g.padrao);
@@ -187,8 +221,11 @@ function botaoOpcoes(n, linha) {
   const iconesAtivos = () => ((o && (o.filtros || []).some(grupoAtivo) ? icone('funilCheio') : '') +
     (o && o.busca && o.busca.valor ? icone('busca') : ''));
   if (estado.ocupado) {
-    return `<button type="button" class="barra-tela-opcoes atualizando" data-barra="opcoes" aria-haspopup="dialog"
-      aria-label="Atualizando a lista. Toque para as opções">${icone('atualizar')}<span class="barra-tela-opcoes-rotulo"
+    // Seta girando; o fundo do botão é que enche de vermelho (17/12/2026, js/core/progresso.js).
+    const completo = estado.completando ? ' completo' : '';
+    return `<button type="button" class="barra-tela-opcoes atualizando${completo}" data-barra="opcoes" aria-haspopup="dialog"
+      data-nuvem-progresso aria-label="Atualizando a lista. Toque para as opções"><span class="progresso-fundo"
+      aria-hidden="true"></span>${icone('atualizar')}<span class="barra-tela-opcoes-rotulo"
       role="status">Atualizando</span></button>`;
   }
   // Com filtro (que fica guardado e volta na próxima vez), o botão diz "Lista filtrada" (04/12/2026); só com a busca,
@@ -214,6 +251,10 @@ function desenharBarra() {
   // Ajuda (20/11/2026, tutorial.js): na tela que tem tutorial; o ícone pulsa até ser tocado nesta tela (23/11/2026).
   const tutorial = chaveAtual();
   const pulsa = ajudaPulsa(tutorial);
+  // O progresso do "Atualizando" continua no botão redesenhado (a tela redesenha a barra durante a espera).
+  const antes = barra.querySelector('.barra-tela-opcoes.atualizando[data-progresso]');
+  const progresso = antes ? {estilo: antes.style.cssText, inicio: antes.dataset.progresso,
+    dur: antes.dataset.progressoDur} : null;
   barra.innerHTML = `
     ${c.voltar ? `<button type="button" class="barra-tela-botao barra-tela-voltar" data-voltar href="${esc(c.voltar)}"
       aria-label="Voltar">${icone('voltar')}</button>` : ''}
@@ -229,6 +270,10 @@ function desenharBarra() {
       aria-label="Ajuda: como esta tela funciona">${icone('ajuda')}<span>Ajuda</span></button>` : ''}
     ${o ? botaoOpcoes(n, linha) : ''}`;
   const botao = barra.querySelector('[data-barra="opcoes"]');
+  if (botao && progresso && botao.classList.contains('atualizando') && !botao.dataset.progresso) {
+    botao.style.cssText = progresso.estilo;
+    Object.assign(botao.dataset, {progresso: progresso.inicio, progressoDur: progresso.dur});
+  }
   if (botao) {
     botao.addEventListener('click', () => {
       vibrar();

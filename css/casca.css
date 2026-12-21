@@ -1029,6 +1029,12 @@ body.layout-canhoto .popup-menu-card {
   gap: 0.5rem;
 }
 
+/* "Perdi o celular" é um botão, não um link: mesma letra dos outros itens */
+button.nav-item-btn {
+  font: inherit;
+  font-weight: 700;
+}
+
 #bottomSheet .nav-item-btn {
   min-height: 3rem;
   padding: 0.55rem 1rem;
@@ -1802,6 +1808,31 @@ fieldset.gaveta-grupo > legend,
 
 @keyframes girarAtualizando {
   to { transform: rotate(360deg); }
+}
+
+/* O fundo do botão começa vermelho-escuro e enche de vermelho, da esquerda para a direita (17/12/2026,
+   js/core/progresso.js; a animação está em telas.css, com a da nuvem). O texto branco fica legível nos dois. */
+.barra-tela-opcoes.atualizando {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #7a0309;
+}
+
+.barra-tela-opcoes.atualizando .progresso-fundo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--ssvp-red);
+  clip-path: inset(0 100% 0 0);
+}
+
+/* A resposta chegou: enche até o fim antes do botão voltar a ser Opções (barraOcupada) */
+.barra-tela-opcoes.atualizando.completo .progresso-fundo {
+  animation: none;
+  /* !important: com "Reduzir animações", o progresso.js põe o recorte no style do elemento */
+  clip-path: inset(0 0 0 0) !important;
+  transition: clip-path 0.2s ease-out;
 }
 
 /* Funil e lupa lado a lado no botão da barra: os ícones não encolhem; o texto é que ganha reticências */

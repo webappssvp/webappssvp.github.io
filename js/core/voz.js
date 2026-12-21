@@ -7,7 +7,7 @@
  */
 
 import {vibrar, bipar} from './preferencias.js';
-import {paraComplemento, paraEmail, paraLogradouro, paraNumeroDoEndereco} from './numeros_falados.js';
+import {paraComplemento, paraEmail, paraFalar, paraLogradouro, paraNumeroDoEndereco} from './numeros_falados.js';
 
 const TEMPO_SEGURAR_MS = 600;
 
@@ -18,6 +18,8 @@ const estado = {
   foiLongo: false,
   /** @type {?HTMLInputElement|?HTMLTextAreaElement} */
   campo: null,
+  /** O ditado em andamento (fica guardado para o Chrome não descartá-lo no meio). */
+  reconhecedor: null,
   /** @type {function(): string} */
   leitor: () => '',
   avisar: (texto) => {},
@@ -65,6 +67,16 @@ export function iniciarBotaoVoz(opcoes) {
 /** @return {function(): string} O leitor atual (o tutorial guarda e devolve ao fechar). */
 export function leitorAtual() {
   return estado.leitor;
+}
+
+/**
+ * O campo que o Falar preenche, sem a pessoa tocar nele antes (20/12/2026): no treino da Ajuda, o campo do passo.
+ * @param {?HTMLElement} campo
+ */
+export function definirCampoDoFalar(campo) {
+  if (campo) {
+    estado.campo = campo;
+  }
 }
 
 export function definirLeitor(leitor) {
@@ -178,7 +190,7 @@ function ler(texto) {
   };
   const pedacos = pedacosDeFala(texto);
   pedacos.forEach((pedaco, i) => {
-    const fala = new SpeechSynthesisUtterance(pedaco);
+    const fala = new SpeechSynthesisUtterance(paraFalar(pedaco));
     fala.lang = 'pt-BR';
     fala.rate = 0.95; // um pouco mais devagar, para quem tem mais idade
     fala.onstart = () => {
@@ -231,6 +243,12 @@ function tipoDoCampo(campo) {
   if (campo.type === 'email' || /_email$/.test(campo.id || '')) {
     return 'email'; // sem espaços nem maiúsculas (24/11/2026)
   }
+  if (/_(nome|nome_exibicao|bairro|cidade)$/.test(campo.id || '')) {
+    return 'nome'; // nomes de pessoa, família e morador; bairro e cidade (20/12/2026)
+  }
+  if (/_ponto_referencia$/.test(campo.id || '')) {
+    return 'frase'; // "Em frente à igreja": só a primeira letra
+  }
   const m = /_(numero|complemento|logradouro)$/.exec(campo.id || '');
   return m ? m[1] : '';
 }
@@ -240,7 +258,29 @@ function tipoDoCampo(campo) {
  * @param {string} texto O que o reconhecedor mandou.
  * @return {string} Número e complemento em algarismos; rua na grafia dos Correios (por extenso); o resto como veio.
  */
-function converterDitado(tipo, texto) {
+/**
+ * Nome ditado com as iniciais maiúsculas (20/12/2026): "maria da silva" → "Maria da Silva". Da, de, do, das, dos e
+ * "e" ficam minúsculos, menos no começo do campo.
+ * @param {string} texto
+ * @param {boolean} comeco O campo estava vazio.
+ * @return {string}
+ */
+export function paraNome(texto, comeco = true) {
+  return texto.trim().split(/\s+/).map((p, i) => {
+    if ((i > 0 || !comeco) && /^(d[aeo]s?|e)$/i.test(p)) {
+      return p.toLowerCase();
+    }
+    return p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1);
+  }).join(' ');
+}
+
+function converterDitado(tipo, texto, comeco = true) {
+  if (tipo === 'nome') {
+    return paraNome(texto, comeco);
+  }
+  if (tipo === 'frase') {
+    return comeco ? texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1) : texto;
+  }
   if (tipo === 'numero') {
     return paraNumeroDoEndereco(texto);
   }
@@ -255,6 +295,13 @@ function converterDitado(tipo, texto) {
   }
   return texto;
 }
+
+/**
+ * O Falar terminou sem ouvir nada (20/12/2026). No Moto E7, a permissão do microfone do Chrome ficou presa: o Chrome
+ * recebia só silêncio, e desativar e ativar a permissão no Android resolveu. O aviso ensina isso.
+ */
+const AVISO_SEM_SOM = 'Não ouvi nada. Fale logo depois do bip. Se acontecer sempre, vá em Configurações → Apps → ' +
+  'Chrome → Permissões → Microfone, desative e ative de novo.';
 
 function ditar() {
   const campo = estado.campo && document.contains(estado.campo) ? estado.campo : null;
@@ -272,7 +319,13 @@ function ditar() {
     el.btnAudioHub.classList.toggle('gravando-ativo', sim);
   };
   try {
+    // Guardado em estado (20/12/2026): só numa variável local, o Chrome pode descartar o reconhecedor no meio da
+    // fala, e ele termina sem resultado. E nenhuma voz fala junto, para o microfone ouvir só a pessoa.
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
     const rec = new Reconhecedor();
+    estado.reconhecedor = rec;
     rec.lang = 'pt-BR';
     rec.continuous = false;
     rec.interimResults = false;
@@ -281,7 +334,9 @@ function ditar() {
       bipar(700);
       estado.avisar('🎙️ Pode falar…');
     };
+    let ouviu = false;
     rec.onresult = (e) => {
+      ouviu = true;
       const tipo = tipoDoCampo(campo);
       const falado = e.results[0][0].transcript;
       // No número, ditar de novo é corrigir: substitui. No e-mail, continua do que já estava (ditar em partes) e
@@ -289,15 +344,33 @@ function ditar() {
       if (tipo === 'email') {
         campo.value = converterDitado(tipo, campo.value + ' ' + falado);
       } else {
-        const texto = converterDitado(tipo, falado);
+        const texto = converterDitado(tipo, falado, !campo.value.trim());
         campo.value = tipo === 'numero' || !campo.value ? texto : campo.value + ' ' + texto;
       }
       campo.dataset.ditado = 'sim'; // a visita grava relato_origem = VOZ
       campo.dispatchEvent(new Event('input', {bubbles: true}));
       bipar(1046.5);
     };
-    rec.onerror = () => estado.avisar('Não consegui ouvir. Tente de novo.');
-    rec.onend = () => ligar(false);
+    // O motivo vai no aviso (20/12/2026): no celular, o Falar bipava e não escrevia nada, sem dizer por quê.
+    rec.onerror = (e) => {
+      ouviu = true; // o aviso do erro basta
+      if (e.error === 'no-speech' || e.error === 'audio-capture') {
+        estado.avisar(AVISO_SEM_SOM, 10000);
+        return;
+      }
+      const motivo = {'not-allowed': 'falta permitir o microfone', 'network': 'sem internet (o Falar precisa dela)',
+        'aborted': 'o ditado foi interrompido'}[e.error] || e.error;
+      estado.avisar('Não consegui ouvir: ' + motivo + '. Tente de novo.');
+    };
+    rec.onend = () => {
+      ligar(false);
+      if (estado.reconhecedor === rec) {
+        estado.reconhecedor = null;
+      }
+      if (!ouviu) {
+        estado.avisar(AVISO_SEM_SOM, 10000);
+      }
+    };
     rec.start();
   } catch (erro) {
     ligar(false);

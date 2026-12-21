@@ -19,8 +19,8 @@ import * as db from '../core/db.js';
 import * as aniversarios from '../core/aniversarios.js';
 import {vibrar} from '../core/preferencias.js';
 import * as sync from '../core/sync.js';
-import {NOME_DA_SITUACAO, SITUACOES, atualizarLista, chaveFamiliasAtualizada, eventosFamilias,
-  moradoresComFila} from './familia_dados.js';
+import {NOME_DA_SITUACAO, SITUACOES, atualizarLista, chaveFamiliasAtualizada, eventosFamilias, listaRecente,
+  linhaDaAjudaDaFamilia, moradoresComFila} from './familia_dados.js';
 import {renderizarFamilia} from './familia_detalhe.js';
 import {papeisQuePodeCadastrar, renderizarNova} from './pessoa_nova.js';
 import {guardarFiltros, lerFiltros} from '../core/filtros_guardados.js';
@@ -41,6 +41,7 @@ const estado = {
   lista: null, // {familias: [...], atualizado_em: ISO}
   fila: [],
   carregando: false,
+  silencioso: false, // a busca em curso é a conferência depois de um envio: não aparece
   erro: '',
   filtro: [], // situações escolhidas em Mostrar (vazio: Todas; mais de uma, 04/12/2026)
   busca: '',
@@ -181,7 +182,8 @@ eventosFamilias.addEventListener('pessoas', (e) => {
 eventosFamilias.addEventListener('mudou', async (e) => {
   if (e.detail.conferencia === estado.conferencia && !estado.carregando) {
     const familias = await db.listar(db.STORES.FAMILIAS, estado.conferencia);
-    estado.lista = {familias, atualizado_em: new Date().toISOString()};
+    const atualizadoEm = e.detail.local && estado.lista ? estado.lista.atualizado_em : new Date().toISOString();
+    estado.lista = {familias, atualizado_em: atualizadoEm};
     desenharLista();
   }
 });
@@ -192,8 +194,9 @@ sync.eventos.addEventListener('mudou', async () => {
   desenharLista();
 });
 sync.eventos.addEventListener('confirmado', (e) => {
-  if (e.detail.conferencia === estado.conferencia && !estado.carregando) {
-    atualizar(false);
+  // Só atualizou pessoas: nada muda nas famílias (17/12/2026, sync.precisaBuscar).
+  if (e.detail.conferencia === estado.conferencia && !estado.carregando && e.detail.buscar !== false) {
+    atualizar(false, true);
   }
 });
 sync.eventos.addEventListener('baixar', () => {
@@ -253,16 +256,28 @@ async function abrirConferencia(id) {
     estado.lista = {familias: guardadas, atualizado_em: quando || ''};
   }
   desenharLista();
-  atualizar(false);
+  // Ao abrir o app, a tela Pessoas já trouxe as famílias: não busca de novo (17/12/2026).
+  if (!(await listaRecente(id)) && estado.conferencia === id) {
+    atualizar(false);
+  }
 }
 
-/** @param {boolean} completo O botão de atualizar baixa tudo; senão, só o que mudou. */
-async function atualizar(completo) {
+/**
+ * @param {boolean} completo O botão de atualizar baixa tudo; senão, só o que mudou.
+ * @param {boolean=} silencioso A conferência depois de um envio (17/12/2026): sem "Atualizando" nem progresso na
+ *     lista; o progresso do envio já apareceu na nuvem do cartão.
+ */
+async function atualizar(completo, silencioso = false) {
+  if (estado.carregando && !silencioso && estado.silencioso) {
+    estado.silencioso = false; // pediu de novo durante a conferência: passa a mostrar
+    desenharLista();
+  }
   if (estado.carregando || !navigator.onLine) {
     return;
   }
   const id = estado.conferencia;
   estado.carregando = true;
+  estado.silencioso = silencioso;
   estado.erro = '';
   desenharLista();
   try {
@@ -461,7 +476,7 @@ function desenharLista() {
   const s = area.querySelector('#situacaoFamilias');
   s.innerHTML = situacao(lista.length);
   s.className = 'pessoas-situacao' + (estado.erro ? ' com-erro' : '');
-  barraOcupada(estado.carregando);
+  barraOcupada(estado.carregando && !estado.silencioso);
   const estados = sync.estadosPorPessoa(estado.fila, estado.conferencia);
   trocarLista(area.querySelector('#listaFamilias'), lista.map((f) => cartao(f, estados[f.id] || sync.ESTADOS.CONFIRMADO))
       .join(''));
@@ -485,7 +500,7 @@ function situacao(n) {
     return esc(contagem + ' · lista guardada no celular' + (quando ? ', de ' + quando : '') + '. ' + estado.erro);
   }
   return esc(contagem + (quando ? ' · atualizada ' + quando : '')) +
-    (estado.carregando ? esc(' · atualizando') + CARD_BAIXANDO : '');
+    (estado.carregando && !estado.silencioso ? esc(' · atualizando') + CARD_BAIXANDO : '');
 }
 
 /**
@@ -507,12 +522,11 @@ function cartao(f, situacaoSync) {
   const visita = ultimaVisita(f);
   const partes = [f.bairro, f.moradores === 1 ? '1 morador' : f.moradores + ' moradores'].filter(Boolean).join(' · ');
   return `
-    <li class="cartao-com-icones"><a class="cartao-pessoa cartao-familia${f.situacao === 'PRM' ? ' cartao-promovida' : ''}" href="#familias/${
-  encodeURIComponent(f.id)}">
-      <span class="avatar-pessoa avatar-familia avatar-${esc(f.situacao.toLowerCase())}" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>
+    <li class="cartao-com-icones"><div class="cartao-pessoa cartao-familia${f.situacao === 'PRM' ? ' cartao-promovida' : ''}${linhaDaAjudaDaFamilia(f) ? ' com-linha-ajuda' : ''}">
       <span class="cartao-pessoa-texto">
-        <span class="cartao-pessoa-nome">${esc(f.nome)}</span>
+        <a class="cartao-pessoa-nome cartao-link" href="#familias/${encodeURIComponent(f.id)}">${esc(f.nome)}</a>
+        ${botaoDoItem({tipo: 'familia', id: f.id, nome: f.nome, estado: situacaoSync,
+    guardadoEm: estado.guardados[f.id] || ''})}
         <span class="cartao-pessoa-selos"><span class="selo-situacao selo-${esc(f.situacao.toLowerCase())}">${
   esc(NOME_DA_SITUACAO[f.situacao] || f.situacao || 'Sem situação')}</span></span>
         <span class="cartao-pessoa-papel">${esc(partes)}</span>
@@ -524,8 +538,8 @@ function cartao(f, situacaoSync) {
         ${f.ficticio ? '<span class="selo-exemplo">exemplo</span>' : ''}
       </span>
       <span class="cartao-pessoa-seta" aria-hidden="true">›</span>
-    </a>${botaoDoItem({tipo: 'familia', id: f.id, nome: f.nome, estado: situacaoSync,
-      guardadoEm: estado.guardados[f.id] || ''})}</li>`;
+      ${linhaDaAjudaDaFamilia(f)}
+    </div></li>`;
 }
 
 /** @return {string} */

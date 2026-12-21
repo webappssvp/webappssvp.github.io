@@ -8,7 +8,9 @@
 
 import * as db from '../core/db.js';
 import * as cofre from '../core/cofre.js';
+import * as sync from '../core/sync.js';
 import {listarVarias} from '../core/listar_varias.js';
+import {familiaSaiDaAjuda, htmlDaLinhaDaAjuda} from '../core/pessoa_treino.js';
 
 /**
  * "mudou": {detail: {conferencia}} a lista de famílias foi atualizada; "pessoas": a lista de pessoas foi atualizada.
@@ -19,6 +21,54 @@ export const eventosFamilias = new EventTarget();
 
 /** Busca em andamento por conferência: Pessoas e Famílias não pedem a mesma lista duas vezes. */
 const buscando = {};
+
+/** Lista de famílias buscada há menos que isso: abrir Famílias ou Visitas não busca de novo (17/12/2026). */
+const LISTA_RECENTE_MS = 5 * 60 * 1000;
+
+/**
+ * A lista de famílias guardada no celular foi buscada há pouco (ao abrir o app, a tela Pessoas já a traz)?
+ * @param {string} cf
+ * @return {!Promise<boolean>}
+ */
+export async function listaRecente(cf) {
+  const [quando, guardadas] = await Promise.all([db.lerConfig(chaveFamiliasAtualizada(cf)),
+    db.listar(db.STORES.FAMILIAS, cf)]);
+  return Boolean(quando && guardadas.length && Date.now() - new Date(quando).getTime() < LISTA_RECENTE_MS);
+}
+
+/**
+ * Envio aceito (17/12/2026): o que a fila mostrava por cima da lista (a última visita, a situação) passa para a lista
+ * guardada, e a visita nova para os dados da família guardados para usar sem internet. Assim, depois de registrar
+ * uma visita, nada precisa ser buscado na planilha (sync.precisaBuscar).
+ */
+sync.quandoConfirmar(async (item) => {
+  const cf = item.conferencia;
+  const efeito = item.efeito_familia;
+  let mudou = false;
+  if (efeito && efeito.id) {
+    const f = await db.ler(db.STORES.FAMILIAS, cf + '|' + efeito.id);
+    if (f) {
+      const {id, ...campos} = efeito; // eslint-disable-line no-unused-vars
+      if (campos.ultima_visita !== undefined && String(campos.ultima_visita) <= String(f.ultima_visita || '')) {
+        delete campos.ultima_visita; // uma visita mais antiga não troca a última
+      }
+      await db.gravar(db.STORES.FAMILIAS, [{...f, ...campos}]);
+      mudou = true;
+    }
+  }
+  const visita = item.efeito_visita;
+  if (visita && visita.id && item.id_pessoa && cofre.aberto(cf)) {
+    const d = await lerFamiliaGuardada(cf, item.id_pessoa);
+    if (d) {
+      await guardarFamilia(cf, item.id_pessoa,
+          {...d, visitas: (d.visitas || []).filter((v) => v.id !== visita.id).concat([visita])});
+    }
+  }
+  if (mudou) {
+    // local: a lista mudou no celular, sem buscar na planilha (a hora de "atualizada" fica a mesma).
+    eventosFamilias.dispatchEvent(new CustomEvent('mudou', {detail: {conferencia: cf, local: true}}));
+  }
+});
 
 /**
  * Situações de família desta versão (decisões de 14/11/2026): FVC fica de fora; a sindicância é uma visita
@@ -36,8 +86,9 @@ export const SITUACOES = [
 export const NOME_DA_SITUACAO = Object.fromEntries(SITUACOES.map((s) => [s.sigla, s.nome]));
 
 /** @param {string} cf @return {string} Desde quando perguntar o que mudou na lista de famílias. */
-// _v2 (07/12/2026): a lista guardada passou a ter a marca de treino; a chave nova baixa tudo de novo uma vez.
-export const chaveDesdeFamilias = (cf) => 'familias_desde_v2:' + cf;
+// _v2 (07/12/2026): a lista guardada passou a ter a marca de treino; _v3 (15/12/2026): e a data do cadastro (a linha
+// "Da Ajuda" no card). A chave nova baixa tudo de novo uma vez.
+export const chaveDesdeFamilias = (cf) => 'familias_desde_v3:' + cf;
 /** @param {string} cf @return {string} Hora em que a lista de famílias foi atualizada. */
 export const chaveFamiliasAtualizada = (cf) => 'familias_atualizada:' + cf;
 
@@ -86,7 +137,8 @@ export function aplicarLinhas(porId, linhas) {
       situacao: String(f.id_status_familia || '').toUpperCase(), desde: dia(f.data_inicio),
       encerrada: encerrado(f), encerrada_em: dia(f.data_termino), ficticio: String(f.ficticio).toUpperCase() === 'SIM',
       // Comércio de treino (familias.treino, 07/12/2026): Gerente e Atendentes não se editam (Treino.gs).
-      treino: String(f.treino || '').trim()};
+      treino: String(f.treino || '').trim(),
+      criado_em: String(f.criado_em || '')}; // a família socorrida da Ajuda sai depois de 3 dias (pessoa_treino.js)
     tocadas.add(id);
   });
   const daFamilia = (x) => {
@@ -236,7 +288,8 @@ export function ligacoesDasPessoas(familias) {
       const titular = m.vinculo === 'TIT';
       const antes = ligacoes[m.id_pessoa];
       if (!antes || (!antes.titular && (titular || !temTitular))) {
-        ligacoes[m.id_pessoa] = {id_familia: f.id, nome_familia: f.nome, titular, temTitular};
+        ligacoes[m.id_pessoa] = {id_familia: f.id, nome_familia: f.nome, titular, temTitular,
+          familia: f}; // a família inteira: a linha "Da Ajuda" da pessoa depende dela (pessoas.js)
       }
     });
   });
@@ -269,11 +322,22 @@ export const desdeVisitas = () => new Date(Date.now() - DIAS_DE_VISITAS * 864000
 export const CIFRADOS_VISITA = ['relato', 'combinados', 'resumo'];
 
 /**
- * Comércio de treino (07/12/2026, dev_local/treino_no_cc.md): a família com a marca de treino (coluna treino).
+ * Comércio de treino (07/12/2026, dev_local/treino_no_cc.md): a família com a marca do OpenStreetMap ("node/123").
+ * A família socorrida da Ajuda (marca "ajuda", 15/12/2026, decisão 18) é uma família comum: muda, recebe visitas de
+ * verdade e pode ser tornada assistida.
  * @param {?Object} familia A linha da família (detalhe) ou o resumo da lista.
  * @return {boolean}
  */
-export const ehDeTreino = (familia) => Boolean(String((familia || {}).treino || '').trim());
+export const ehDeTreino = (familia) => /^(node|way|relation)\/\d+$/.test(String((familia || {}).treino || '').trim());
+
+/**
+ * A linha no fim do card da família socorrida da Ajuda (Famílias e Visitas, 15/12/2026): quando ela será apagada.
+ * @param {!Object} f Da lista.
+ * @return {string} HTML; vazio nas outras famílias e na tornada assistida.
+ */
+export function linhaDaAjudaDaFamilia(f) {
+  return familiaSaiDaAjuda(f) ? htmlDaLinhaDaAjuda(f.criado_em) : '';
+}
 
 /** Nos recursos que falam de família e não de comércio (perguntas, minuto antes, rostinhos, auxílios, situação…). */
 export const NOTA_TREINO = 'Não se aplica ao treino, mas será importante nas visitas reais.';
@@ -359,16 +423,18 @@ const CIFRADOS_ENDERECO = ['logradouro', 'numero', 'complemento', 'ponto_referen
  * @return {!Promise<!Object>}
  */
 export async function buscarDetalheFamilia(id, chamar, contatos) {
-  const listar = (aba, decifrar, mais = {}) => chamar('listar', {aba, filtros: {id_familia: id, apenas_ativas: true,
-    ...mais}, decifrar}).then((r) => r.registros);
-  const [obtido, moradores, enderecos, visitas, participantes, auxilios] = await Promise.all([
+  const listar = (aba, decifrar, mais = {}) => ({aba, filtros: {id_familia: id, apenas_ativas: true, ...mais}, decifrar});
+  // As 5 listas num pedido só (17/12/2026; eram 5 pedidos, cada um abrindo a planilha e conferindo a sessão).
+  const [obtido, [moradores, enderecos, visitas, participantes, auxilios]] = await Promise.all([
     chamar('obter', {aba: 'familias', id_registro: id}),
-    listar('familias_pessoas', contatos ? ['detalhes_vinculo'] : []),
-    listar('familias_enderecos', contatos ? CIFRADOS_ENDERECO : []),
-    listar('visitas', contatos ? CIFRADOS_VISITA : [], {data_visita_desde: desdeVisitas()}),
-    // A dupla não tem id_familia: vêm todas (sem cifra) e ficam só as destas visitas.
-    chamar('listar', {aba: 'visitas_participantes', filtros: {apenas_ativas: true}}).then((r) => r.registros),
-    listar('visitas_auxilios', []),
+    listarVarias(chamar, [
+      listar('familias_pessoas', contatos ? ['detalhes_vinculo'] : []),
+      listar('familias_enderecos', contatos ? CIFRADOS_ENDERECO : []),
+      listar('visitas', contatos ? CIFRADOS_VISITA : [], {data_visita_desde: desdeVisitas()}),
+      // A dupla não tem id_familia: vêm todas (sem cifra) e ficam só as destas visitas.
+      {aba: 'visitas_participantes', filtros: {apenas_ativas: true}},
+      listar('visitas_auxilios', []),
+    ]).then((respostas) => respostas.map((r) => r.registros)),
   ]);
   return montarDetalheFamilia(obtido.registro, moradores, enderecos,
       montarVisitas(visitas, agrupar(participantes, 'id_visita'), agrupar(auxilios, 'id_visita')));

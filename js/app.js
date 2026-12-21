@@ -9,7 +9,7 @@ import {siglaDoCargo} from './core/cargos.js';
 import {iniciarBotaoVoz, definirLeitor} from './core/voz.js';
 import {iniciarCasca, avisar, manterAviso, marcarTelaAtual} from './casca.js';
 import {iniciarTutoriais} from './componentes/tutorial.js';
-import {iniciarBarraConexao, sessaoAtual, sairDaConferencia, abrirPainelConexao, chamarNaConferencia,
+import {iniciarBarraConexao, sessaoAtual, sairDaConferencia, abrirPainelConexao, mostrarPerdiCelular, chamarNaConferencia,
   conferenciasComSessao, conferenciasGuardadas, esquecerSessoesGuardadas, salvarSessoes, trancarSessoesGuardadas,
 } from './componentes/barra_conexao.js';
 import * as trava from './core/trava.js';
@@ -111,6 +111,11 @@ function mostrarItensDaDiretoria() {
   if (dados) {
     dados.hidden = !dadosConferencia.podeVer(s);
   }
+  // "📵 Perdi o celular" para quem entrou (20/12/2026)
+  const perdi = document.getElementById('itemPerdiCelular');
+  if (perdi) {
+    perdi.hidden = !s;
+  }
   const comercios = document.getElementById('itemComerciosTreino');
   if (comercios) {
     comercios.hidden = !comerciosTreino.podeVer(s);
@@ -163,7 +168,7 @@ async function apagarDadosDaConferencia(cf) {
     // banco indisponível: nada a apagar
   }
   await Promise.all(['pessoas_atualizada:', 'pessoas_desde:', 'pessoas_lista:', 'familias_atualizada:',
-    'familias_desde:', 'familias_desde_v2:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA, ...filtrosGuardados.PREFIXOS]
+    'familias_desde:', 'familias_desde_v2:', 'familias_desde_v3:', 'pessoas_desde_v2:', consolidacao.CHAVE_GUARDADA, aniversarios.CHAVE_GUARDADA, ...filtrosGuardados.PREFIXOS]
       .map((k) => db.apagarConfig(k + cf)));
 }
 
@@ -914,6 +919,12 @@ async function iniciar() {
     if (botaoVoltar) {
       e.preventDefault();
       voltar(botaoVoltar.getAttribute('href'));
+    }
+  });
+  // "Perdi o celular" na gaveta de Telas (20/12/2026): a gaveta fecha sozinha (casca.js) e o painel de conexão abre
+  document.getElementById('bottomSheet').addEventListener('click', (e) => {
+    if (e.target.closest('[data-acao="perdi-celular"]')) {
+      mostrarPerdiCelular();
     }
   });
   // A seta de voltar da barra da tela (barra_tela.js) faz o mesmo que o Voltar do celular.

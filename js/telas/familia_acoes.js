@@ -21,7 +21,7 @@ import {ligarEndereco} from '../componentes/endereco_busca.js';
 /** Busca do endereço nos Correios no formulário Editar aberto. */
 let buscaEndereco = null;
 import {botaoCombinado, botaoRegraCurto} from '../componentes/de_onde_vem.js';
-import {guardarFamilia, hoje, NOME_DA_SITUACAO, operacoesDePapeis, papelDaSituacao} from './familia_dados.js';
+import {ehDeTreino, guardarFamilia, hoje, NOME_DA_SITUACAO, operacoesDePapeis, papelDaSituacao} from './familia_dados.js';
 
 /* Contexto (ctx) que o detalhe passa: {sessao, cf, id, d: {familia, moradores, endereco}, nomes, vinculos, pessoas}. */
 
@@ -58,7 +58,7 @@ const veContatos = (ctx) => permissoes(ctx).includes('CONTATOS_VER');
  * @param {!Object} ctx
  * @return {boolean}
  */
-export const deTreino = (ctx) => Boolean(String(ctx.d.familia.treino || '').trim());
+export const deTreino = (ctx) => ehDeTreino(ctx.d.familia);
 
 /** Aviso no topo dos formulários de um comércio de treino. */
 const AVISO_TREINO = '<p class="aviso-treino" role="note">Não funciona em treino</p>';

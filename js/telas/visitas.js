@@ -13,7 +13,8 @@ import {acaoSincronizar} from '../componentes/painel_sync.js';
 import {chamarComSessao} from '../componentes/barra_conexao.js';
 import * as db from '../core/db.js';
 import * as sync from '../core/sync.js';
-import {eventosFamilias, NOME_DA_SITUACAO, SITUACOES, atualizarLista} from './familia_dados.js';
+import {eventosFamilias, linhaDaAjudaDaFamilia, listaRecente, NOME_DA_SITUACAO, SITUACOES, atualizarLista} from
+  './familia_dados.js';
 import {chaveRascunho, excluirVisitaEmAndamento} from './visita.js';
 import {avisar} from '../casca.js';
 import {vibrar} from '../core/preferencias.js';
@@ -133,6 +134,10 @@ async function carregar(completo = false) {
   await lerGuardadas();
   desenhar();
   if (!navigator.onLine || estado.carregando) {
+    return;
+  }
+  // Buscada há pouco (ao abrir o app, ou outra visita a esta tela): usa a guardada (17/12/2026). Opções → atualizar busca.
+  if (!completo && await listaRecente(cf)) {
     return;
   }
   estado.carregando = true;
@@ -261,19 +266,19 @@ function cartao(f, andamento) {
   const id = encodeURIComponent(f.id);
   return `
     <li class="visitas-item"><div class="cartao-com-icones">
-      <a class="cartao-pessoa cartao-familia" href="#familias/${id}">
-        <span class="avatar-pessoa avatar-familia avatar-${esc(f.situacao.toLowerCase())}" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>
+      <div class="cartao-pessoa cartao-familia${linhaDaAjudaDaFamilia(f) ? ' com-linha-ajuda' : ''}">
         <span class="cartao-pessoa-texto">
-          <span class="cartao-pessoa-nome">${esc(f.nome)}</span>
+          <a class="cartao-pessoa-nome cartao-link" href="#familias/${id}">${esc(f.nome)}</a>
+          ${botaoDoItem({tipo: 'familia', id: f.id, nome: f.nome,
+    estado: estado.estados[f.id] || sync.ESTADOS.CONFIRMADO, guardadoEm: estado.guardados[f.id] || ''})}
           <span class="cartao-pessoa-selos"><span class="selo-situacao selo-${esc(f.situacao.toLowerCase())}">${
   esc(NOME_DA_SITUACAO[f.situacao] || f.situacao)}</span></span>
           <span class="cartao-pessoa-papel">${esc(f.bairro || '')}</span>
           <span class="familia-visita visita-${visita.nivel}">${esc(visita.texto)}</span>
         </span>
         <span class="cartao-pessoa-seta" aria-hidden="true">›</span>
-      </a>${botaoDoItem({tipo: 'familia', id: f.id, nome: f.nome,
-    estado: estado.estados[f.id] || sync.ESTADOS.CONFIRMADO, guardadoEm: estado.guardados[f.id] || ''})}</div>
+        ${linhaDaAjudaDaFamilia(f)}
+      </div></div>
       ${registra() ? `<a class="${andamento ? 'btn-submit' : 'btn-secundario'} btn-link visitas-registrar"
         href="#visita/${id}">${andamento ? '▶ Continuar a visita' : 'Registrar visita'}</a>` : ''}
       ${registra() && andamento ? `<button type="button" class="btn-submit btn-excluir-visita" data-excluir-andamento="${

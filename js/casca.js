@@ -40,7 +40,11 @@ export function iniciarCasca(opcoes) {
 }
 
 /** Aviso curto no rodapé da tela. @param {string} texto */
-export function avisar(texto) {
+/**
+ * @param {string} texto
+ * @param {number=} ms Quanto tempo fica (avisos longos, como a dica do microfone, ficam mais; 20/12/2026).
+ */
+export function avisar(texto, ms = 2600) {
   const t = $('toastMsg');
   t.textContent = texto;
   t.classList.add('visivel');
@@ -51,7 +55,7 @@ export function avisar(texto) {
     } else {
       t.classList.remove('visivel');
     }
-  }, 2600);
+  }, ms);
 }
 
 /**

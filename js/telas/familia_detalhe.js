@@ -160,8 +160,13 @@ function textoEndereco(e) {
   if (!e) {
     return '';
   }
-  const rua = [e.logradouro, e.numero].filter(Boolean).join(', ');
   const cidade = [e.cidade, e.estado_uf].filter(Boolean).join('/');
+  if (e.sem_endereco_fixo === 'SIM') {
+    // Sem endereço fixo (20/12/2026): onde encontrar a pessoa, no lugar da rua
+    return ['Sem endereço fixo', e.ponto_referencia ? 'Onde encontrar: ' + e.ponto_referencia : '', cidade]
+        .filter(Boolean).join(' · ');
+  }
+  const rua = [e.logradouro, e.numero].filter(Boolean).join(', ');
   return [rua, e.complemento, e.bairro, cidade].filter(Boolean).join(' · ');
 }
 

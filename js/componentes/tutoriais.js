@@ -83,11 +83,17 @@ export const TUTORIAIS = {
       SEM_INTERNET('#formDesbloquear'),
       {secao: 'Dados pessoais', em: 'section', titulo: 'Dados pessoais',
         texto: 'Nome completo, celular e e-mail. Toque no celular para ligar e no e-mail para escrever.'},
+      {alvo: '.email-situacao', titulo: 'Confirmação do e-mail',
+        texto: 'Mostra se a pessoa já confirmou que o e-mail é dela. Confirmado, aparece E-mail confirmado. Senão, ' +
+          'aparece não confirmado ou aguardando.'},
+      {alvo: '[data-enviar-confirmacao]', titulo: 'Enviar e-mail de confirmação',
+        texto: 'Manda para a pessoa um e-mail com um link. Ela toca no link e depois em Confirmar. O link vale por 7 ' +
+          'dias; depois, toque em Enviar de novo. Precisa de internet.'},
       {secao: 'Endereço', em: 'section', titulo: 'Endereço',
         texto: 'Onde a pessoa mora. O botão do mapa abre o caminho até lá.'},
       {alvo: '.cartao-lgpd', titulo: 'Dados protegidos',
         texto: 'O cadeado aparece quando o seu papel não abre estes dados. Eles ficam guardados com segurança, como ' +
-          'pede a LGPD.'},
+          'pede a Lei Geral de Proteção de Dados.'},
       {alvo: '[data-acao-detalhe="editar"]', titulo: 'Editar',
         texto: 'Para mudar o nome, o celular, o e-mail ou o endereço.'},
       {alvo: '[data-acao-detalhe="promover"]', titulo: 'Passar para assistido',
@@ -367,10 +373,10 @@ Object.assign(TUTORIAIS, {
     resto: [
       {alvo: '#btnPerdiCelular', titulo: 'Perdi o celular', texto: 'Mostra como tirar a sua conta do aparelho perdido.'},
       {alvo: '#btnOQueE', titulo: 'O que é este app?', texto: 'Explica para que serve o app e onde ficam os dados.'},
-      {alvo: '#btnFecharPainel', titulo: 'Continuar', texto: 'Volta para a tela em que você estava.'},
-      {alvo: '#btnSair', titulo: 'Sair desta conferência', texto: 'Sai da conferência neste celular.'},
       {alvo: '#btnSairTodos', titulo: 'Sair de todos os aparelhos',
         texto: 'Se perdeu um celular, tira a sua conta de todos os aparelhos.'},
+      {alvo: '#btnFecharPainel', titulo: 'Continuar', texto: 'Volta para a tela em que você estava.'},
+      {alvo: '#btnSair', titulo: 'Sair desta conferência', texto: 'Sai da conferência neste celular.'},
     ],
   },
   sobre: {
@@ -456,6 +462,9 @@ const CARTAO_DE_TREINO = {alvo: '#listaPessoas .cartao-pessoa', deTreino: true, 
  * - pularSeMarcado: o elemento já está marcado (aria-pressed): o passo já foi feito.
  * - voltaCom: o botão que desfaz o toque deste passo (Cancelar), para o Passo anterior voltar a ele.
  * - espera: depois do toque, espera a tela chegar em espera.em (hash); se a mensagem espera.msg aparecer, errou.
+ * - minimo: no escrever, quantas letras bastam (sem ele, 5). Os textos podem ter {fica} e {sai} (pessoa_treino.js).
+ * - podeFicarEmBranco: no escrever, o campo é opcional: em branco, Continuar segue (20/12/2026).
+ * - sugereComercio: o passo do CEP sugere o de um comércio de treino da conferência (tutorial.js).
  */
 /**
  * Nome e sobrenome: duas palavras ou mais, sem contar "da", "dos", "e"… (o vicentino escolhe o nome; 13/12/2026).
@@ -465,35 +474,78 @@ const CARTAO_DE_TREINO = {alvo: '#listaPessoas .cartao-pessoa', deTreino: true, 
 export const temSobrenome = (nome) => String(nome).split(/\s+/)
     .filter((p) => !/^(d[aeo]s?|e)$/i.test(p) && (p.match(/\p{L}/gu) || []).length >= 2).length >= 2;
 
+/**
+ * Celular e endereço nos treinos de cadastro (20/12/2026): todos aceitam o botão Falar, que escreve no campo do passo.
+ * O endereço é o de um comércio do bairro, nunca o de uma família de verdade (decisões 18 e 19).
+ */
+const PASSO_DO_CELULAR = {alvo: '#novo_celular', tipo: 'escrever', titulo: 'O celular',
+  pede: 'O celular é opcional. Escreva um celular inventado, com DDD, ou toque em Falar, embaixo, e diga os ' +
+    'números. Ex.: (11) 98765-4321. Se não tiver, deixe em branco. Depois, toque em Continuar.',
+  podeFicarEmBranco: true,
+  erro: 'Toque no campo Celular e escreva 10 ou 11 números, com o DDD. Ex.: 11987654321.',
+  confere: (v) => /^\d{10,11}$/.test(v.replace(/\D/g, '')), exemplo: '(11) 98765-4321'};
+
+const PASSOS_DO_ENDERECO = [
+  {alvo: '#novo_cep', tipo: 'escrever', titulo: 'O CEP', sugereComercio: true,
+    pede: 'Escreva o CEP de um comércio do bairro, como uma padaria ou um mercado, ou toque em Falar e diga os ' +
+      'números. Nunca use o endereço de uma família de verdade. O app preenche a rua sozinho. Depois, toque em ' +
+      'Continuar.',
+    erro: 'O CEP tem 8 números, como 01310-100. Use o de um comércio do bairro.',
+    confere: (v) => v.replace(/\D/g, '').length === 8},
+  // Rua, número e bairro são obrigatórios no endereço da família (20/12/2026): o CEP preenche a rua e o bairro,
+  // e estes passos conferem (sem internet, a pessoa escreve).
+  {alvo: '#novo_logradouro', tipo: 'escrever', titulo: 'A rua',
+    pede: 'Confira a rua: o app preencheu pelo CEP. Se estiver vazia, escreva ou toque em Falar e diga. Depois, ' +
+      'toque em Continuar.',
+    erro: 'Toque no campo da rua e escreva o nome dela. Ex.: Rua das Flores.', exemplo: 'Rua das Flores', minimo: 3},
+  {alvo: '#novo_numero', tipo: 'escrever', titulo: 'O número',
+    pede: 'Escreva o número do comércio, ou toque em Falar e diga o número. Depois, toque em Continuar.',
+    erro: 'Toque no campo Número e escreva o número do comércio.', exemplo: '100', minimo: 1},
+  {alvo: '#novo_ponto_referencia', tipo: 'escrever', titulo: 'Ponto de referência',
+    pede: 'Escreva algo perto, como "em frente à igreja", ou toque em Falar e diga. Ajuda a dupla a achar o ' +
+      'endereço. Se não tiver, deixe em branco. Depois, toque em Continuar.',
+    podeFicarEmBranco: true,
+    erro: 'Toque no campo Ponto de referência e escreva uma frase curta.', exemplo: 'Em frente à igreja'},
+  {alvo: '#novo_bairro', tipo: 'escrever', titulo: 'O bairro',
+    pede: 'Confira o bairro: o app preencheu pelo CEP. Se estiver vazio, escreva ou toque em Falar e diga. Depois, ' +
+      'toque em Continuar.',
+    erro: 'Toque no campo Bairro e escreva o nome do bairro.', exemplo: 'Centro', minimo: 2},
+];
+
 export const TREINOS = {
   pessoa_cadastrar: {
     titulo: 'Cadastrar uma pessoa',
     inicio: '#pessoas',
     passos: [
       {alvo: '.btn-nova-lista', tipo: 'tocar', titulo: 'Nova pessoa',
-        pede: 'Esta pessoa é só para treinar. Ela vai para a planilha, e você pode editar e desativar. Nesta madrugada, ' +
-          'o app apaga sozinho. Para começar, toque em + Nova pessoa, no alto da lista.',
+        pede: 'Esta pessoa é só para treinar. Ela vai para a planilha, e você pode editar e desativar. Ela fica até ' +
+          '{fica} e é apagada na madrugada de {sai}. Para começar, toque em + Nova pessoa, no alto da lista.',
         erro: 'É o botão "+ Nova pessoa", logo abaixo do título da tela.',
         semAlvo: 'O seu papel não cadastra pessoas nesta conferência. Peça ao presidente.'},
-      {alvo: '.opcao-papel', comTexto: 'Benfeitor', tipo: 'tocar', titulo: 'O papel',
-        pede: 'Toque em Benfeitor. No treino, a pessoa nova é um benfeitor, que não tem família para visitar.',
-        erro: 'Em "Papel", toque na linha Benfeitor.',
-        semAlvo: 'O seu papel não cadastra benfeitores nesta conferência. Peça ao presidente.'},
+      // Socorrido (20/12/2026, era Benfeitor): o app cria a família dela, e a limpeza de madrugada apaga as duas.
+      {alvo: '.opcao-papel', comTexto: 'Socorrido', tipo: 'tocar', titulo: 'O papel',
+        pede: 'Toque em Socorrido. Toda pessoa atendida começa como socorrida, e o app cria a família dela. Depois, ' +
+          'só o presidente ou o vice podem mudar o papel para assistido.',
+        erro: 'Em "Papel", toque na linha Socorrido.',
+        semAlvo: 'O seu papel não cadastra socorridos nesta conferência. Peça ao presidente.'},
       {alvo: '#novo_nome', tipo: 'escrever', titulo: 'O nome completo',
-        pede: 'Escreva o nome que quiser, com sobrenome. Pode ser inventado, como Maria da Silva. Depois, toque em ' +
-          'Continuar.',
+        pede: 'Escreva o nome que quiser, com sobrenome, ou toque em Falar, embaixo, e diga o nome. Pode ser ' +
+          'inventado, como Maria da Silva. O app acrescenta ' +
+          '"(treino)" no fim, para todos saberem que é de treino. Depois, toque em Continuar.',
         erro: 'Só o primeiro nome não basta: escreva também o sobrenome. Ex.: Maria da Silva.',
         confere: temSobrenome, exemplo: 'Maria da Silva'},
       {alvo: '.escolha-exibicao, [data-campo="novo_nome_exibicao"]', tipo: 'escolher', campo: '#novo_nome_exibicao',
         titulo: 'O nome na lista',
         pede: 'Toque nas partes do nome que vão aparecer na lista. Se já está bom, toque em Continuar.',
         erro: 'Escolha pelo menos uma parte do nome. Depois, toque em Continuar.'},
+      PASSO_DO_CELULAR,
+      ...PASSOS_DO_ENDERECO,
       {alvo: '#btnCadastrarPessoa', tipo: 'tocar', espera: {em: /^#pessoas$/, msg: '#msgNovo.erro'}, titulo: 'Cadastrar',
-        pede: 'O celular e o endereço podem ficar em branco. Toque em Cadastrar, no fim da tela.',
+        pede: 'Toque em Cadastrar, no fim da tela.',
         erro: 'Role até o fim da tela: é o botão azul "Cadastrar".'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
-        pede: 'Você cadastrou a pessoa de treino. Pratique Editar e Desativar ainda hoje, em Como fazer…: de madrugada ela ' +
-          'é apagada.'},
+        pede: 'Você cadastrou a pessoa de treino e a família dela. Pratique Editar e Desativar até {fica}, em Como ' +
+          'fazer…'},
     ],
   },
   pessoa_editar: {
@@ -512,8 +564,8 @@ export const TREINOS = {
       {alvo: '#btnSalvarPessoa', tipo: 'tocar', espera: {em: /^#pessoas$/, msg: '#msgEditar.erro'}, titulo: 'Salvar',
         pede: 'Toque em Salvar, no fim da tela.', erro: 'Role até o fim da tela: é o botão azul "Salvar".'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
-        pede: 'Você mudou o celular da pessoa de treino. Pratique Desativar ainda hoje, em Como fazer…: de madrugada ela ' +
-          'é apagada.'},
+        pede: 'Você mudou o celular da pessoa de treino. Pratique também Desativar, em Como fazer…: a pessoa de treino ' +
+          'fica 3 dias e depois é apagada.'},
     ],
   },
   pessoa_desativar: {
@@ -532,8 +584,40 @@ export const TREINOS = {
         titulo: 'Confirmar', pede: 'Toque em Desativar, embaixo do motivo.',
         erro: 'É o botão vermelho "Desativar", logo abaixo do campo Motivo.'},
       {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
-        pede: 'A pessoa de treino saiu da lista e será apagada de madrugada. Fora do treino, nada é apagado: o ' +
-          'histórico fica na planilha.'},
+        pede: 'A pessoa de treino saiu da lista e será apagada de madrugada, 3 dias depois do cadastro. Fora do ' +
+          'treino, nada é apagado: o histórico fica na planilha.'},
+    ],
+  },
+  // Família socorrida da Ajuda (15/12/2026, decisões 18 e 19): o endereço de um comércio do bairro; fica 3 dias.
+  familia_cadastrar: {
+    titulo: 'Cadastrar uma família',
+    inicio: '#familias',
+    passos: [
+      {alvo: '.btn-nova-lista', tipo: 'tocar', titulo: 'Nova família',
+        pede: 'Esta família é só para treinar. Ela fica até {fica} e é apagada na madrugada de {sai}. Use para ' +
+          'praticar visitas. Para começar, toque em + Nova família.',
+        erro: 'É o botão "+ Nova família", logo abaixo do título da tela.',
+        semAlvo: 'O seu papel não cadastra famílias nesta conferência. Peça ao presidente.'},
+      {alvo: '.opcao-papel', comTexto: 'Socorrido', tipo: 'tocar', opcional: true, titulo: 'Socorrido',
+        pede: 'Toque em Socorrido. Toda família começa como socorrida.',
+        erro: 'Em "Papel", toque na linha Socorrido.'},
+      {alvo: '#novo_nome', tipo: 'escrever', titulo: 'O nome',
+        pede: 'Escreva um nome inventado, com sobrenome, ou toque em Falar, embaixo, e diga o nome. Ex.: Maria da ' +
+          'Silva. O app acrescenta "(treino)" no fim, ' +
+          'para todos saberem que é de treino. Depois, toque em Continuar.',
+        erro: 'Só o primeiro nome não basta: escreva também o sobrenome. Ex.: Maria da Silva.',
+        confere: temSobrenome, exemplo: 'Maria da Silva'},
+      {alvo: '.escolha-exibicao, [data-campo="novo_nome_exibicao"]', tipo: 'escolher', campo: '#novo_nome_exibicao',
+        titulo: 'O nome na lista',
+        pede: 'Toque nas partes do nome que vão aparecer na lista. Se já está bom, toque em Continuar.',
+        erro: 'Escolha pelo menos uma parte do nome. Depois, toque em Continuar.'},
+      ...PASSOS_DO_ENDERECO,
+      {alvo: '#btnCadastrarPessoa', tipo: 'tocar', espera: {em: /^#familias$/, msg: '#msgNovo.erro'}, titulo: 'Cadastrar',
+        pede: 'Toque em Cadastrar, no fim da tela.',
+        erro: 'Role até o fim da tela: é o botão azul "Cadastrar".'},
+      {alvo: '#btnFooterNuvem', tipo: 'fim', titulo: 'Parabéns!',
+        pede: 'Você cadastrou a família de treino. Ela fica até {fica}. Para praticar uma visita, abra Como fazer…, em ' +
+          'Visita: Registrar.'},
     ],
   },
   visita: {
@@ -604,6 +688,14 @@ export const TAREFAS = [
       'Toque em Desativar. Só a diretoria vê este botão.',
       'Escreva o motivo, como "mudou de cidade".',
       'Toque em Desativar de novo, para confirmar. Nada é apagado: o histórico fica na planilha.']},
+  ]},
+  {id: 'familia', titulo: 'Família', icone: '🏠', telas: ['familias', 'familia_detalhe'], partes: [
+    {titulo: 'Cadastrar', treino: 'familia_cadastrar', passos: [
+      'Em Famílias, toque em + Nova família.',
+      'Toda família começa como socorrida. O presidente ou o vice pode torná-la assistida depois.',
+      'Escreva o nome completo do responsável e toque nas partes do nome que vão aparecer nas listas.',
+      'Escreva o CEP: o app preenche a rua. Depois, o número e um ponto de referência.',
+      'Toque em Cadastrar. A Nuvem mostra quando chegou à planilha.']},
   ]},
   {id: 'visita', titulo: 'Visita', icone: '🚶', telas: ['visitas', 'visita', 'familias', 'familia_detalhe'], partes: [
     {titulo: 'Registrar', treino: 'visita', passos: [

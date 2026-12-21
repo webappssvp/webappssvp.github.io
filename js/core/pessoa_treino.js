@@ -36,7 +36,7 @@ async function juntar(cf, novos) {
 /**
  * Um treino começou.
  * @param {string} cf
- * @param {boolean} cadastrando É o de cadastrar: a próxima pessoa nova é a de treino.
+ * @param {boolean} cadastrando É o de cadastrar (pessoa ou família): a próxima pessoa nova é a de treino.
  */
 export function comecou(cf, cadastrando) {
   estado.cadastrando = cadastrando;
@@ -49,7 +49,76 @@ export function comecou(cf, cadastrando) {
   });
 }
 
-/** @return {boolean} O cadastro de agora é o do treino: vai marcado para a planilha, que o apaga de madrugada. */
+/** Quantos dias o que é cadastrado no treino fica (15/12/2026, decisão 19; DIAS_TREINO em Treino.gs). */
+export const DIAS_TREINO = 3;
+
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/**
+ * As datas que os textos do treino dizem: cadastrado na segunda, fica até quarta-feira e é apagado na madrugada de
+ * quinta.
+ * @param {!Date=} hoje
+ * @return {{fica: string, sai: string}}
+ */
+export function datasDoTreino(hoje = new Date()) {
+  const dia = (n) => DIAS[(hoje.getDay() + n) % 7];
+  return {fica: dia(DIAS_TREINO - 1), sai: dia(DIAS_TREINO).replace('-feira', '')};
+}
+
+/**
+ * @param {string} texto Com {fica} e {sai}.
+ * @param {!Date=} hoje
+ * @return {string}
+ */
+export function comDatas(texto, hoje) {
+  const {fica, sai} = datasDoTreino(hoje);
+  return String(texto).replace(/\{fica\}/g, fica).replace(/\{sai\}/g, sai);
+}
+
+/** @param {!Date} data @return {string} "aaaa-mm-dd" no horário de Brasília (o da limpeza, Treino.gs). */
+const diaEmBrasilia = (data) => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo', year: 'numeric',
+  month: '2-digit', day: '2-digit'}).format(data);
+
+/**
+ * A linha no fim do card (Pessoas, Famílias e Visitas) de um cadastro da Ajuda (15/12/2026): cadastrado na segunda, é
+ * apagado na madrugada de quinta.
+ * @param {*} criadoEm A data do cadastro na planilha (criado_em).
+ * @param {!Date=} agora
+ * @return {string} Vazio sem a data.
+ */
+export function linhaDaAjuda(criadoEm, agora = new Date()) {
+  const criado = criadoEm ? new Date(criadoEm) : null;
+  if (!criado || isNaN(criado.getTime())) {
+    return '';
+  }
+  const [a, m, d] = diaEmBrasilia(criado).split('-').map(Number);
+  const sai = new Date(Date.UTC(a, m - 1, d + DIAS_TREINO, 12));
+  const vespera = new Date(Date.UTC(a, m - 1, d + DIAS_TREINO - 1, 12)).toISOString().slice(0, 10);
+  if (diaEmBrasilia(agora) >= vespera) {
+    return 'Cadastrada na Ajuda. Será apagada nesta madrugada.';
+  }
+  return 'Cadastrada na Ajuda. Será apagada na madrugada de ' + DIAS[sai.getUTCDay()].replace('-feira', '') + '.';
+}
+
+/**
+ * A linha em HTML, em duas linhas: "Cadastrada na Ajuda." e o dia (15/12/2026). Só texto fixo: não precisa de esc.
+ * @param {*} criadoEm
+ * @return {string} Vazio sem a data.
+ */
+export function htmlDaLinhaDaAjuda(criadoEm) {
+  const texto = linhaDaAjuda(criadoEm);
+  const i = texto.indexOf('. ');
+  return texto ? `<span class="cartao-da-ajuda"><span>${texto.slice(0, i + 1)}</span> <span>${texto.slice(i + 2)}</span></span>` : '';
+}
+
+/**
+ * @param {?Object} familia Da lista (familia_dados.js).
+ * @return {boolean} É a família socorrida da Ajuda que ainda vai ser apagada (a tornada assistida fica).
+ */
+export const familiaSaiDaAjuda = (familia) => Boolean(familia && familia.treino === 'ajuda' &&
+  familia.situacao === 'SOC' && !familia.encerrada);
+
+/** @return {boolean} O cadastro de agora é o do treino: vai marcado para a planilha, que o apaga depois de 3 dias. */
 export const cadastrandoNoTreino = () => estado.cadastrando;
 
 /** O treino terminou ou foi fechado. */
@@ -85,11 +154,13 @@ export function ehDeTreino(cartao) {
   if (!estado.ids.length) {
     return /treino/i.test(cartao.textContent);
   }
-  const [base, id] = (cartao.getAttribute('href') || '').split('/');
+  // O link é o nome, dentro do cartão (17/12/2026); antes, o cartão inteiro.
+  const link = cartao.matches('a[href]') ? cartao : cartao.querySelector('a[href]');
+  const [base, id] = ((link && link.getAttribute('href')) || '').split('/');
   return base === '#pessoas' && estado.ids.includes(decodeURIComponent(id || ''));
 }
 
-// A pessoa de treino é apagada de madrugada (Treino.gs): uma mudança nela que chega depois disso sai da fila sem erro.
+// A pessoa de treino é apagada depois de 3 dias (Treino.gs): uma mudança nela que chega depois disso sai da fila sem erro.
 sync.definirDescarte(async (item, codigos) => codigos.includes('REGISTRO_INEXISTENTE') &&
     (await ler(item.conferencia)).includes(item.id_pessoa));
 

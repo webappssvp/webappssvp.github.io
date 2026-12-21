@@ -339,3 +339,11 @@ export function paraComplemento(texto) {
       .replace(/\b(apartamento|apto\.?|ap[eê]|ap\.)(?=\s|$)/gi, 'ap')
       .replace(/[.]+$/, '');
 }
+
+/**
+ * O texto como a voz deve dizer (20/12/2026): "Ex.:" vira "Exemplo:" (a voz lia "ex"; a ajuda e o Ouvir).
+ * @param {string} texto
+ * @return {string}
+ */
+export const paraFalar = (texto) => String(texto)
+  .replace(/\b([Ee])x(?:\.:?|:)(?=\s|$)/g, (m, e) => (e === 'E' ? 'Exemplo' : 'exemplo') + ':');

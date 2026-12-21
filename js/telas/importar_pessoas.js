@@ -493,14 +493,17 @@ function itemDaFila(f) {
   }
   let operacoes;
   if (papel === 'SOC') {
-    operacoes = [{acao: 'cadastrar_socorrido', temp_uuid: id, dados, endereco: endereco || {}}];
+    // completar_depois (20/12/2026): da agenda, o endereço vem incompleto; a planilha aceita sem rua, número e bairro
+    operacoes = [{acao: 'cadastrar_socorrido', temp_uuid: id, dados, endereco: endereco || {}, completar_depois: true}];
   } else {
     if (entraNoApp(f) && f.email) {
       dados.email = f.email;
     }
     operacoes = [{acao: 'cadastrar_pessoa', temp_uuid: id, id_papel: papel, dados, ...(endereco && papel !== 'AST' ? {endereco} : {})}];
     if (papel === 'AST') {
-      operacoes.push(...familiaDoAssistido(id, exibicao, endereco)); // uma família de uma pessoa, que se completa depois
+      // uma família de uma pessoa, que se completa depois (completar_depois: sem exigir rua, número e bairro)
+      operacoes.push(...familiaDoAssistido(id, exibicao, endereco).map((op) => (op.aba === 'familias' ?
+        {...op, completar_depois: true} : op)));
     }
     if (estado.daCargo && cargoDe(f)) {
       operacoes.push({acao: 'inserir', aba: 'pessoas_cargos', dados: {id_pessoa: id, id_cargo: cargoDe(f), data_inicio: hoje}});

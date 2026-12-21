@@ -30,6 +30,7 @@ import * as sync from '../core/sync.js';
 import {renderizarDetalhe} from './pessoa_detalhe.js';
 import {papeisQuePodeCadastrar, renderizarNova} from './pessoa_nova.js';
 import {guardarFiltros, lerFiltros} from '../core/filtros_guardados.js';
+import {familiaSaiDaAjuda, htmlDaLinhaDaAjuda} from '../core/pessoa_treino.js';
 
 /** Papéis na ordem dos filtros. */
 const PAPEIS = [
@@ -66,6 +67,7 @@ const estado = {
   lista: null, // {pessoas: [...], atualizado_em: ISO}, como veio do servidor
   fila: [], // sync.itens()
   carregando: false,
+  silencioso: false, // a busca em curso é a conferência depois de um envio: não aparece
   deNovo: false, // um envio foi confirmado durante a busca: busca de novo no fim
   erro: '',
   filtro: [], // papéis escolhidos em Mostrar (vazio: todos; mais de um, 04/12/2026)
@@ -183,10 +185,14 @@ sync.eventos.addEventListener('confirmado', async (e) => {
   await lerGuardada(estado.conferencia);
   estado.fila = await sync.itens();
   desenharLista();
+  // Só atualizou pessoas: a mudança já está na lista guardada, sem buscar na planilha (17/12/2026, sync.precisaBuscar).
+  if (e.detail.buscar === false) {
+    return;
+  }
   if (estado.carregando) {
     estado.deNovo = true;
   } else {
-    atualizar();
+    atualizar({silencioso: true});
   }
 });
 
@@ -265,7 +271,8 @@ async function abrirConferencia(id) {
 }
 
 /** @param {string} id @return {string} Desde quando perguntar o que mudou na lista (hora do servidor, com folga). */
-const chaveDesdeLista = (id) => 'pessoas_desde:' + id;
+// _v2 (15/12/2026): a lista guardada passou a ter a marca de treino e a data do cadastro; baixa tudo de novo uma vez.
+const chaveDesdeLista = (id) => 'pessoas_desde_v2:' + id;
 
 /** Folga na hora do servidor (pedir de novo umas linhas não estraga nada; perder uma, sim). */
 const FOLGA_MS = 2 * 60 * 1000;
@@ -274,14 +281,21 @@ const FOLGA_MS = 2 * 60 * 1000;
  * Busca a lista no script do CC. Com uma lista já baixada, pergunta só o que mudou desde a última vez
  * (listar com "desde"): se nada mudou, não baixa nada. O botão de atualizar baixa tudo de novo
  * (pega também o que foi mudado à mão na planilha, que não marca a hora da mudança).
- * @param {{completo: (boolean|undefined)}=} opcoes
+ * silencioso (17/12/2026): a conferência depois de um envio, sem "Atualizando" nem progresso na lista (o progresso
+ * do envio já apareceu na nuvem do cartão).
+ * @param {{completo: (boolean|undefined), silencioso: (boolean|undefined)}=} opcoes
  */
 async function atualizar(opcoes = {}) {
   if (estado.carregando) {
+    if (!opcoes.silencioso && estado.silencioso) {
+      estado.silencioso = false; // pediu de novo durante a conferência: passa a mostrar
+      desenharLista();
+    }
     return;
   }
   const id = estado.conferencia;
   estado.carregando = true;
+  estado.silencioso = Boolean(opcoes.silencioso);
   estado.erro = '';
   desenharLista();
   desenharOffline();
@@ -345,7 +359,7 @@ async function atualizar(opcoes = {}) {
       }
       if (estado.deNovo) {
         estado.deNovo = false;
-        atualizar();
+        atualizar({silencioso: true});
       }
     }
   }
@@ -392,7 +406,8 @@ function aplicarLinhas(porId, pessoas, papeis, cargos) {
     }
     const antes = porId[id];
     porId[id] = {...(antes || {papeis_ids: {}, cargos_ids: {}, papeis: [], cargo: '', provisorio: false}), id,
-      nome: String(p.nome_exibicao || '(sem nome)'), ficticio: String(p.ficticio).toUpperCase() === 'SIM'};
+      nome: String(p.nome_exibicao || '(sem nome)'), ficticio: String(p.ficticio).toUpperCase() === 'SIM',
+      treino: String(p.treino || '').trim().toUpperCase() === 'SIM', criado_em: String(p.criado_em || '')};
     tocadas.add(id);
   });
   const naPessoa = (x) => {
@@ -643,7 +658,7 @@ function desenharLista() {
   const lista = visiveis();
   area.querySelector('#situacaoPessoas').innerHTML = situacao(lista.length);
   area.querySelector('#situacaoPessoas').className = 'pessoas-situacao' + (estado.erro ? ' com-erro' : '');
-  barraOcupada(estado.carregando || estaBaixando(estado.conferencia));
+  barraOcupada((estado.carregando && !estado.silencioso) || estaBaixando(estado.conferencia));
   const estados = sync.estadosPorPessoa(estado.fila, estado.conferencia);
   const ligadas = ligacoes();
   const motivos = {};
@@ -768,7 +783,7 @@ function situacao(n) {
     return estado.carregando ? 'Buscando as pessoas da conferência' + CARD_BAIXANDO : '';
   }
   // Uma espera só, do começo ao fim: primeiro a lista, depois os dados para usar sem internet (30/11/2026).
-  const espera = estado.carregando ? esc(' · atualizando') + CARD_BAIXANDO : estaBaixando(estado.conferencia) ?
+  const espera = estado.carregando && !estado.silencioso ? esc(' · atualizando') + CARD_BAIXANDO : estaBaixando(estado.conferencia) ?
     esc(' · guardando para usar sem internet') + CARD_BAIXANDO : '';
   if (!estado.lista.atualizado_em) {
     return esc(n === 1 ? '1 pessoa' : n + ' pessoas') + espera;
@@ -789,10 +804,15 @@ function situacao(n) {
   return esc(contagem + (espera ? '' : ' · atualizada ' + data)) + espera;
 }
 
-/** @param {string} nome @return {string} Até duas iniciais. */
-function iniciais(nome) {
-  const partes = nome.split(/\s+/).filter((p) => p && !/^(d[aeo]s?|e)$/i.test(p));
-  return ((partes[0] || '?')[0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+/**
+ * A pessoa de treino sai junto com a família socorrida da Ajuda, ou sozinha, se não está em família (Treino.gs). Na
+ * família tornada assistida, ela fica: sem a linha.
+ * @param {!Object} p
+ * @param {?Object} l A ligação dela com a família (ligacoesDasPessoas).
+ * @return {string} HTML
+ */
+function linhaDaAjudaDaPessoa(p, l) {
+  return p.treino && (!l || familiaSaiDaAjuda(l.familia)) ? htmlDaLinhaDaAjuda(p.criado_em) : '';
 }
 
 /**
@@ -807,30 +827,32 @@ function cartao(p, situacaoSync, motivo, ligadas) {
   const morador = ehMorador(p, ligadas);
   const destino = morador ? '#familias/' + encodeURIComponent(l.id_familia) : '#pessoas/' + encodeURIComponent(p.id);
   const responsavel = Boolean(l && l.titular && p.papeis.some((s) => ATENDIDOS.includes(s)));
-  const papeis = morador ? 'Mora na ' + (/^fam[ií]lia\s/i.test(l.nome_familia) ? '' : 'família ') + l.nome_familia :
-    (p.papeis.map((s) => NOME_DO_PAPEL[s] || s).join(' · ') || 'Sem papel ativo') +
-    (responsavel ? ' · responsável pela família' : '');
+  // Cada papel com a cor de fundo do antigo círculo das iniciais (17/12/2026): azul, verde, laranja ou cinza.
+  const papeis = morador ? esc('Mora na ' + (/^fam[ií]lia\s/i.test(l.nome_familia) ? '' : 'família ') + l.nome_familia) :
+    (p.papeis.map((s) => `<span class="papel-chip papel-${esc(s.toLowerCase())}">${esc(NOME_DO_PAPEL[s] || s)}</span>`)
+        .join(' ') || 'Sem papel ativo') + (responsavel ? ' responsável pela família' : '');
   const cargo = p.cargo ? `<span class="selo-cargo">${esc(CARGOS[p.cargo] || p.cargo)}${p.provisorio ?
     ' (provisório)' : ''}</span>` : '';
   const voce = p.id === estado.euMesmo ? '<span class="selo-voce">Você</span>' : '';
   // "exemplo" em minúsculas e por último no cartão (28/11/2026).
   const exemplo = p.ficticio ? '<span class="selo-exemplo">exemplo</span>' : '';
-  const tipo = (p.papeis[0] || 'X').toLowerCase();
-  // O par de ícones é um botão ao lado do link (botão dentro de link não vale): abre a folhinha do item.
+  // O nome é o link, esticado sobre o cartão todo; o par de ícones é um botão no meio do texto, logo depois do nome, e
+  // as linhas de baixo o contornam (17/12/2026, dev_local/barra_de_progresso.md). Abre a folhinha do item.
   return `
-    <li class="cartao-com-icones"><a class="cartao-pessoa${p.cargo ? ' da-diretoria' : ''}${p.id === estado.euMesmo ? ' e-voce' : ''}" href="${esc(destino)}">
-      <span class="avatar-pessoa avatar-${tipo}" aria-hidden="true">${esc(iniciais(p.nome))}</span>
+    <li class="cartao-com-icones"><div class="cartao-pessoa${linhaDaAjudaDaPessoa(p, l) ? ' com-linha-ajuda' : ''}${p.cargo ? ' da-diretoria' : ''}${p.id === estado.euMesmo ? ' e-voce' : ''}">
       <span class="cartao-pessoa-texto">
-        <span class="cartao-pessoa-nome">${esc(p.nome)}</span>
-        <span class="cartao-pessoa-papel">${esc(papeis)}</span>
+        <a class="cartao-pessoa-nome cartao-link" href="${esc(destino)}">${esc(p.nome)}</a>
+        ${botaoDoItem({tipo: 'pessoa', id: p.id, nome: p.nome, estado: situacaoSync, motivo,
+    guardadoEm: estado.guardados[p.id] || ''})}
+        <span class="cartao-pessoa-papel">${papeis}</span>
         ${cargo || voce ? `<span class="cartao-pessoa-selos">${cargo}${voce}</span>` : ''}
         ${aniversarios.selo(estado.aniversarios[p.id])}
         ${sinalDeAcesso(p)}
         ${exemplo}
       </span>
       <span class="cartao-pessoa-seta" aria-hidden="true">›</span>
-    </a>${botaoDoItem({tipo: 'pessoa', id: p.id, nome: p.nome, estado: situacaoSync, motivo,
-      guardadoEm: estado.guardados[p.id] || ''})}</li>`;
+      ${linhaDaAjudaDaPessoa(p, l)}
+    </div></li>`;
 }
 
 /** @return {string} O que o modo Ouvir lê. */

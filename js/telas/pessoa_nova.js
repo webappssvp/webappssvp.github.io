@@ -4,13 +4,16 @@
  *
  * Os papéis que aparecem vêm das permissões do login (a tela não decide pelo cargo; o servidor confere de novo):
  *   SOCORRIDOS_CADASTRAR → socorrido; ASSISTIDOS_CADASTRAR → assistido;
- *   VICENTINOS_CADASTRAR → vicentino, aspirante, visitante e benfeitor.
- * No padrão, presidente e vice escolhem qualquer papel; o vicentino só cadastra socorridos (vai direto ao formulário).
+ *   VICENTINOS_CADASTRAR → vicentino, aspirante e visitante, e o e-mail; BENFEITORES_CADASTRAR → benfeitor.
+ * No padrão, presidente e vice escolhem qualquer papel; vicentinos e aspirantes cadastram socorridos e benfeitores
+ * (o benfeitor sem e-mail, 15/12/2026). Todas as pessoas podem ter e-mail (16/12/2026): o de quem entra no app, só
+ * quem tem VICENTINOS_CADASTRAR preenche; o de socorridos e assistidos (sem acesso ao app), quem os cadastra.
  *
  * O cadastro vai pela fila de sincronização (js/core/sync.js), com ou sem internet, num item só:
  * - Socorrido: cadastrar_socorrido (pessoa SOC + família SOC com ela como titular + endereço da família).
  * - Assistido: cadastrar_pessoa (AST), a família (status AST, ela como titular) e o endereço da família.
  * - Membros: cadastrar_pessoa com o papel, o e-mail (é com ele que a pessoa entra no app) e o endereço pessoal.
+ * O e-mail vai nos três; para socorridos e assistidos ele não dá acesso ao app (só os papéis de PAPEIS_COM_LOGIN).
  * A pessoa nova tem id provisório ("tmp-…") até o servidor confirmar.
  */
 
@@ -33,14 +36,37 @@ const PAPEIS_NOVOS = [
   {sigla: 'VIC', nome: 'Vicentino', explica: 'membro da conferência; entra no app', permissao: 'VICENTINOS_CADASTRAR'},
   {sigla: 'ASP', nome: 'Aspirante', explica: 'em preparação para ser vicentino; entra no app', permissao: 'VICENTINOS_CADASTRAR'},
   {sigla: 'VIS', nome: 'Visitante', explica: 'acompanha visitas; entra no app', permissao: 'VICENTINOS_CADASTRAR'},
-  {sigla: 'BEN', nome: 'Benfeitor', explica: 'ajuda a conferência; entra no app', permissao: 'VICENTINOS_CADASTRAR'},
+  // Vicentinos e aspirantes cadastram benfeitores (15/12/2026), sem o e-mail: o acesso ao app é do presidente e do vice.
+  {sigla: 'BEN', nome: 'Benfeitor', explica: 'ajuda a conferência; entra no app se tiver e-mail',
+    permissao: 'BENFEITORES_CADASTRAR'},
 ];
 const ATENDIDOS = ['AST', 'SOC'];
+/** Endereço da família socorrida ou assistida (20/12/2026): sem estes, só com "Sem endereço fixo". */
+const OBRIGATORIOS_DA_FAMILIA = ['logradouro', 'numero', 'bairro'];
+/** Com "Sem endereço fixo", ficam só estes (o ponto de referência vira "Onde encontrar a pessoa"). */
+const SEM_FIXO_MOSTRA = ['ponto_referencia', 'cidade', 'estado_uf'];
+/** Papéis que entram no app com o e-mail (PAPEIS_COM_LOGIN, Permissoes.gs do script). */
+const PAPEIS_COM_LOGIN = ['VIC', 'ASP', 'VIS', 'BEN'];
 
 /** Busca do endereço nos Correios no formulário aberto (js/componentes/endereco_busca.js). */
 let buscaEndereco = null;
 /** "Confirme o novo e-mail" (confirmar_email.js). */
 let confirmacaoEmail = null;
+
+/**
+ * O e-mail dá acesso ao app (15/12/2026): só quem cadastra vicentinos (presidente e vice) preenche.
+ * @param {!Object} sessao
+ * @return {boolean}
+ */
+const podeDarAcesso = (sessao) => ((sessao.perfil && sessao.perfil.permissoes) || []).includes('VICENTINOS_CADASTRAR');
+
+/**
+ * Socorridos e assistidos também podem ter e-mail (16/12/2026). Não dá acesso ao app: quem os cadastra preenche.
+ * @param {!Object} sessao
+ * @param {string} papel
+ * @return {boolean}
+ */
+const podePorEmail = (sessao, papel) => podeDarAcesso(sessao) || ATENDIDOS.includes(papel);
 
 /**
  * @param {!Array<string>} permissoes
@@ -133,14 +159,17 @@ export function renderizarNova(area, sessao, opcoes) {
           ${campo('novo_nome', 'Nome completo', 'required maxlength="200" autocomplete="off" autocapitalize="words"')}
           ${campo('novo_nome_exibicao', 'Outro nome (um apelido, por exemplo)', 'required maxlength="60" autocapitalize="words"')}
           <p class="detalhe-nota" id="avisoNomeRepetido" hidden></p>
-          ${campo('novo_nascimento', 'Data de nascimento (dia/mês/ano)', 'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}
-          ${campo('novo_celular', 'Celular com DDD', 'type="tel" inputmode="tel" autocomplete="off"')}
-          ${campo('novo_email', 'E-mail', 'type="email" inputmode="email" autocomplete="off" autocapitalize="none" maxlength="200"',
+          ${campo('novo_nascimento', 'Data de nascimento (opcional; dia/mês/ano)', 'inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa"')}
+          ${campo('novo_celular', 'Celular com DDD (opcional)', 'type="tel" inputmode="tel" autocomplete="off"')}
+          ${campo('novo_email', 'E-mail (opcional)', 'type="email" inputmode="email" autocomplete="off" autocapitalize="none" maxlength="200"',
       'É com este e-mail que a pessoa entra no app e recebe o código de acesso.')}
           ${campoConfirmarEmail('novo_email_confirma')}
         </fieldset>
         <fieldset class="md-card detalhe-secao form-conjunto">
           <legend class="detalhe-titulo" id="legendaEndereco">Endereço</legend>
+          <label class="opcao-papel" data-campo="novo_sem_fixo"><input type="checkbox" id="novo_sem_fixo">
+            <span>Sem endereço fixo <span class="detalhe-nota">· por exemplo, quem vive na rua. Escreva onde
+            encontrar a pessoa.</span></span></label>
           ${CAMPOS_ENDERECO.map(([c, rotulo]) => campo('novo_' + c, rotulo, c === 'estado_uf' ?
       'maxlength="2" autocapitalize="characters" value="SP"' : c === 'cep' ? 'inputmode="numeric"' : '')).join('')}
         </fieldset>
@@ -153,12 +182,27 @@ export function renderizarNova(area, sessao, opcoes) {
     </div>`;
   const form = area.querySelector('#formNovaPessoa');
   const papelEscolhido = () => (soUm ? soUm.sigla : (form.querySelector('input[name="novoPapel"]:checked') || {}).value || '');
-  // O e-mail é dos membros (entram no app); o ponto de referência, do endereço da família dos atendidos.
+  // O e-mail, de todos (16/12/2026), mas só quem dá acesso preenche; o ponto de referência, do endereço da família.
   const ajustarCampos = () => {
     const papel = papelEscolhido();
     const atendido = !papel || ATENDIDOS.includes(papel);
-    area.querySelector('[data-campo="novo_email"]').hidden = atendido;
-    area.querySelector('[data-campo="novo_ponto_referencia"]').hidden = !atendido;
+    area.querySelector('[data-campo="novo_email"]').hidden = !podePorEmail(sessao, papel);
+    area.querySelector('[data-campo="novo_email"] .detalhe-nota').textContent = !papel ?
+      'Vicentinos, aspirantes, visitantes e benfeitores entram no app com este e-mail.' :
+      PAPEIS_COM_LOGIN.includes(papel) ? 'É com este e-mail que a pessoa entra no app e recebe o código de acesso.' :
+      'Para a conferência mandar mensagens. Este e-mail não dá acesso ao app.';
+    // Obrigatórios e opcionais (20/12/2026): a família socorrida ou assistida vai ser visitada, e o endereço dela
+    // precisa de rua, número e bairro, ou "Sem endereço fixo" (aí, onde encontrar a pessoa, a cidade e a UF).
+    const comEndereco = Boolean(papel) && atendido;
+    const semFixo = comEndereco && area.querySelector('#novo_sem_fixo').checked;
+    area.querySelector('[data-campo="novo_sem_fixo"]').hidden = !comEndereco;
+    CAMPOS_ENDERECO.forEach(([c, rotulo]) => {
+      const grupo = area.querySelector('[data-campo="novo_' + c + '"]');
+      grupo.hidden = (c === 'ponto_referencia' && !atendido) || (semFixo && !SEM_FIXO_MOSTRA.includes(c));
+      const obrigatorio = comEndereco && (semFixo ? c === 'ponto_referencia' : OBRIGATORIOS_DA_FAMILIA.includes(c));
+      grupo.querySelector('label').textContent = (semFixo && c === 'ponto_referencia' ? 'Onde encontrar a pessoa' :
+        rotulo) + (obrigatorio || c === 'estado_uf' ? '' : ' (opcional)');
+    });
     area.querySelector('#legendaEndereco').textContent = familia || (papel && atendido) ? 'Endereço da família' : 'Endereço';
   };
   form.addEventListener('change', ajustarCampos);
@@ -255,14 +299,21 @@ function erro(msg, texto) {
 async function cadastrar(area, sessao, papel, volta) {
   const msg = area.querySelector('#msgNovo');
   const valor = (id) => area.querySelector('#' + id).value.trim();
-  const nome = valor('novo_nome').replace(/\s+/g, ' ');
-  const nomeExibicao = valor('novo_nome_exibicao').replace(/\s+/g, ' ');
+  let nome = valor('novo_nome').replace(/\s+/g, ' ');
+  let nomeExibicao = valor('novo_nome_exibicao').replace(/\s+/g, ' ');
   const celular = valor('novo_celular').replace(/\D/g, '');
   const atendido = ATENDIDOS.includes(papel);
-  const email = atendido ? '' : valor('novo_email').toLowerCase();
+  const email = !podePorEmail(sessao, papel) ? '' : valor('novo_email').toLowerCase();
   if (!papel) {
     erro(msg, 'Escolha o papel da pessoa.');
     area.querySelector('input[name="novoPapel"]').focus();
+    return;
+  }
+  if (pessoaTreino.cadastrandoNoTreino() && papel !== 'SOC') {
+    // A família de treino é a socorrida da Ajuda: só ela é apagada depois de 3 dias (Treino.gs). Vale também para
+    // "Cadastrar uma pessoa", que passou de benfeitor para socorrido (20/12/2026).
+    erro(msg, volta === '#familias' ? 'No treino, a família começa como socorrida: toque em Socorrido.' :
+      'No treino, a pessoa começa como socorrida: toque em Socorrido.');
     return;
   }
   if (!nome) {
@@ -297,39 +348,64 @@ async function cadastrar(area, sessao, papel, volta) {
     erro(msg, semConfirmar);
     return;
   }
+  // Sem endereço fixo (20/12/2026): só onde encontrar a pessoa, a cidade e a UF.
+  const semFixo = atendido && area.querySelector('#novo_sem_fixo').checked;
   const endereco = {};
-  CAMPOS_ENDERECO.filter((c) => atendido || !c[3]).forEach(([c]) => {
+  CAMPOS_ENDERECO.filter((c) => (atendido || !c[3]) && (!semFixo || SEM_FIXO_MOSTRA.includes(c[0]))).forEach(([c]) => {
     let v = valor('novo_' + c);
     v = c === 'estado_uf' ? v.toUpperCase() : c === 'cep' ? v.replace(/\D/g, '') : v;
     if (v) {
       endereco[c] = v;
     }
   });
+  // Endereço da família socorrida ou assistida: rua, número e bairro, ou onde encontrar a pessoa sem endereço fixo.
+  const faltando = !atendido ? [] : semFixo ? ['ponto_referencia'].filter((c) => !endereco[c]) :
+    OBRIGATORIOS_DA_FAMILIA.filter((c) => !endereco[c]);
+  if (faltando.length) {
+    const nomes = {logradouro: 'a rua', numero: 'o número', bairro: 'o bairro', ponto_referencia: 'onde encontrar a pessoa'};
+    erro(msg, semFixo ? 'Escreva onde encontrar a pessoa: uma praça, uma igreja, um comércio perto.' :
+      'Endereço da família: falta ' + faltando.map((c) => nomes[c]).join(', ').replace(/, ([^,]*)$/, ' e $1') +
+      '. Se a pessoa não tem endereço fixo, marque "Sem endereço fixo".');
+    area.querySelector('#novo_' + faltando[0]).focus();
+    return;
+  }
+  if (semFixo) {
+    endereco.sem_endereco_fixo = 'SIM';
+  }
   // Só a UF (que já vem preenchida) não conta como endereço.
   if (Object.keys(endereco).length === 1 && endereco.estado_uf) {
     delete endereco.estado_uf;
   }
   const temEndereco = Object.keys(endereco).length > 0;
-  if (temEndereco) {
+  if (temEndereco && !semFixo) {
     endereco.endereco_conferido = buscaEndereco ? buscaEndereco.conferido() : 'NÃO';
   }
   const botao = area.querySelector('#btnCadastrarPessoa');
   botao.disabled = true; // dois toques não cadastram duas vezes
   erro(msg, '');
   const idNovo = sync.novoProvisorio();
+  const noTreino = pessoaTreino.cadastrandoNoTreino();
+  // No treino, o nome leva "(treino)" no fim, para todos saberem (15/12/2026, decisão 19).
+  const comSufixo = (texto) => (noTreino && !/\(treino\)$/i.test(texto) ? texto + ' (treino)' : texto);
+  nome = comSufixo(nome);
+  nomeExibicao = comSufixo(nomeExibicao);
   const dados = {nome_exibicao: nomeExibicao, nome, celular};
   if (nascimento) {
     dados.data_nascimento = nascimento;
   }
+  if (email) {
+    dados.email = email;
+  }
   let operacoes;
   if (papel === 'SOC') {
-    operacoes = [{acao: 'cadastrar_socorrido', temp_uuid: idNovo, dados, endereco}];
-  } else {
-    if (email) {
-      dados.email = email;
+    const pedido = {acao: 'cadastrar_socorrido', temp_uuid: idNovo, dados, endereco};
+    if (noTreino) {
+      pedido.treino = true; // família socorrida da Ajuda: a planilha apaga depois de 3 dias, se ainda for socorrida
     }
+    operacoes = [pedido];
+  } else {
     const pedido = {acao: 'cadastrar_pessoa', temp_uuid: idNovo, id_papel: papel, dados};
-    if (pessoaTreino.cadastrandoNoTreino()) {
+    if (noTreino) {
       pedido.treino = true; // a planilha marca e apaga de madrugada (Treino.gs)
     }
     if (!atendido && temEndereco) {
