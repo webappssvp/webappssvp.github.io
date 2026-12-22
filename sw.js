@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.46.0';
+const VERSAO = 'ssvp-casca-v0.47.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "21/12/2026 09:04";
+const DATA_VERSAO = "22/12/2026 15:41";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,9 +20,10 @@ const DATA_VERSAO = "21/12/2026 09:04";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Pessoas desativadas: o presidente e o vice agora podem ver quem foi desativado, com a data, o motivo e quem desativou. Na tela Pessoas, toque em Opções e, em Situação, escolha Desativadas.",
-  "Novo botão \"Reativar\": a pessoa volta para a lista com o mesmo papel. Se ela entra no app, usa a mesma senha. O cargo que tinha não volta.",
-  "Corrigido: em algumas conferências, o motivo da desativação não ficava guardado."
+  "Primeiro acesso: um aviso explica, em linguagem simples, como o app cuida dos dados. Para continuar, toque em \"Li e concordo\".",
+  "Botão Falar: nos Conselhos Centrais com o plano pago, o app grava a sua fala e o servidor a transforma em texto. Quando você para de falar, ele termina sozinho.",
+  "Enquanto o texto não chega, um aviso mostra Enviando, Transcrevendo e Recebendo.",
+  "Na Ajuda de todas as telas, novo item: \"Usar o botão Falar\"."
 ];
 const NECESSARIA = false;
 
@@ -34,6 +35,11 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.46.0", "data": "21/12/2026 09:04", "necessaria": false, "novidades": [
+    "Pessoas desativadas: o presidente e o vice agora podem ver quem foi desativado, com a data, o motivo e quem desativou. Na tela Pessoas, toque em Opções e, em Situação, escolha Desativadas.",
+    "Novo botão \"Reativar\": a pessoa volta para a lista com o mesmo papel. Se ela entra no app, usa a mesma senha. O cargo que tinha não volta.",
+    "Corrigido: em algumas conferências, o motivo da desativação não ficava guardado."
+  ]},
   {"versao": "0.45.0", "data": "21/12/2026 08:07", "necessaria": false, "novidades": [
     "Novo no menu Telas, depois de entrar: \"Perdi o celular\". No painel de conexão, o botão vermelho \"Sair de todos os aparelhos\" fecha o app em todos os celulares.",
     "Confirmação de e-mail: na tela da pessoa, embaixo do e-mail, aparece se ele já foi confirmado. O botão \"Enviar e-mail de confirmação\" manda à pessoa um e-mail com o botão \"Confirmar meu e-mail\".",
@@ -84,11 +90,6 @@ const ANTERIORES = [
     "Funciona em Importar pessoas, Nova pessoa e Editar. O app já vem com uma sugestão marcada: quem concorda não precisa tocar em nada.",
     "Para um apelido que não está no nome, como \"Zé\", toque em \"Escrever outro nome\".",
     "Na ata, quando o nome escolhido é do meio do nome, como \"Cristina\" para \"Maria Cristina Prado\", o sobrenome não aparece mais. \"Cristina Prado\" vira \"Cristina\"."
-  ]},
-  {"versao": "0.42.0", "data": "09/12/2026 21:08", "necessaria": false, "novidades": [
-    "Nova tela \"Backups\", no menu logo depois de Visitas, só para o presidente da conferência e o suporte. Ela mostra quando foi feito o último backup da conferência, quantos estão guardados e de quando é o mais antigo.",
-    "A tela diz se houve mudanças depois do último backup (elas entram no próximo, de madrugada) e por que cada backup fica guardado: um dos mais recentes, o da semana ou o do mês.",
-    "Se o backup automático estiver desligado ou der erro, a tela avisa para falar com o suporte."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
@@ -155,6 +156,7 @@ const ARQUIVOS = [
   './js/componentes/mapa.js',
   './js/componentes/compartilhar.js',
   './js/componentes/confirmar_email.js',
+  './js/componentes/aviso_dados.js',
   './js/componentes/tela_trava.js',
   './js/core/trava.js',
   './js/core/uso.js',

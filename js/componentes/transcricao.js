@@ -60,6 +60,54 @@ async function pedacosWav(blob) {
   return saida;
 }
 
+/** Neste aparelho, o Gemini recusou o áudio comprimido: o ditado vai em WAV (22/12/2026). */
+const CHAVE_DITADO_WAV = 'ssvp_ditado_wav';
+
+/**
+ * Ditado do botão "Falar" com o plano pago (22/12/2026): a fala gravada (até 1 minuto) → texto, pela rota "ditar".
+ * Vai o áudio comprimido que o navegador gravou, perto de 10 vezes menor que o WAV (script 0.55.0). Se o servidor ou
+ * o Gemini recusarem, manda de novo em WAV; recusa de formato fica guardada, e o aparelho passa a mandar só WAV.
+ * @param {!Blob} blob A gravação (webm ou mp4).
+ * @param {function(string, !Object): !Promise<!Object>} chamar
+ * @param {function(string)=} aoAvancar As etapas: 'enviando', 'transcrevendo', 'resposta'.
+ * @param {number=} segundos A duração da gravação.
+ * @return {!Promise<string>} O texto ('' sem fala). Lança o erro do servidor (ex.: limite do dia).
+ */
+export async function ditarAudio(blob, chamar, aoAvancar, segundos) {
+  const avancar = aoAvancar || (() => {});
+  avancar('enviando');
+  const formato = String(blob.type || '').split(';')[0];
+  let soWav = false;
+  try {
+    soWav = localStorage.getItem(CHAVE_DITADO_WAV) === 'sim';
+  } catch (erro) {
+    soWav = false;
+  }
+  if (!soWav && /^audio\/(webm|ogg|mp4|aac|mpeg)$/.test(formato) && segundos > 0) {
+    try {
+      const r = await chamar('ditar', {audio_base64: emBase64(new Uint8Array(await blob.arrayBuffer())), formato,
+        segundos: Math.round(segundos * 10) / 10, _esperaMs: 90000, _aoAvancar: aoAvancar});
+      return String(r.texto || '').trim();
+    } catch (erro) {
+      // Limites, idade, plano e falta de internet valem para o WAV também: não adianta mandar de novo.
+      if (!['AUDIO_INVALIDO', 'TRANSCRICAO_FALHOU'].includes(erro.codigo)) {
+        throw erro;
+      }
+      if (erro.codigo === 'AUDIO_INVALIDO' || /mime|format|unsupported|invalid|inv[aá]lid/i.test(erro.message || '')) {
+        try {
+          localStorage.setItem(CHAVE_DITADO_WAV, 'sim');
+        } catch (e) {
+          // sem armazenamento: tenta o comprimido de novo na próxima vez
+        }
+      }
+      avancar('enviando');
+    }
+  }
+  const wavs = await pedacosWav(blob);
+  const r = await chamar('ditar', {audio_base64: emBase64(wavs[0]), _esperaMs: 90000, _aoAvancar: aoAvancar});
+  return String(r.texto || '').trim();
+}
+
 /**
  * Transcreve os trechos.
  * @param {{trechos: !Array<{id: string, parte: string}>, idVisita: string,

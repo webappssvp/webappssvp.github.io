@@ -20,6 +20,7 @@ import {prefs} from '../core/preferencias.js';
 import {EM_TESTE, carregarMetropolitanos, metropolitanoDoSite, urlApiDo, definirUrlApiDeTeste,
   centraisDisponiveis} from '../core/conselhos.js';
 
+import {faltaConcordar, mostrarAvisoDados, VERSAO_AVISO} from './aviso_dados.js';
 import {mostrarCarregando} from './carregando.js';
 import {LOGINS_DEV_ATIVOS, lembrarLogin, loginsDaConferencia, esquecerLogins} from './logins_dev.js';
 import * as trava from '../core/trava.js';
@@ -968,6 +969,68 @@ function criarSenha() {
 }
 
 /**
+ * Aviso sobre os dados (21/12/2026, aviso_dados.js): no primeiro acesso, a pessoa lê e concorda antes de entrar.
+ * @param {string} cf
+ * @param {string} urlApi
+ * @param {{token: string, id_acesso: (string|undefined), perfil: !Object}} resposta A do login; o perfil passa a trazer
+ *     o aceite.
+ * @return {!Promise<void>} Rejeita se a pessoa não concordou.
+ */
+async function pedirConcordancia(cf, urlApi, resposta) {
+  if (!faltaConcordar(resposta.perfil)) {
+    return;
+  }
+  const concordou = await mostrarAvisoDados({ditadoPago: resposta.perfil.ditado === true, aoConcordar: async () => {
+    const r = await chamarCC(urlApi, 'aceitar_aviso', {id_conferencia: cf, token: resposta.token, versao: VERSAO_AVISO});
+    resposta.perfil.aviso_aceito = r.aviso_aceito;
+  }});
+  if (!concordou) {
+    chamarCC(urlApi, 'sair', {id_conferencia: cf, token: resposta.token, id_acesso: resposta.id_acesso || ''})
+        .catch(() => 0);
+    throw new Error('Você não entrou, porque não concordou com o aviso sobre os seus dados. Para ler de novo, entre ' +
+      'com o seu e-mail e a sua senha.');
+  }
+}
+
+let conferindoAviso = false;
+
+/**
+ * Quem já estava no app antes do aviso, ou entrou na demonstração e a conferência passou para o treino: pergunta ao
+ * servidor uma vez e mostra o aviso. Sem internet, fica para a próxima vez que abrir o app.
+ * @return {!Promise<void>}
+ */
+export async function conferirAvisoDados() {
+  const s = sessaoAtual();
+  if (conferindoAviso || !s || s.perfil.dev || !navigator.onLine || !['treino', 'real'].includes(faseAtual()) ||
+      s.perfil.aviso_aceito >= VERSAO_AVISO) {
+    return;
+  }
+  conferindoAviso = true;
+  try {
+    const cf = s.id_conferencia;
+    const {perfil} = await chamarNaConferencia(cf, s.url_api, 'perfil');
+    if (faltaConcordar(perfil) && !(await mostrarAvisoDados({ditadoPago: perfil.ditado === true, aoConcordar: async () => {
+      const r = await chamarNaConferencia(cf, s.url_api, 'aceitar_aviso', {versao: VERSAO_AVISO});
+      perfil.aviso_aceito = r.aviso_aceito;
+    }}))) {
+      if (estado.escolha.cf === cf && estado.sessoes[cf]) {
+        await sair();
+        mensagem('Você saiu, porque não concordou com o aviso sobre os seus dados.', 'info');
+      }
+      return;
+    }
+    if (typeof perfil.aviso_aceito === 'number' && estado.sessoes[cf]) {
+      estado.sessoes[cf].perfil.aviso_aceito = perfil.aviso_aceito;
+      await salvarSessoes();
+    }
+  } catch (erro) {
+    console.warn('Aviso sobre os dados: ' + erro.message); // sem servidor agora: tenta ao abrir de novo
+  } finally {
+    conferindoAviso = false;
+  }
+}
+
+/**
  * @param {{token: string, perfil: !Object}} resposta
  * @param {string} email Fica na sessão, para conferir a senha depois sem pedir o e-mail de novo.
  * @param {string} senha Não é guardada: só vai para aoEntrarComSenha (abre o cofre dos dados guardados).
@@ -975,6 +1038,7 @@ function criarSenha() {
 async function guardarSessao(resposta, email, senha) {
   await estado.limpeza; // o Sair anterior terminou de apagar: não apaga o que este login vai guardar
   const cf = estado.escolha.cf;
+  await pedirConcordancia(cf, urlAtual(), resposta); // sem concordar, nada fica guardado neste celular
   const idAcesso = resposta.id_acesso || (estado.sessoes[cf] && estado.sessoes[cf].id_acesso) || '';
   estado.sessoes[cf] = {token: resposta.token, perfil: resposta.perfil || {}, cm: estado.escolha.cm, id_acesso: idAcesso,
     cc: estado.escolha.cc, email, entrou_em: new Date().toISOString()};

@@ -3,6 +3,8 @@
  * - Toque rápido: faz a ação do modo (ditar no campo, ou ler / parar a leitura).
  * - Segurar 0,6 s: troca entre Falar e Ouvir.
  * O ditado vai para o último campo de texto tocado. O que é lido vem da tela atual (definirLeitor).
+ * Com o plano pago do Conselho Central (22/12/2026), o Falar grava a fala e o servidor a transforma em texto (rota
+ * "ditar"), em vez do ditado do Chrome: assim nomes e assuntos da família vão pelo contrato pago do Gemini.
  * Origem: testes/app/t3_casca.html. Decisões: mvp/telas/00_casca.md
  */
 
@@ -24,16 +26,30 @@ const estado = {
   leitor: () => '',
   avisar: (texto) => {},
   bloqueado: () => false,
+  /** @type {function(): boolean} O Falar usa o servidor (plano pago). */
+  ditadoPago: () => false,
+  /** @type {?function(!Blob, function(string), number): !Promise<string>} */
+  ditarNoServidor: null,
+  /** A gravação do ditado pago em andamento: {parar: function()}. */
+  gravacao: null,
+  /** O áudio do ditado pago está indo ao servidor. */
+  enviandoDitado: false,
+  /** O microfone do ditado pago está ligando (o segundo toque não abre outra gravação). */
+  preparandoDitado: false,
 };
 const el = {};
 
 /**
- * @param {{avisar: function(string): void, bloqueado: function(): boolean}} opcoes
- *     avisar mostra um aviso curto; bloqueado diz se o modo de ajuda está ligado.
+ * @param {{avisar: function(string): void, bloqueado: function(): boolean, ditadoPago: (function(): boolean|undefined),
+ *     ditarNoServidor: (function(!Blob): !Promise<string>|undefined)}} opcoes
+ *     avisar mostra um aviso curto; bloqueado diz se o modo de ajuda está ligado; ditadoPago diz se o Conselho Central
+ *     tem o plano pago, e ditarNoServidor manda a fala gravada e devolve o texto.
  */
 export function iniciarBotaoVoz(opcoes) {
   estado.avisar = opcoes.avisar;
   estado.bloqueado = opcoes.bloqueado;
+  estado.ditadoPago = opcoes.ditadoPago || (() => false);
+  estado.ditarNoServidor = opcoes.ditarNoServidor || null;
   ['btnAudioHub', 'imgMicSvg', 'svgSpeaker', 'svgStop', 'lblAudioTexto'].forEach((id) => {
     el[id] = document.getElementById(id);
   });
@@ -303,10 +319,58 @@ function converterDitado(tipo, texto, comeco = true) {
 const AVISO_SEM_SOM = 'Não ouvi nada. Fale logo depois do bip. Se acontecer sempre, vá em Configurações → Apps → ' +
   'Chrome → Permissões → Microfone, desative e ative de novo.';
 
+/**
+ * Põe o que foi falado no campo, com a conversão do tipo dele.
+ * @param {!HTMLInputElement|!HTMLTextAreaElement} campo
+ * @param {string} falado
+ */
+function colocarNoCampo(campo, falado) {
+  const tipo = tipoDoCampo(campo);
+  // No número, ditar de novo é corrigir: substitui. No e-mail, continua do que já estava (ditar em partes) e
+  // converte tudo junto, para não repetir o final. Nos outros campos, junta ao que já estava, com um espaço.
+  if (tipo === 'email') {
+    campo.value = converterDitado(tipo, campo.value + ' ' + falado);
+  } else {
+    const texto = converterDitado(tipo, falado, !campo.value.trim());
+    campo.value = tipo === 'numero' || !campo.value ? texto : campo.value + ' ' + texto;
+  }
+  campo.dataset.ditado = 'sim'; // a visita grava relato_origem = VOZ
+  campo.dispatchEvent(new Event('input', {bubbles: true}));
+  bipar(1046.5);
+}
+
 function ditar() {
+  if (estado.gravacao) {
+    estado.gravacao.parar(); // segundo toque: terminou de falar
+    return;
+  }
+  if (estado.enviandoDitado) {
+    estado.avisar('Aguarde: escrevendo o que você falou…');
+    return;
+  }
+  if (estado.preparandoDitado) {
+    estado.avisar('Aguarde: ligando o microfone…');
+    return;
+  }
   const campo = estado.campo && document.contains(estado.campo) ? estado.campo : null;
   if (!campo) {
     estado.avisar('Toque primeiro no campo onde quer escrever.');
+    return;
+  }
+  if (estado.ditadoPago() && estado.ditarNoServidor) {
+    estado.preparandoDitado = true;
+    ditarPeloServidor(campo).catch((erro) => {
+      // Nada pode deixar o Falar preso (22/12/2026: no celular, o app "travou" ao tocar em Falar).
+      estado.gravacao = null;
+      estado.enviandoDitado = false;
+      el.btnAudioHub.classList.remove('gravando-ativo', 'enviando-ditado');
+      campo.classList.remove('gravando-voz');
+      esconderEtapaDitado();
+      estado.avisar('O Falar não funcionou (' + ((erro && (erro.name || erro.message)) || 'erro') + '). Tente de novo ' +
+          'ou use o teclado.', 10000);
+    }).finally(() => {
+      estado.preparandoDitado = false;
+    });
     return;
   }
   const Reconhecedor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -337,19 +401,7 @@ function ditar() {
     let ouviu = false;
     rec.onresult = (e) => {
       ouviu = true;
-      const tipo = tipoDoCampo(campo);
-      const falado = e.results[0][0].transcript;
-      // No número, ditar de novo é corrigir: substitui. No e-mail, continua do que já estava (ditar em partes) e
-      // converte tudo junto, para não repetir o final. Nos outros campos, junta ao que já estava, com um espaço.
-      if (tipo === 'email') {
-        campo.value = converterDitado(tipo, campo.value + ' ' + falado);
-      } else {
-        const texto = converterDitado(tipo, falado, !campo.value.trim());
-        campo.value = tipo === 'numero' || !campo.value ? texto : campo.value + ' ' + texto;
-      }
-      campo.dataset.ditado = 'sim'; // a visita grava relato_origem = VOZ
-      campo.dispatchEvent(new Event('input', {bubbles: true}));
-      bipar(1046.5);
+      colocarNoCampo(campo, e.results[0][0].transcript);
     };
     // O motivo vai no aviso (20/12/2026): no celular, o Falar bipava e não escrevia nada, sem dizer por quê.
     rec.onerror = (e) => {
@@ -376,4 +428,256 @@ function ditar() {
     ligar(false);
     estado.avisar('Precisa permitir o uso do microfone.');
   }
+}
+
+// ---------------------------------------------------------------------------
+// Falar pelo servidor (plano pago, 22/12/2026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Card das etapas do ditado pago, logo acima do Falar (22/12/2026): o resultado leva alguns segundos, e a pessoa vê
+ * onde está. Amarelo: a fala indo ou a resposta voltando; verde: o servidor transcrevendo.
+ */
+// Ícones animados (22/12/2026): nuvem com a seta subindo (enviando) e descendo (recebendo); barrinhas de som e linhas de
+// texto aparecendo (transcrevendo: a fala virando escrita). A animação fica em css/casca.css (.card-ditado).
+const NUVEM = '<path class="nuvem" d="M7 19h10.5a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.4 9.6 4.75 4.75 0 0 0 7 19z"/>';
+const ICONES_DITADO = {
+  sobe: NUVEM + '<g class="seta seta-sobe"><path d="M12 16.5v-5.5"/><path d="M9.6 13.3 12 10.9l2.4 2.4"/></g>',
+  desce: NUVEM + '<g class="seta seta-desce"><path d="M12 10.5V16"/><path d="M9.6 13.7 12 16.1l2.4-2.4"/></g>',
+  escreve: '<g class="som"><path d="M3 10v4"/><path d="M6 7v10"/><path d="M9 9v6"/></g>' +
+    '<g class="linhas"><path pathLength="1" d="M13 8h8"/><path pathLength="1" d="M13 12h8"/><path pathLength="1" d="M13 16h5"/></g>',
+};
+const ETAPAS_DITADO = {
+  enviando: {texto: 'Enviando', cor: 'amarela', icone: 'sobe'},
+  transcrevendo: {texto: 'Transcrevendo', cor: 'verde', icone: 'escreve'},
+  resposta: {texto: 'Recebendo', cor: 'amarela', icone: 'desce'},
+};
+
+/** @param {string} etapa enviando, transcrevendo ou resposta. */
+function mostrarEtapaDitado(etapa) {
+  const info = ETAPAS_DITADO[etapa];
+  if (!info) {
+    return;
+  }
+  let card = document.getElementById('cardDitado');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'cardDitado';
+    card.className = 'card-ditado';
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
+    document.body.appendChild(card);
+  }
+  if (card.dataset.etapa !== etapa) {
+    card.innerHTML = '<svg class="card-ditado-icone" viewBox="0 0 24 24" aria-hidden="true">' +
+      ICONES_DITADO[info.icone] + '</svg><span>' + info.texto + '…</span>';
+  }
+  card.dataset.etapa = etapa;
+  card.dataset.cor = info.cor;
+  card.classList.add('visivel');
+}
+
+function esconderEtapaDitado() {
+  const card = document.getElementById('cardDitado');
+  if (card) {
+    card.classList.remove('visivel');
+  }
+}
+
+/** Até 58 s por vez (o servidor aceita 1 minuto). */
+const DITADO_MAX_MS = 58000;
+/** Depois de ouvir fala, este tempo em silêncio termina a gravação (como o ditado do Chrome). */
+const DITADO_SILENCIO_MS = 1800;
+/** Sem fala nenhuma neste tempo, desiste. */
+const DITADO_SEM_FALA_MS = 8000;
+
+/**
+ * Grava a fala, para sozinho no silêncio (ou no segundo toque), manda ao servidor e põe o texto no campo. Sem
+ * internet, não usa o ditado do Chrome (ele também mandaria a fala ao Google, fora do contrato pago): pede o teclado.
+ * @param {!HTMLInputElement|!HTMLTextAreaElement} campo
+ */
+async function ditarPeloServidor(campo) {
+  if (!navigator.onLine) {
+    estado.avisar('Sem internet, o Falar não funciona. Use o teclado.');
+    return;
+  }
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    estado.avisar('Este navegador não grava a fala. Use o teclado.');
+    return;
+  }
+  const ligar = (sim) => {
+    campo.classList.toggle('gravando-voz', sim);
+    el.btnAudioHub.classList.toggle('gravando-ativo', sim);
+  };
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel(); // nenhuma voz fala junto
+  }
+  estado.avisar('Ligando o microfone…');
+  let stream;
+  try {
+    // Com prazo: se o celular não liga o microfone, o Falar avisa em vez de ficar parado.
+    stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}),
+      new Promise((ok, falhar) => setTimeout(() => falhar(new Error('o microfone não respondeu')), 15000)),
+    ]);
+  } catch (erro) {
+    estado.avisar(erro && erro.name === 'NotAllowedError' ? 'Precisa permitir o uso do microfone.' :
+      'Não consegui ligar o microfone (' + ((erro && (erro.message || erro.name)) || 'erro') + '). Feche outros ' +
+      'apps que usam o microfone e tente de novo.', 10000);
+    return;
+  }
+  const soltarMicrofone = () => stream.getTracks().forEach((t) => t.stop());
+  const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  // 24 kbit/s bastam para a voz e deixam o áudio perto de 10 vezes menor que o WAV (chega mais rápido ao servidor).
+  // Se o celular recusar a taxa, grava como ele quiser.
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, tipo ? {mimeType: tipo, audioBitsPerSecond: 24000} : {audioBitsPerSecond: 24000});
+  } catch (erro) {
+    try {
+      rec = new MediaRecorder(stream, tipo ? {mimeType: tipo} : undefined);
+    } catch (erro2) {
+      soltarMicrofone();
+      throw erro2;
+    }
+  }
+  const partes = [];
+  rec.ondataavailable = (e) => {
+    if (e.data && e.data.size) {
+      partes.push(e.data);
+    }
+  };
+  // Medidor de volume: acha a fala e o silêncio depois dela.
+  let ctx = null;
+  let medidor = null;
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {}); // depois da espera do microfone, o navegador pode criá-lo parado
+    }
+    const analisador = ctx.createAnalyser();
+    analisador.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analisador);
+    const amostras = new Float32Array(analisador.fftSize);
+    medidor = () => {
+      analisador.getFloatTimeDomainData(amostras);
+      let soma = 0;
+      for (let i = 0; i < amostras.length; i++) {
+        soma += amostras[i] * amostras[i];
+      }
+      return Math.sqrt(soma / amostras.length);
+    };
+  } catch (erro) {
+    medidor = null; // sem medidor: para no segundo toque ou no tempo máximo
+  }
+  const inicio = Date.now();
+  let ouviuFala = false;
+  let ultimaFala = 0;
+  // O ruído do ambiente, medido no começo. Com teto: quem fala logo no bip não pode virar "ruído", senão a fala nunca
+  // passaria dele e o app diria "Não ouvi nada" (22/12/2026).
+  let base = 0;
+  let leituras = 0;
+  let parado = false;
+  let porToque = false; // a pessoa tocou para terminar: manda o áudio mesmo sem o medidor ter achado fala
+  let relogio = null;
+  const parar = (toque) => {
+    if (parado) {
+      return;
+    }
+    parado = true;
+    porToque = toque === true;
+    clearInterval(relogio);
+    if (rec.state !== 'inactive') {
+      rec.stop();
+      // Se o gravador não avisar que parou, o Falar não fica preso.
+      setTimeout(() => {
+        if (!terminou) {
+          terminar();
+        }
+      }, 3000);
+    } else if (!terminou) {
+      terminar();
+    }
+  };
+  estado.gravacao = {parar: () => parar(true)};
+  relogio = setInterval(() => {
+    const agora = Date.now();
+    if (agora - inicio > DITADO_MAX_MS) {
+      parar();
+      return;
+    }
+    if (!medidor) {
+      return;
+    }
+    const nivel = medidor();
+    leituras++;
+    if (leituras <= 3) {
+      base = Math.min(0.015, Math.max(base, nivel));
+      return;
+    }
+    if (nivel > Math.max(0.02, base * 2.5)) {
+      ouviuFala = true;
+      ultimaFala = agora;
+    } else if (ouviuFala && agora - ultimaFala > DITADO_SILENCIO_MS) {
+      parar();
+    } else if (!ouviuFala && agora - inicio > DITADO_SEM_FALA_MS) {
+      parar();
+    }
+  }, 100);
+  let terminou = false;
+  const terminar = async () => {
+    if (terminou) {
+      return;
+    }
+    terminou = true;
+    soltarMicrofone();
+    if (ctx) {
+      ctx.close().catch(() => {});
+    }
+    estado.gravacao = null;
+    ligar(false);
+    if (medidor && !ouviuFala && !porToque) {
+      estado.avisar(AVISO_SEM_SOM, 10000);
+      return;
+    }
+    estado.enviandoDitado = true;
+    el.btnAudioHub.classList.add('enviando-ditado');
+    try {
+      const texto = await estado.ditarNoServidor(new Blob(partes, {type: rec.mimeType || tipo || 'audio/webm'}),
+          mostrarEtapaDitado, (Date.now() - inicio) / 1000);
+      esconderEtapaDitado();
+      if (!texto) {
+        estado.avisar(AVISO_SEM_SOM, 10000);
+      } else if (!document.contains(campo)) {
+        estado.avisar('A tela mudou antes de o texto chegar. Toque no campo e fale de novo.');
+      } else {
+        // Campo de uma linha (nome, rua, número, e-mail): sem o ponto final que o Gemini põe (22/12/2026). No relato
+        // (textarea), a pontuação fica.
+        colocarNoCampo(campo, campo instanceof HTMLTextAreaElement ? texto : texto.replace(/[\s.!?…;,]+$/, ''));
+        estado.avisar('Pronto.');
+      }
+    } catch (erro) {
+      esconderEtapaDitado();
+      estado.avisar(erro && erro.message ? erro.message : 'Não deu para ouvir agora. Tente de novo ou use o teclado.',
+          10000);
+    } finally {
+      estado.enviandoDitado = false;
+      el.btnAudioHub.classList.remove('enviando-ditado');
+    }
+  };
+  rec.onstop = terminar;
+  try {
+    rec.start(1000);
+  } catch (erro) {
+    clearInterval(relogio);
+    estado.gravacao = null;
+    soltarMicrofone();
+    if (ctx) {
+      ctx.close().catch(() => {});
+    }
+    throw erro;
+  }
+  ligar(true);
+  bipar(700);
+  estado.avisar('🎙️ Pode falar… Ao terminar, espere um instante ou toque em Falar.');
 }

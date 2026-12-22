@@ -7,10 +7,11 @@
 import {carregarPreferencias} from './core/preferencias.js';
 import {siglaDoCargo} from './core/cargos.js';
 import {iniciarBotaoVoz, definirLeitor} from './core/voz.js';
+import {ditarAudio} from './componentes/transcricao.js';
 import {iniciarCasca, avisar, manterAviso, marcarTelaAtual} from './casca.js';
 import {iniciarTutoriais} from './componentes/tutorial.js';
-import {iniciarBarraConexao, sessaoAtual, sairDaConferencia, abrirPainelConexao, mostrarPerdiCelular, chamarNaConferencia,
-  conferenciasComSessao, conferenciasGuardadas, esquecerSessoesGuardadas, salvarSessoes, trancarSessoesGuardadas,
+import {iniciarBarraConexao, sessaoAtual, chamarComSessao, sairDaConferencia, abrirPainelConexao, mostrarPerdiCelular, chamarNaConferencia,
+  conferenciasComSessao, conferenciasGuardadas, conferirAvisoDados, esquecerSessoesGuardadas, salvarSessoes, trancarSessoesGuardadas,
 } from './componentes/barra_conexao.js';
 import * as trava from './core/trava.js';
 import * as telaTrava from './componentes/tela_trava.js';
@@ -908,7 +909,9 @@ async function iniciar() {
     aoSincronizar: () => sincronizarAgora(),
     aoAbrirSincronizacao: aoAbrirAba,
   });
-  iniciarBotaoVoz({avisar, bloqueado: () => false});
+  // Com o plano pago do CC (perfil.ditado, 22/12/2026), o Falar vai pelo servidor, e não pelo ditado do Chrome.
+  iniciarBotaoVoz({avisar, bloqueado: () => false, ditadoPago: () => sessaoAtual()?.perfil?.ditado === true,
+    ditarNoServidor: (blob, aoAvancar, segundos) => ditarAudio(blob, chamarComSessao, aoAvancar, segundos)});
   iniciarPainelSync(); // o botão Nuvem mostra a fila guardada já ao abrir, antes de a conexão carregar
 
   document.getElementById('areaConteudo').addEventListener('click', (e) => {
@@ -995,6 +998,7 @@ async function iniciar() {
       mostrarVoltarAoInicio();
       desenharTela();
       sync.agendarEnvio(); // entrou de novo (sessão vencida): envia o que esperava por ela
+      conferirAvisoDados(); // trocou para uma conferência em que ainda não leu o aviso
       mostrarComoFuncionaUmaVez();
     },
     // A senha só existe aqui, na hora do login: vira a chave dos dados guardados para usar sem internet.
@@ -1007,6 +1011,7 @@ async function iniciar() {
     aoEncerrarSessao: (cf) => apagarDadosDaConferencia(cf),
   });
   barraCarregada = true;
+  conferirAvisoDados(); // quem entrou antes de o aviso existir (21/12/2026)
   uso.appAberto();
   mostrarVoltarAoInicio();
   // A chave dos dados guardados lembrada nas últimas 12 horas (cofre.js), trancada pelo desenho: reaberto no mesmo

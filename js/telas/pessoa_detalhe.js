@@ -23,6 +23,7 @@ import {chamarComSessao} from '../componentes/barra_conexao.js';
 import {textoDoEstado} from '../componentes/icone_sync.js';
 import {montarBlocoMudanca} from '../componentes/bloco_mudanca.js';
 import {enderecoComMapa} from '../componentes/mapa.js';
+import {mostrarAvisoDados} from '../componentes/aviso_dados.js';
 import {campoConfirmarEmail, ligarConfirmarEmail} from '../componentes/confirmar_email.js';
 import {vibrar} from '../core/preferencias.js';
 import * as sync from '../core/sync.js';
@@ -458,6 +459,8 @@ function visualizacao(d) {
     ${contatos}
     ${estado.fixaDoTreino ? `<p class="detalhe-nota">Gerente e Atendentes dos comércios de treino não mudam: são os
       mesmos para todos os vicentinos.</p>` : ''}
+    ${eProprio() ? `<button type="button" class="link-conexao" data-acao-detalhe="aviso-dados">Como a conferência usa
+      os seus dados</button>` : ''}
     ${editar || promover || papel || desativar || excluir ?
     `<div class="detalhe-acoes">${editar}${promover}${papel}${desativar}${excluir}</div>` : ''}`;
 }
@@ -964,6 +967,10 @@ function ligarEventos(area) {
   area.querySelectorAll('[data-acao-detalhe]').forEach((b) => b.addEventListener('click', () => {
     vibrar();
     const acao = b.dataset.acaoDetalhe;
+    if (acao === 'aviso-dados') {
+      mostrarAvisoDados({ditadoPago: ((sessaoAtual || {}).perfil || {}).ditado === true}); // só para reler (21/12/2026)
+      return;
+    }
     if (acao === 'recarregar') {
       carregar();
       return;

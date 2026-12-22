@@ -85,6 +85,10 @@ const ICONES = {
     '8.5 28.5T587-513q1 8-6 11t-13-3l-82-82q-6-6-2.5-13t11.5-7q19 2 35 10.5t29 22.5Z',
   play_arrow: 'M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-4' +
     '46L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Zm80-207Zm0 134 210-134-210-134v268Z',
+  mic: 'M395-435q-35-35-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35q-50 0-85-35Zm85-205Zm-40 ' +
+    '520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80' +
+    'Zm68.5-371.5Q520-503 520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480q17 0 ' +
+    '28.5-11.5Z',
   headphones: 'M280-120h-80q-33 0-56.5-23.5T120-200v-280q0-75 28.5-140.5t77-114q48.5-48.5 114-77T480-840q75 0 140.5' +
     ' 28.5t114 77q48.5 48.5 77 114T840-480v280q0 33-23.5 56.5T760-120h-80q-33 0-56.5-23.5T600-200v-160q0-' +
     '33 23.5-56.5T680-440h80v-40q0-117-81.5-198.5T480-760q-117 0-198.5 81.5T200-480v40h80q33 0 56.5 23.5T' +
@@ -107,6 +111,25 @@ const TEXTO_FONE = 'Use o app com um fone com microfone, como o que vem com o ce
   'Isso evita roubo do celular na rua e que quebrem o vidro do carro para levá-lo. ' +
   'Os botões do fone também comandam o app. Na Ajuda e na leitura antes da visita, um toque pausa ou continua, dois ' +
   'toques passam para o próximo e três toques voltam. Na volta da visita, no Modo Bolso, um toque grava ou pausa o relato.';
+
+/**
+ * "Usar o botão Falar" (22/12/2026): o segundo item do card da Ajuda, em todas as telas. Com o plano pago do Conselho
+ * Central (perfil.ditado), o Falar vai pelo servidor; sem ele, pelo ditado do Chrome, e o texto não promete privacidade.
+ */
+const TEXTO_FALAR_PAGO = 'Toque no campo onde quer escrever e depois em Falar, embaixo. ' +
+  'Depois do bip, fale normalmente. ' +
+  'Quando você para de falar, o app termina sozinho; se preferir, toque em Falar de novo. ' +
+  'Aparece Enviando, Transcrevendo e Recebendo, e o texto entra no campo. ' +
+  'Vantagens: é mais rápido que digitar, não precisa de óculos e não erra letras. ' +
+  'Nomes saem com maiúsculas e números em algarismos. ' +
+  'O que você fala vai pelo plano pago do Conselho Central, e o Google não usa isso para treinar a inteligência ' +
+  'artificial dele. Isso ajuda a proteger a privacidade dos dados.';
+const TEXTO_FALAR_CHROME = 'Toque no campo onde quer escrever e depois em Falar, embaixo. ' +
+  'Depois do bip, fale normalmente. ' +
+  'Quando você para de falar, o texto entra no campo. ' +
+  'Vantagens: é mais rápido que digitar, não precisa de óculos e não erra letras. ' +
+  'Nomes saem com maiúsculas e números em algarismos. ' +
+  'O Falar precisa de internet: o que você fala vai para o Google, que o transforma em texto.';
 
 /** "Primeiro acesso" (15/12/2026), no card da Ajuda da tela de entrar: o caminho do código (barra_conexao.js). */
 const TEXTO_PRIMEIRO_ACESSO = 'Escolha a sua conferência e escreva o seu e-mail. ' +
@@ -752,6 +775,9 @@ function montar(guia = false) {
       abrirTutorial(chave);
     } else if (b.dataset.tutorial === 'fone') {
       mostrarFone();
+    } else if (b.dataset.tutorial === 'falar') {
+      const pago = ((sessaoAtual() || {}).perfil || {}).ditado === true;
+      mostrarFone('Usar o botão Falar', pago ? TEXTO_FALAR_PAGO : TEXTO_FALAR_CHROME);
     } else if (b.dataset.tutorial === 'primeiro-acesso') {
       mostrarFone('Primeiro acesso', TEXTO_PRIMEIRO_ACESSO);
     } else if (b.dataset.tutorial === 'fone-tocar') {
@@ -939,7 +965,9 @@ function abrirEscolha(chave) {
   const praticar = podePraticar() && !antesDeEntrar ? (daTela.length ? daTela : TAREFAS.filter((tf) => tf.id === 'visita'))
       .flatMap((tf) => tf.partes.map((p) => ({treino: p.treino, texto: TREINOS[p.treino].titulo}))) : [];
   escolha.innerHTML = `<button type="button" class="tutorial-opcao tutorial-opcao-fone" data-tutorial="fone">${
-    icone('headphones')}Usar com fone</button>` + (TUTORIAIS[chave] ?
+    icone('headphones')}Usar com fone</button>` +
+    `<button type="button" class="tutorial-opcao tutorial-opcao-fone" data-tutorial="falar">${
+      icone('mic')}Usar o botão Falar</button>` + (TUTORIAIS[chave] ?
     `<button type="button" class="tutorial-opcao" data-tutorial="conhecer">${naEntrada ? 'Como entrar' : 'Conhecer esta tela'
     }</button>` : '') +
     praticar.map((p) => `<button type="button" class="tutorial-opcao tutorial-seguir" data-tutorial="praticar"
@@ -954,7 +982,7 @@ function abrirEscolha(chave) {
     antesDeEntrar ? 'Veja o que cada parte desta tela faz.' : praticar.length ? 'Veja o que cada parte desta tela faz, ou pratique ' +
     'passo a passo. O treino grava de verdade, nos dados de teste.' : 'Veja o que cada parte desta tela faz, ou leia ' +
     'como fazer cada tarefa.';
-  definirLeitor(() => 'Como quer aprender? ' + ['Usar com fone', !TUTORIAIS[chave] ? '' : naEntrada ? 'Como entrar' :
+  definirLeitor(() => 'Como quer aprender? ' + ['Usar com fone', 'Usar o botão Falar', !TUTORIAIS[chave] ? '' : naEntrada ? 'Como entrar' :
     'Conhecer esta tela',
     ...praticar.map((p) => 'praticar: ' + p.texto), naEntrada ? 'Primeiro acesso' : '',
     antesDeEntrar ? '' : 'ou Como fazer, com todas as tarefas.'].filter(Boolean).join(', '));

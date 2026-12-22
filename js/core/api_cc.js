@@ -84,6 +84,7 @@ export async function chamarCC(urlApi, acao, dados = {}) {
  * @param {string} urlApi
  * @param {string} acao
  * @param {!Object} dados _esperaMs (não vai ao servidor): espera maior que a de sempre (a transcrição de um áudio).
+ *     _aoAvancar (não vai ao servidor; 22/12/2026): recebe 'enviando', 'transcrevendo' e 'resposta' (o card do Falar).
  * @return {!Promise<!Object>}
  */
 async function chamarCCSemMedir(urlApi, acao, dados) {
@@ -93,7 +94,7 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
   if (!navigator.onLine) {
     throw new ErroCC('Sem internet agora. Tente de novo quando estiver conectado.', 'SEM_INTERNET');
   }
-  const {_esperaMs: esperaMs, ...campos} = dados;
+  const {_esperaMs: esperaMs, _aoAvancar: aoAvancar, ...campos} = dados;
   if (acao === 'entrar') {
     return entrarComNumero(urlApi, campos, esperaMs);
   }
@@ -102,7 +103,7 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
   if (!repetirEm) {
     const aviso = SO_AVISAR.includes(acao) ? setTimeout(() => avisarDemora(acao, false), AVISO_MS + ATRASO_DO_AVISO_MS) : 0;
     try {
-      return await umPedido(urlApi, corpo, esperaMs, new AbortController());
+      return await umPedido(urlApi, corpo, esperaMs, new AbortController(), aoAvancar);
     } finally {
       clearTimeout(aviso);
     }
@@ -200,8 +201,31 @@ function comRepeticao(urlApi, acao, corpo, esperaMs, repetirEm) {
  * @param {!AbortController} controle
  * @return {!Promise<!Object>}
  */
-async function umPedido(urlApi, pedido, esperaMs, controle) {
+async function umPedido(urlApi, pedido, esperaMs, controle, aoAvancar) {
   const espera = setTimeout(() => controle.abort(), esperaMs || ESPERA_MS);
+  // As etapas do envio (22/12/2026). O navegador não diz quando o envio terminou: medir o envio faria o Google pedir
+  // uma licença antes (CORS), que o Apps Script não dá. Então o fim do envio é estimado pelo tamanho e pela rede.
+  // Medido (22/12/2026): cada resposta traz ms_servidor, o tempo de trabalho do servidor; o resto do total é a ida e a
+  // volta pela internet. As médias ficam no aparelho e marcam as etapas da próxima vez. Sem medida ainda, o envio é
+  // estimado pelo tamanho e pela rede.
+  const etapas = [];
+  const comecou = performance.now();
+  const medida = aoAvancar ? lerTemposDeEtapas() : null;
+  if (aoAvancar) {
+    aoAvancar('enviando');
+    let envio;
+    let servidor;
+    if (medida) {
+      envio = medida.rede * PARTE_DA_IDA;
+      servidor = medida.servidor;
+    } else {
+      const mbps = Math.max(0.3, ((navigator.connection && navigator.connection.downlink) || 3) / 3); // envio é mais lento
+      envio = Math.min(8000, Math.max(600, 300 + pedido.length * 8 / (mbps * 1000)));
+      servidor = 6000;
+    }
+    etapas.push(setTimeout(() => aoAvancar('transcrevendo'), envio));
+    etapas.push(setTimeout(() => aoAvancar('resposta'), envio + servidor));
+  }
   let resposta;
   try {
     resposta = await fetch(urlApi, {
@@ -214,6 +238,11 @@ async function umPedido(urlApi, pedido, esperaMs, controle) {
     clearTimeout(espera);
     throw new ErroCC(erro.name === 'AbortError' ? 'O servidor demorou demais para responder. Tente de novo.' :
       'Não consegui falar com o servidor do Conselho Central. Confira a internet.', 'SEM_CONEXAO');
+  } finally {
+    etapas.forEach(clearTimeout);
+  }
+  if (aoAvancar) {
+    aoAvancar('resposta');
   }
   let corpo;
   try {
@@ -226,8 +255,44 @@ async function umPedido(urlApi, pedido, esperaMs, controle) {
   } finally {
     clearTimeout(espera);
   }
+  if (aoAvancar && corpo && corpo.status === 'success' && corpo.ms_servidor > 0) {
+    guardarTemposDeEtapas(performance.now() - comecou, corpo.ms_servidor);
+  }
   if (!corpo || corpo.status !== 'success') {
     throw new ErroCC((corpo && corpo.mensagem) || 'Não deu certo. Tente de novo.', corpo && corpo.codigo);
   }
   return corpo;
+}
+
+/** Onde ficam as médias dos tempos do Falar pago (só neste aparelho). */
+const CHAVE_TEMPOS_ETAPAS = 'ssvp_tempos_ditado';
+/** Da ida e volta pela internet, a parte da ida (o áudio subindo); o resto é a volta da resposta. */
+const PARTE_DA_IDA = 0.6;
+
+/** @return {?{rede: number, servidor: number}} As médias medidas, ou null. */
+function lerTemposDeEtapas() {
+  try {
+    const t = JSON.parse(localStorage.getItem(CHAVE_TEMPOS_ETAPAS) || 'null');
+    return t && t.rede > 0 && t.servidor > 0 ? t : null;
+  } catch (erro) {
+    return null;
+  }
+}
+
+/**
+ * Junta a medida nova às anteriores (metade de cada), para acompanhar a rede de agora sem pular com um caso fora do
+ * comum.
+ * @param {number} totalMs Do envio até a resposta.
+ * @param {number} servidorMs O ms_servidor da resposta.
+ */
+function guardarTemposDeEtapas(totalMs, servidorMs) {
+  const rede = Math.max(200, totalMs - servidorMs);
+  const antes = lerTemposDeEtapas();
+  const t = antes ? {rede: (antes.rede + rede) / 2, servidor: (antes.servidor + servidorMs) / 2} :
+    {rede, servidor: servidorMs};
+  try {
+    localStorage.setItem(CHAVE_TEMPOS_ETAPAS, JSON.stringify({rede: Math.round(t.rede), servidor: Math.round(t.servidor)}));
+  } catch (erro) {
+    // sem armazenamento: fica a estimativa
+  }
 }
