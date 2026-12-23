@@ -993,22 +993,45 @@ async function pedirConcordancia(cf, urlApi, resposta) {
 }
 
 let conferindoAviso = false;
+/** Conferências cujo perfil já foi atualizado desde que o app abriu (22/12/2026). */
+const perfilAtualizado = new Set();
 
 /**
- * Quem já estava no app antes do aviso, ou entrou na demonstração e a conferência passou para o treino: pergunta ao
- * servidor uma vez e mostra o aviso. Sem internet, fica para a próxima vez que abrir o app.
+ * Uma vez por conferência, cada vez que o app abre (22/12/2026): pergunta o perfil ao servidor e guarda na sessão o
+ * que pode ter mudado depois do login: o plano pago do Falar (ditado) e a transcrição. Antes, só o login trazia isso,
+ * e quem já tinha entrado continuava no ditado do Chrome, sem o card Enviando/Transcrevendo/Recebendo. Depois, quem
+ * já estava no app antes do aviso, ou entrou na demonstração e a conferência passou para o treino, vê o aviso. Sem
+ * internet, fica para a próxima vez que abrir o app.
  * @return {!Promise<void>}
  */
 export async function conferirAvisoDados() {
   const s = sessaoAtual();
-  if (conferindoAviso || !s || s.perfil.dev || !navigator.onLine || !['treino', 'real'].includes(faseAtual()) ||
-      s.perfil.aviso_aceito >= VERSAO_AVISO) {
+  if (conferindoAviso || !s || !navigator.onLine) {
+    return;
+  }
+  const cf = s.id_conferencia;
+  const precisaAviso = !s.perfil.dev && ['treino', 'real'].includes(faseAtual()) &&
+    !(s.perfil.aviso_aceito >= VERSAO_AVISO);
+  if (perfilAtualizado.has(cf) && !precisaAviso) {
     return;
   }
   conferindoAviso = true;
   try {
-    const cf = s.id_conferencia;
     const {perfil} = await chamarNaConferencia(cf, s.url_api, 'perfil');
+    perfilAtualizado.add(cf);
+    if (estado.sessoes[cf] && perfil) {
+      const guardado = estado.sessoes[cf].perfil;
+      const mudou = ['ditado', 'transcricao'].filter((c) => typeof perfil[c] === 'boolean' && guardado[c] !== perfil[c]);
+      mudou.forEach((c) => {
+        guardado[c] = perfil[c];
+      });
+      if (mudou.length) {
+        await salvarSessoes();
+      }
+    }
+    if (!precisaAviso) {
+      return;
+    }
     if (faltaConcordar(perfil) && !(await mostrarAvisoDados({ditadoPago: perfil.ditado === true, aoConcordar: async () => {
       const r = await chamarNaConferencia(cf, s.url_api, 'aceitar_aviso', {versao: VERSAO_AVISO});
       perfil.aviso_aceito = r.aviso_aceito;

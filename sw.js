@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.47.0';
+const VERSAO = 'ssvp-casca-v0.47.1';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "22/12/2026 15:41";
+const DATA_VERSAO = "23/12/2026 08:44";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,10 +20,7 @@ const DATA_VERSAO = "22/12/2026 15:41";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Primeiro acesso: um aviso explica, em linguagem simples, como o app cuida dos dados. Para continuar, toque em \"Li e concordo\".",
-  "Botão Falar: nos Conselhos Centrais com o plano pago, o app grava a sua fala e o servidor a transforma em texto. Quando você para de falar, ele termina sozinho.",
-  "Enquanto o texto não chega, um aviso mostra Enviando, Transcrevendo e Recebendo.",
-  "Na Ajuda de todas as telas, novo item: \"Usar o botão Falar\"."
+  "Corrigido: quem já tinha entrado na conferência antes da versão 0.47.0 continuava com o Falar antigo, sem o aviso Enviando, Transcrevendo e Recebendo. Agora o app confere o plano do Conselho Central cada vez que abre."
 ];
 const NECESSARIA = false;
 
@@ -35,6 +32,12 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.47.0", "data": "22/12/2026 15:41", "necessaria": false, "novidades": [
+    "Primeiro acesso: um aviso explica, em linguagem simples, como o app cuida dos dados. Para continuar, toque em \"Li e concordo\".",
+    "Botão Falar: nos Conselhos Centrais com o plano pago, o app grava a sua fala e o servidor a transforma em texto. Quando você para de falar, ele termina sozinho.",
+    "Enquanto o texto não chega, um aviso mostra Enviando, Transcrevendo e Recebendo.",
+    "Na Ajuda de todas as telas, novo item: \"Usar o botão Falar\"."
+  ]},
   {"versao": "0.46.0", "data": "21/12/2026 09:04", "necessaria": false, "novidades": [
     "Pessoas desativadas: o presidente e o vice agora podem ver quem foi desativado, com a data, o motivo e quem desativou. Na tela Pessoas, toque em Opções e, em Situação, escolha Desativadas.",
     "Novo botão \"Reativar\": a pessoa volta para a lista com o mesmo papel. Se ela entra no app, usa a mesma senha. O cargo que tinha não volta.",
@@ -84,12 +87,6 @@ const ANTERIORES = [
     "Com fone de ouvido, na Ajuda: um toque no botão pausa ou repete, dois passam para o próximo passo e três voltam ao anterior.",
     "Na tela de entrar, o card \"Instalar no celular\" coloca o ícone do app na tela do aparelho. No iPhone, ele mostra o passo a passo.",
     "No menu ⋮, no alto da tela, \"Procurar atualização\" mostra na hora se há uma versão nova."
-  ]},
-  {"versao": "0.43.0", "data": "10/12/2026 12:49", "necessaria": false, "novidades": [
-    "O nome que aparece nas listas e na ata agora se escolhe tocando nas partes do nome. Por exemplo, em \"José Maria de Oliveira Costa\", toque em José e Maria para aparecer \"José Maria\". Partes vizinhas levam o \"de\" ou \"das\" junto, como em \"Maria das Graças\".",
-    "Funciona em Importar pessoas, Nova pessoa e Editar. O app já vem com uma sugestão marcada: quem concorda não precisa tocar em nada.",
-    "Para um apelido que não está no nome, como \"Zé\", toque em \"Escrever outro nome\".",
-    "Na ata, quando o nome escolhido é do meio do nome, como \"Cristina\" para \"Maria Cristina Prado\", o sobrenome não aparece mais. \"Cristina Prado\" vira \"Cristina\"."
   ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
