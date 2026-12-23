@@ -367,7 +367,7 @@ function lerFala() {
 /** Fala o passo (a voz do celular). @param {string} texto */
 function falar(texto) {
   estado.fala = texto;
-  if (estado.vozLigada && estado.raiz) {
+  if (estado.vozLigada && estado.raiz && !semAjuda) {
     lerFala();
   }
 }
@@ -907,6 +907,7 @@ function fechar(pelaPessoa) {
   if (t) {
     clearInterval(t.timer);
     pessoaTreino.terminou();
+    avisarTreino('fim', {concluiu: t.concluiu, n: t.n});
     contar('tutorial', {nome: t.concluiu ? 'treino terminou' : 'treino parou no passo ' + (t.n + 1) + ' de ' +
       t.passos.length, tela: t.titulo});
     estado.treino = null;
@@ -1116,6 +1117,43 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
  * o "Fazer comigo" que guia o cadastro de verdade fica para depois (dev_local/ajuda_no_app.md).
  * @return {boolean}
  */
+/**
+ * O que acontece no treino, para a tela Testes (23/12/2026, medir_teste.js): passo (desenhado), acertou, errou,
+ * sem-saida e fim (com concluiu). O detalhe leva o número e o passo.
+ */
+export const eventosTreino = new EventTarget();
+
+/**
+ * O robô dos Testes (23/12/2026): o treino guia o robô por baixo, sem card, sem anel, sem voz e quase sem a pausa
+ * depois de cada acerto. O card fica na página (o robô toca no Continuar dele), mas invisível (css/telas.css).
+ */
+export const PAUSA_SEM_AJUDA_MS = 150;
+let semAjuda = false;
+
+/** @param {boolean} sim */
+export function treinarSemAjuda(sim) {
+  semAjuda = Boolean(sim);
+  document.body.classList.toggle('treino-sem-ajuda', semAjuda);
+  if (semAjuda && voz.falando) {
+    pausarVoz();
+  }
+}
+
+/** @param {string} tipo @param {!Object=} detalhe */
+function avisarTreino(tipo, detalhe = {}) {
+  eventosTreino.dispatchEvent(new CustomEvent(tipo, {detail: detalhe}));
+}
+
+/**
+ * O passo do treino em andamento, para o robô da tela Testes.
+ * @return {?{n: number, passo: !Object, el: ?HTMLElement, ocupado: boolean}}
+ */
+export function passoDoTreino() {
+  const t = estado.treino;
+  const passo = t && t.passos[t.n];
+  return passo ? {n: t.n, passo, el: achar(passo), ocupado: t.ocupado} : null;
+}
+
 export function podePraticar() {
   return faseAtual() !== 'real';
 }
@@ -1291,6 +1329,7 @@ function treinoSemSaida(texto) {
   raiz.querySelector('[data-tutorial="mostrar"]').hidden = true;
   raiz.querySelector('[data-tutorial="continuar"]').hidden = true;
   falar('Não deu para continuar. ' + texto);
+  avisarTreino('sem-saida', {texto});
   estado.alvo = document.querySelector('[data-barra="ajuda"]');
   posicionar();
 }
@@ -1353,6 +1392,7 @@ function desenharPassoDoTreino(passo, el) {
   conferirRolagem();
   posicionar();
   raiz.querySelector('#tutorialTitulo').focus({preventScroll: true});
+  avisarTreino('passo', {n: t.n, total: t.passos.length, titulo: passo.titulo, tipo: passo.tipo});
 }
 
 /** @param {string=} detalhe O que a tela disse (ex.: ao salvar). */
@@ -1360,6 +1400,7 @@ function errouNoTreino(detalhe) {
   const t = estado.treino;
   const passo = t.passos[t.n];
   t.erros += 1;
+  avisarTreino('errou', {n: t.n, titulo: passo.titulo, detalhe: detalhe || ''});
   vibrar(60);
   contar('tutorial', {nome: 'treino errou: ' + passo.titulo, tela: t.titulo});
   retornoDoTreino('Tente de novo', 'erro');
@@ -1386,6 +1427,7 @@ async function acertouNoTreino() {
   const passo = t.passos[t.n];
   t.ocupado = true;
   t.feitos.push({n: t.n, tela: location.hash});
+  avisarTreino('acertou', {n: t.n, titulo: passo.titulo});
   mostrarControles();
   clearTimeout(estado.tempoOtimo);
   retornoDoTreino('✓ Ótimo! Próximo passo', 'ok');
@@ -1414,7 +1456,7 @@ async function acertouNoTreino() {
       return;
     }
   }
-  await espera(900);
+  await espera(semAjuda ? PAUSA_SEM_AJUDA_MS : 900);
   if (estado.treino === t) {
     proximoPassoDoTreino();
   }

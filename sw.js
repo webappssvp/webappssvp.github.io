@@ -8,10 +8,10 @@
  * - Só GET deste site: os pedidos ao script do CC (POST, outro endereço) nunca passam pelo cache.
  */
 
-const VERSAO = 'ssvp-casca-v0.47.1';
+const VERSAO = 'ssvp-casca-v0.48.0';
 // Quando esta versão foi publicada (dia/mês/ano hora:minuto, horário de Brasília; 04/12/2026): aparece no "O que mudou".
 // Ao publicar, atualize junto com a VERSAO; na versão seguinte, ela vai para ANTERIORES com a chave "data".
-const DATA_VERSAO = "23/12/2026 08:44";
+const DATA_VERSAO = "23/12/2026 16:37";
 
 /**
  * Card "Versão Nova" (24/11/2026): o que muda nesta versão, em linguagem simples, e o tipo de atualização.
@@ -20,7 +20,10 @@ const DATA_VERSAO = "23/12/2026 08:44";
  * NECESSARIA = true quando a versão anterior deixa de funcionar com o servidor: o card fica sem o "Agora não".
  */
 const NOVIDADES = [
-  "Corrigido: quem já tinha entrado na conferência antes da versão 0.47.0 continuava com o Falar antigo, sem o aviso Enviando, Transcrevendo e Recebendo. Agora o app confere o plano do Conselho Central cada vez que abre."
+  "Menu Telas: Pessoas, Famílias e Visitas, as telas principais, ficaram maiores e em azul.",
+  "Os itens sobre o app foram para o card \"Sobre o app\". Para a Diretoria, os itens de administração foram para o card \"Para administradores\". Toque no título para abrir ou fechar. O app lembra como você deixou.",
+  "Mais rápido: as listas abrem mais depressa e os cadastros chegam antes ao Conselho Central.",
+  "Procurar atualização: quando há uma versão nova, aparece \"Nova versão encontrada\"."
 ];
 const NECESSARIA = false;
 
@@ -32,6 +35,9 @@ const NECESSARIA = false;
  * linha.
  */
 const ANTERIORES = [
+  {"versao": "0.47.1", "data": "23/12/2026 08:44", "necessaria": false, "novidades": [
+    "Corrigido: quem já tinha entrado na conferência antes da versão 0.47.0 continuava com o Falar antigo, sem o aviso Enviando, Transcrevendo e Recebendo. Agora o app confere o plano do Conselho Central cada vez que abre."
+  ]},
   {"versao": "0.47.0", "data": "22/12/2026 15:41", "necessaria": false, "novidades": [
     "Primeiro acesso: um aviso explica, em linguagem simples, como o app cuida dos dados. Para continuar, toque em \"Li e concordo\".",
     "Botão Falar: nos Conselhos Centrais com o plano pago, o app grava a sua fala e o servidor a transforma em texto. Quando você para de falar, ele termina sozinho.",
@@ -79,15 +85,6 @@ const ANTERIORES = [
     "Corrigido: no treino de Registrar visita, a voz da ajuda parava depois da Chegada.",
     "Corrigido: no treino de Registrar visita, o relato agora vem depois de sair da casa da família."
   ]},
-  {"versao": "0.44.0", "data": "14/12/2026 09:52", "necessaria": false, "novidades": [
-    "A Ajuda agora fala: a voz do celular lê cada passo, e um anel mostra na tela do que ela está falando.",
-    "No card da Ajuda, os botões servem para voltar, pausar, avançar, desligar o som e fechar. O olho esconde o texto, para você ver mais da tela. Para mover o card, arraste pelo título, entre as linhas tracejadas.",
-    "Nova tela \"Como fazer…\", no Menu, com o passo a passo para cadastrar, editar e desativar uma pessoa e para registrar uma visita.",
-    "Nas conferências de demonstração e de treino, \"Fazer comigo\" acompanha você em cada toque. A pessoa cadastrada nesse treino é apagada de madrugada.",
-    "Com fone de ouvido, na Ajuda: um toque no botão pausa ou repete, dois passam para o próximo passo e três voltam ao anterior.",
-    "Na tela de entrar, o card \"Instalar no celular\" coloca o ícone do app na tela do aparelho. No iPhone, ele mostra o passo a passo.",
-    "No menu ⋮, no alto da tela, \"Procurar atualização\" mostra na hora se há uma versão nova."
-  ]},
   {"versao": "0.28.0", "data": "25/11/2026 17:25", "necessaria": true, "novidades": [
     "Os cargos da conferência passam a ter siglas próprias (PCF, VCF, SCF e TCF), no mesmo padrão que os conselhos vão usar. Nada muda nas telas."
   ]}
@@ -119,6 +116,8 @@ const ARQUIVOS = [
   './js/core/sync.js',
   './js/core/pessoa_treino.js',
   './js/core/voz.js',
+  './js/core/medir_teste.js',
+  './js/core/silencio.js',
   './js/core/numeros_falados.js',
   './js/core/cargos.js',
   './js/core/aniversarios.js',
@@ -130,6 +129,7 @@ const ARQUIVOS = [
   './js/componentes/modo_bolso.js',
   './js/componentes/resumo_falado.js',
   './js/componentes/transcricao.js',
+  './js/telas/testes.js',
   './js/componentes/lembrete_visita.js',
   './sons/falas/gravando.wav',
   './sons/falas/pausado.wav',

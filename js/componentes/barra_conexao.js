@@ -74,6 +74,23 @@ export async function chamarComSessao(acao, dados = {}) {
   return chamarNaConferencia(s.id_conferencia, s.url_api, acao, dados);
 }
 
+/** Depois de um envio da fila, o resumo de uso vai sozinho, um pouco depois. */
+const USO_DEPOIS_MS = 10000;
+let usoAgendado = 0;
+
+/** @param {string} idConferencia @param {string} urlApi */
+function agendarResumoDeUso(idConferencia, urlApi) {
+  if (usoAgendado || !uso.temPendente()) {
+    return;
+  }
+  usoAgendado = setTimeout(() => {
+    usoAgendado = 0;
+    if (uso.temPendente() && estado.sessoes[idConferencia] && navigator.onLine) {
+      chamarNaConferencia(idConferencia, urlApi, 'registrar_uso').catch(() => 0);
+    }
+  }, USO_DEPOIS_MS);
+}
+
 /**
  * Pedido com o token de uma conferência em que a pessoa entrou (não precisa ser a escolhida): a fila de
  * sincronização envia o que foi gravado em cada conferência com a sessão dela.
@@ -92,14 +109,18 @@ export async function chamarNaConferencia(idConferencia, urlApi, acao, dados = {
   }
   // O script confere que o token é desta conferência: id_conferencia vai em todo pedido.
   let resposta;
-  // O resumo de uso do app (uso.js) vai junto com o envio da fila e com o Sincronizar (aba "uso"; Uso.gs).
-  const resumoUso = acao === 'lote' || acao === 'registrar_uso' ? uso.separar() : null;
+  // O resumo de uso do app (uso.js; aba "uso", Uso.gs) vai num pedido só dele (23/12/2026): junto com o envio da
+  // fila, abrir a planilha do índice deixava o cadastro 1 s mais lento.
+  const resumoUso = acao === 'registrar_uso' ? uso.separar() : null;
   try {
     // id_acesso: a linha deste login na aba "acessos" do índice (o servidor atualiza o último uso; Acessos.gs).
     resposta = await chamarCC(urlApi, acao, {...dados, id_conferencia: idConferencia, token: sessao.token,
       id_acesso: sessao.id_acesso || '', ...(resumoUso ? {uso: resumoUso} : {})});
     if (resumoUso) {
       uso.enviado(true);
+    }
+    if (acao === 'lote') {
+      agendarResumoDeUso(idConferencia, urlApi);
     }
   } catch (erro) {
     if (resumoUso) {

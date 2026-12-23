@@ -87,7 +87,7 @@ function ligarMenuOverflow() {
     overlay.classList.toggle('visivel');
   });
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay || e.target.closest('#btnProcurarVersao')) { // procurar versão: app.js
+    if (e.target === overlay || e.target.closest('#btnProcurarVersao, #btnTestes')) { // procurar versão e testes: app.js
       overlay.classList.remove('visivel');
     }
   });
@@ -233,6 +233,7 @@ function ligarAjuda() {
 
 function ligarGavetaTelas() {
   const scrim = $('scrimBottom');
+  ligarCardsDoMenu();
   $('btnFooterMenu').addEventListener('click', () => {
     vibrar(25);
     scrim.classList.add('aberto');
@@ -254,6 +255,33 @@ export function marcarTelaAtual(hash) {
     } else {
       a.removeAttribute('aria-current');
     }
+  });
+}
+
+/**
+ * Cards do menu de Telas (23/12/2026): da primeira vez, fechados; depois, o app lembra se cada um ficou aberto ou
+ * fechado.
+ */
+const CHAVE_CARDS_MENU = 'ssvp_cards_menu';
+
+function ligarCardsDoMenu() {
+  let abertos = {};
+  try {
+    abertos = JSON.parse(localStorage.getItem(CHAVE_CARDS_MENU) || '{}') || {};
+  } catch (erro) {
+    abertos = {};
+  }
+  document.querySelectorAll('#bottomSheet .menu-card').forEach((card) => {
+    const nome = card.dataset.menuCard;
+    card.open = abertos[nome] === true;
+    card.addEventListener('toggle', () => {
+      abertos[nome] = card.open;
+      try {
+        localStorage.setItem(CHAVE_CARDS_MENU, JSON.stringify(abertos));
+      } catch (erro) {
+        // sem armazenamento: vale até fechar o app
+      }
+    });
   });
 }
 

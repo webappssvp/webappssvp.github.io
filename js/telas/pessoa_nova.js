@@ -23,6 +23,7 @@ import {campoConfirmarEmail, ligarConfirmarEmail} from '../componentes/confirmar
 import {avisar} from '../casca.js';
 import * as sync from '../core/sync.js';
 import * as pessoaTreino from '../core/pessoa_treino.js';
+import {testeEmAndamento} from '../core/medir_teste.js';
 import {ligarEndereco} from '../componentes/endereco_busca.js';
 import {ligarCampoData} from '../componentes/campo_data.js';
 import {arrumarCaixa, ligarEscolhaDeExibicao} from '../componentes/escolher_exibicao.js';
@@ -401,12 +402,18 @@ async function cadastrar(area, sessao, papel, volta) {
     const pedido = {acao: 'cadastrar_socorrido', temp_uuid: idNovo, dados, endereco};
     if (noTreino) {
       pedido.treino = true; // família socorrida da Ajuda: a planilha apaga depois de 3 dias, se ainda for socorrida
+      if (testeEmAndamento()) {
+        pedido.teste = true; // dos Testes: o botão "Apagar os cadastros dos testes" tira na hora (Treino.gs)
+      }
     }
     operacoes = [pedido];
   } else {
     const pedido = {acao: 'cadastrar_pessoa', temp_uuid: idNovo, id_papel: papel, dados};
     if (noTreino) {
       pedido.treino = true; // a planilha marca e apaga de madrugada (Treino.gs)
+      if (testeEmAndamento()) {
+        pedido.teste = true;
+      }
     }
     if (!atendido && temEndereco) {
       pedido.endereco = endereco; // membro: endereço pessoal (pessoas_enderecos)

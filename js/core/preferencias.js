@@ -32,6 +32,8 @@ const PADRAO = {
   // perguntas, separados por vírgula; nenhum no começo) e se o card fica aberto.
   ouvirNoInicio: '',
   ouvirAberto: true,
+  // Silêncio do DEV (23/12/2026, silencio.js): cala o app inteiro. Só vale com a conta DEV (app.js).
+  silencioDev: false,
 };
 
 const SIMULACOES = ['deuteranopia', 'protanopia', 'tritanopia', 'monocromia', 'alto-contraste'];

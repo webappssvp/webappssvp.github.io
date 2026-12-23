@@ -4,7 +4,8 @@
  * Arquitetura: mvp/arquitetura.md
  */
 
-import {carregarPreferencias} from './core/preferencias.js';
+import {carregarPreferencias, prefs, eventosPreferencias} from './core/preferencias.js';
+import {silenciar, emSilencio} from './core/silencio.js';
 import {siglaDoCargo} from './core/cargos.js';
 import {iniciarBotaoVoz, definirLeitor} from './core/voz.js';
 import {ditarAudio} from './componentes/transcricao.js';
@@ -33,6 +34,7 @@ import * as cuidados from './telas/cuidados.js';
 import * as consolidacao from './telas/consolidacao.js';
 import * as dadosConferencia from './telas/dados_conferencia.js';
 import * as comerciosTreino from './telas/comercios_treino.js';
+import * as testes from './telas/testes.js';
 import * as backups from './telas/backups.js';
 import * as aniversarios from './core/aniversarios.js';
 import * as filtrosGuardados from './core/filtros_guardados.js';
@@ -64,6 +66,7 @@ const TELAS = {
   '#sugestoes': sugestoes, // sugestões, opiniões e dúvidas para o CC (homologação, 19/11/2026)
   '#dados-conferencia': dadosConferencia, // o suporte e o presidente (06/12/2026, fase de treino)
   '#comercios-treino': comerciosTreino, // só o suporte, em conferência de teste (06/12/2026, fase de treino, etapa 2)
+  '#testes': testes, // só o acesso DEV, no ssvpdev (23/12/2026, dev_local/pensar_ideia.md)
 };
 const TELA_INICIAL = '#pessoas';
 
@@ -120,6 +123,31 @@ function mostrarItensDaDiretoria() {
   const comercios = document.getElementById('itemComerciosTreino');
   if (comercios) {
     comercios.hidden = !comerciosTreino.podeVer(s);
+  }
+  // "Testes" no menu ⋮: só o acesso DEV, no ssvpdev (23/12/2026)
+  const itemTestes = document.getElementById('btnTestes');
+  if (itemTestes) {
+    itemTestes.hidden = !testes.podeVer(s);
+  }
+  // O card "Para administradores" do menu (23/12/2026): aparece se algum item dele aparece.
+  const cardDiretoria = document.getElementById('cardDiretoria');
+  if (cardDiretoria) {
+    cardDiretoria.hidden = ![...cardDiretoria.querySelectorAll('.nav-item-btn')].some((i) => !i.hidden);
+  }
+  // "Silêncio (DEV)" nas Configurações: só a conta DEV vê, e só com ela o silêncio vale (23/12/2026).
+  const dev = Boolean(s && s.perfil && s.perfil.dev);
+  const linhaSilencio = document.getElementById('linhaSilencioDev');
+  if (linhaSilencio) {
+    linhaSilencio.hidden = !dev;
+  }
+  aplicarSilencio(dev);
+}
+
+/** @param {boolean} dev A sessão é de uma conta DEV. */
+function aplicarSilencio(dev) {
+  const querSilencio = dev && prefs.silencioDev;
+  if (querSilencio !== emSilencio()) {
+    silenciar(querSilencio);
   }
 }
 
@@ -819,7 +847,7 @@ async function buscarVersaoNova() {
   }
   const novo = registro.installing;
   if (novo) {
-    manterAviso('Achei uma versão nova. Baixando…');
+    manterAviso('Nova versão encontrada. Baixando…');
     await new Promise((pronto) => {
       novo.addEventListener('statechange', pronto, {once: true});
       setTimeout(pronto, ESPERA_BAIXAR_MS);
@@ -887,6 +915,13 @@ async function iniciar() {
       'esta página.');
   });
   await carregarPreferencias();
+  // O interruptor "Silêncio (DEV)" vale na hora (23/12/2026).
+  eventosPreferencias.addEventListener('mudou', (e) => {
+    if (e.detail.chave === 'silencioDev') {
+      const s = sessaoAtual();
+      aplicarSilencio(Boolean(s && s.perfil && s.perfil.dev));
+    }
+  });
   await iniciarTutoriais(); // Ajuda de cada tela (tutorial.js)
   await uso.iniciar(); // homologação: resumo de como o app é usado (uso.js; Configurações > Ajudar a melhorar o app)
   iniciarCasca({
@@ -980,6 +1015,9 @@ async function iniciar() {
     botaoLimparDemo.addEventListener('click', () => voltarAoInicio('limpar'));
   }
   document.getElementById('btnProcurarVersao').addEventListener('click', procurarAtualizacao);
+  document.getElementById('btnTestes').addEventListener('click', () => {
+    location.hash = '#testes';
+  });
   const botaoTirarDemo = document.getElementById('btnTirarDemo');
   if (botaoTirarDemo) {
     botaoTirarDemo.addEventListener('click', () => voltarAoInicio('tirar'));

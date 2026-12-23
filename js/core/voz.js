@@ -40,6 +40,18 @@ const estado = {
 const el = {};
 
 /**
+ * Cada Falar que terminou (23/12/2026): os Testes (medir_teste.js) comparam o Falar e o teclado em cada campo.
+ * 'falou' {campo (id), jeito ('servidor'|'chrome'), ok, falaMs (do bip ao fim da fala), esperaMs (do fim da fala ao
+ * texto no campo)}. Nada do que foi falado.
+ */
+export const eventosFalar = new EventTarget();
+
+/** @param {!Object} detalhe */
+function avisarFalar(detalhe) {
+  eventosFalar.dispatchEvent(new CustomEvent('falou', {detail: detalhe}));
+}
+
+/**
  * @param {{avisar: function(string): void, bloqueado: function(): boolean, ditadoPago: (function(): boolean|undefined),
  *     ditarNoServidor: (function(!Blob): !Promise<string>|undefined)}} opcoes
  *     avisar mostra um aviso curto; bloqueado diz se o modo de ajuda está ligado; ditadoPago diz se o Conselho Central
@@ -402,6 +414,7 @@ function ditar() {
     rec.onresult = (e) => {
       ouviu = true;
       colocarNoCampo(campo, e.results[0][0].transcript);
+      avisarFalar({campo: campo.id, jeito: 'chrome', ok: true, falaMs: 0, esperaMs: 0});
     };
     // O motivo vai no aviso (20/12/2026): no celular, o Falar bipava e não escrevia nada, sem dizer por quê.
     rec.onerror = (e) => {
@@ -580,11 +593,13 @@ async function ditarPeloServidor(campo) {
   let parado = false;
   let porToque = false; // a pessoa tocou para terminar: manda o áudio mesmo sem o medidor ter achado fala
   let relogio = null;
+  let fimDaFala = 0;
   const parar = (toque) => {
     if (parado) {
       return;
     }
     parado = true;
+    fimDaFala = Date.now();
     porToque = toque === true;
     clearInterval(relogio);
     if (rec.state !== 'inactive') {
@@ -636,8 +651,11 @@ async function ditarPeloServidor(campo) {
     }
     estado.gravacao = null;
     ligar(false);
+    const medida = (ok) => avisarFalar({campo: campo.id, jeito: 'servidor', ok, falaMs: (fimDaFala || Date.now()) - inicio,
+      esperaMs: Date.now() - (fimDaFala || Date.now())});
     if (medidor && !ouviuFala && !porToque) {
       estado.avisar(AVISO_SEM_SOM, 10000);
+      medida(false);
       return;
     }
     estado.enviandoDitado = true;
@@ -656,8 +674,10 @@ async function ditarPeloServidor(campo) {
         colocarNoCampo(campo, campo instanceof HTMLTextAreaElement ? texto : texto.replace(/[\s.!?…;,]+$/, ''));
         estado.avisar('Pronto.');
       }
+      medida(Boolean(texto) && document.contains(campo));
     } catch (erro) {
       esconderEtapaDitado();
+      medida(false);
       estado.avisar(erro && erro.message ? erro.message : 'Não deu para ouvir agora. Tente de novo ou use o teclado.',
           10000);
     } finally {

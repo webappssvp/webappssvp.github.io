@@ -3339,3 +3339,9 @@ body.tema-claro .email-pendente {
   width: 100%;
   min-height: 48px;
 }
+
+/* O robô dos Testes (23/12/2026, tutorial.js treinarSemAjuda): o treino guia por baixo, sem nada da ajuda na tela. */
+body.treino-sem-ajuda .tutorial {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

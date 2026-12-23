@@ -51,6 +51,14 @@ export class ErroCC extends Error {
   }
 }
 
+/** Nos Testes (medir_teste.js, 23/12/2026): os pedidos pedem ao servidor o tempo de cada etapa (etapas_ms). */
+let medirEtapas = false;
+
+/** @param {boolean} sim */
+export function medirEtapasNoServidor(sim) {
+  medirEtapas = Boolean(sim);
+}
+
 /**
  * @param {string} urlApi Endereço /exec do script do CC.
  * @param {string} acao Ex.: 'conferencias', 'entrar', 'pedir_codigo', 'criar_senha'.
@@ -66,6 +74,7 @@ export async function chamarCC(urlApi, acao, dados = {}) {
   try {
     const corpo = await chamarCCSemMedir(urlApi, acao, dados);
     respostaDoServidor(acao, performance.now() - inicio, false);
+    avisarResposta(acao, performance.now() - inicio, false, corpo.ms_servidor, corpo.etapas_ms);
     terminou(pedido, true);
     return corpo;
   } catch (erro) {
@@ -76,6 +85,7 @@ export async function chamarCC(urlApi, acao, dados = {}) {
     if (erro.codigo !== 'SEM_INTERNET' && erro.codigo !== 'SEM_URL_API') {
       respostaDoServidor(acao, performance.now() - inicio, ['SEM_CONEXAO', 'RESPOSTA_INVALIDA'].includes(erro.codigo));
     }
+    avisarResposta(acao, performance.now() - inicio, true, 0);
     throw erro;
   }
 }
@@ -98,7 +108,7 @@ async function chamarCCSemMedir(urlApi, acao, dados) {
   if (acao === 'entrar') {
     return entrarComNumero(urlApi, campos, esperaMs);
   }
-  const corpo = JSON.stringify({...campos, acao});
+  const corpo = JSON.stringify({...campos, acao, ...(medirEtapas ? {medir: true} : {})});
   const repetirEm = REPETIR_DEPOIS_MS[acao];
   if (!repetirEm) {
     const aviso = SO_AVISAR.includes(acao) ? setTimeout(() => avisarDemora(acao, false), AVISO_MS + ATRASO_DO_AVISO_MS) : 0;
@@ -136,6 +146,19 @@ async function entrarComNumero(urlApi, campos, esperaMs) {
       tentativaAberta = null;
     }
   }
+}
+
+/**
+ * Cada resposta do servidor, para a tela Testes (22/12/2026, medir_teste.js): a ação, o tempo total e o do servidor.
+ * @param {string} acao
+ * @param {number} ms
+ * @param {boolean} falhou
+ * @param {number|undefined} msServidor
+ * @param {!Array<!Array>=} etapas O tempo de cada etapa no servidor (só nos Testes).
+ */
+function avisarResposta(acao, ms, falhou, msServidor, etapas) {
+  eventosServidor.dispatchEvent(new CustomEvent('resposta', {detail: {acao, ms: Math.round(ms), falhou,
+    msServidor: Number(msServidor) || 0, etapas: Array.isArray(etapas) ? etapas : null}}));
 }
 
 /** @param {string} acao @param {boolean} repetindo */

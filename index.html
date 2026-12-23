@@ -62,6 +62,11 @@
         <span>Ajuda</span>
       </button>
       <div class="menu-divisor"></div>
+      <!-- Só o acesso DEV, no ssvpdev (23/12/2026): app.js mostra o item; abre a tela Testes -->
+      <button type="button" class="menu-item-btn" role="menuitem" id="btnTestes" hidden>
+        <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M200-120q-51 0-72.5-45.5T138-250l222-270v-240h-40q-17 0-28.5-11.5T280-800q0-17 11.5-28.5T320-840h320q17 0 28.5 11.5T680-800q0 17-11.5 28.5T640-760h-40v240l222 270q32 39 10.5 84.5T760-120H200Z"/></svg>
+        <span>Testes</span>
+      </button>
       <button type="button" class="menu-item-btn" role="menuitem" id="btnProcurarVersao">
         <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-40q-33 0-56.5-23.5T200-120v-720q0-33 23.5-56.5T280-920h400q33 0 56.5 23.5T760-840v124q18 7 29 22t11 34v80q0 19-11 34t-29 22v404q0 33-23.5 56.5T680-40H280Zm200-280 160-160-56-56-64 62v-166h-80v166l-64-62-56 56 160 160Z"/></svg>
         <span>Procurar atualização</span>
@@ -196,6 +201,19 @@
             </div>
             <label class="m3-switch">
               <input type="checkbox" data-pref="somAtivo" aria-label="Som ao tocar">
+              <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+            </label>
+          </div>
+
+          <!-- Só para a conta DEV (23/12/2026, js/core/silencio.js). -->
+          <div class="m3-switch-row" id="linhaSilencioDev" hidden>
+            <div class="m3-switch-label-group">
+              <span class="m3-switch-title">Silêncio (DEV)</span>
+              <span class="m3-switch-desc">O app não faz nenhum som: nem voz, nem bipe, nem as falas do Modo Bolso. O Falar
+                e a vibração continuam.</span>
+            </div>
+            <label class="m3-switch">
+              <input type="checkbox" data-pref="silencioDev" aria-label="Silêncio do DEV">
               <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
             </label>
           </div>
@@ -350,24 +368,39 @@
         <h2 class="bottom-sheet-titulo">Telas</h2>
         <button type="button" class="btn-fechar-sheet" data-acao="fechar-telas" aria-label="Fechar">✕</button>
       </div>
-      <a class="nav-item-btn" href="#sobre"><span>ℹ️ O que é este app</span></a>
-      <a class="nav-item-btn" href="#como-funciona"><span>💡 Como o app guarda e envia</span></a>
-      <a class="nav-item-btn" href="#como-fazer"><span>❓ Como fazer…</span></a>
-      <!-- Só depois de entrar (20/12/2026): app.js mostra o item; abre o painel com o "sair de todos os aparelhos" -->
+      <!-- Cards que abrem e fecham (23/12/2026): "Sobre o app" para todos; "Para administradores" só com algum item
+           visível (Diretoria, suporte e DEV). Da primeira vez, fechados; depois, o app lembra (casca.js). -->
+      <details class="menu-card" data-menu-card="sobre">
+        <summary class="menu-card-titulo"><span>📱 Sobre o app</span></summary>
+        <div class="menu-card-itens">
+          <a class="nav-item-btn" href="#sobre"><span>ℹ️ O que é este app</span></a>
+          <a class="nav-item-btn" href="#como-funciona"><span>💡 Como o app guarda e envia</span></a>
+          <a class="nav-item-btn" href="#como-fazer"><span>❓ Como fazer…</span></a>
+          <a class="nav-item-btn" href="#sugestoes"><span>💬 Sugestões e opiniões</span></a>
+        </div>
+      </details>
+      <!-- Só depois de entrar (20/12/2026): app.js mostra o item; abre o painel com o "sair de todos os aparelhos".
+           Fora do card: quem perdeu o celular acha logo. -->
       <button type="button" class="nav-item-btn" data-acao="perdi-celular" id="itemPerdiCelular" hidden><span>📵 Perdi o celular</span></button>
-      <a class="nav-item-btn" href="#sugestoes"><span>💬 Sugestões e opiniões</span></a>
-      <a class="nav-item-btn" href="#pessoas"><span>👥 Pessoas</span></a>
-      <a class="nav-item-btn" href="#familias"><span>🏠 Famílias</span></a>
-      <a class="nav-item-btn" href="#visitas"><span>🚶 Visitas</span></a>
-      <!-- Só para o presidente e o suporte (09/12/2026): app.js mostra o item -->
-      <a class="nav-item-btn" href="#backups" id="itemBackups" hidden><span>🗄️ Backups</span></a>
+      <!-- As telas principais (23/12/2026): maiores e no azul da SSVP (css/casca.css, .nav-principal) -->
+      <a class="nav-item-btn nav-principal" href="#pessoas"><span class="nav-icone" aria-hidden="true">👥</span><span>Pessoas</span></a>
+      <a class="nav-item-btn nav-principal" href="#familias"><span class="nav-icone" aria-hidden="true">🏠</span><span>Famílias</span></a>
+      <a class="nav-item-btn nav-principal" href="#visitas"><span class="nav-icone" aria-hidden="true">🚶</span><span>Visitas</span></a>
       <a class="nav-item-btn" href="#cuidados"><span>🌱 Cuidados</span></a>
-      <!-- Só para a Diretoria (CONSOLIDACAO_VER): app.js mostra o item (27/11/2026) -->
-      <a class="nav-item-btn" href="#consolidacao" id="itemConsolidacao" hidden><span>📊 Consolidação</span></a>
+      <!-- Para todos (23/12/2026): o vicentino importa socorridos da agenda do celular. -->
       <a class="nav-item-btn" href="#importar"><span>📥 Importar pessoas</span></a>
-      <!-- Só para o suporte (06/12/2026): app.js mostra o item -->
-      <a class="nav-item-btn" href="#dados-conferencia" id="itemDadosConferencia" hidden><span>🏛️ Dados da conferência</span></a>
-      <a class="nav-item-btn" href="#comercios-treino" id="itemComerciosTreino" hidden><span>🏪 Comércios de treino</span></a>
+      <details class="menu-card" data-menu-card="diretoria" id="cardDiretoria" hidden>
+        <summary class="menu-card-titulo"><span>🛠️ Para administradores</span></summary>
+        <div class="menu-card-itens">
+          <!-- Só para a Diretoria (CONSOLIDACAO_VER): app.js mostra o item (27/11/2026) -->
+          <a class="nav-item-btn" href="#consolidacao" id="itemConsolidacao" hidden><span>📊 Consolidação</span></a>
+          <!-- Só para o presidente e o suporte (09/12/2026): app.js mostra o item -->
+          <a class="nav-item-btn" href="#backups" id="itemBackups" hidden><span>🗄️ Backups</span></a>
+          <!-- Só para o presidente e o suporte (06/12/2026): app.js mostra o item -->
+          <a class="nav-item-btn" href="#dados-conferencia" id="itemDadosConferencia" hidden><span>🏛️ Dados da conferência</span></a>
+          <a class="nav-item-btn" href="#comercios-treino" id="itemComerciosTreino" hidden><span>🏪 Comércios de treino</span></a>
+        </div>
+      </details>
     </nav>
   </div>
 
